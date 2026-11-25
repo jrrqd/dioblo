@@ -97,6 +97,6 @@ docs/     Design notes, screenshots, and asset provenance
 
 This is an actively developed **noncommercial prototype**, not a finished commercial release. Folklore is adapted for a fictional game world rather than presented as an authoritative cultural reference.
 
-Narration was generated with **ElevenLabs**, using the **Pak Imam — Calm** voice and **Eleven v4**, under the Free plan for noncommercial testing. See [narration provenance and restrictions](docs/CINEMATIC-AUDIO.md). Generated artwork and other project assets are not offered under an open-source license. No blanket permission to reuse the code, artwork, or audio is granted by this repository.
+Narration was generated with **ElevenLabs**, using the **Pak Imam — Calm** voice and **Eleven v4**, under the Free plan for noncommercial testing. See [narration provenance and restrictions](docs/CINEMATIC-AUDIO.md). Source code is licensed under the [MIT license](LICENSE). The MIT license does not cover files under `assets/`; artwork and audio have separate restrictions described in [assets/LICENSE.md](assets/LICENSE.md).
 
 See [cinematic art](docs/CINEMATIC-ART.md) and [primbon texture provenance](docs/PRIMBON-ART.md).
