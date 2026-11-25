@@ -40,13 +40,13 @@ The Kraton is your refuge between descents. Prepare your character, learn skills
 
 ## Screenshot gallery
 
-These screenshots document an earlier playable build; the current browser build includes the newer painted artwork, primbon UI, and wider dungeon corridors.
+Captured from the current playable build with painted character sprites, the ornate HUD, and wider dungeon corridors.
 
 | Dungeon exploration | The Kraton hub |
 |---|---|
-| ![Dungeon combat screenshot](docs/shots/game1.png) | ![Kraton hub screenshot](docs/shots/hub_satria.png) |
+| ![Dungeon combat screenshot](docs/shots/current/game1.webp) | ![Kraton hub screenshot](docs/shots/current/hub_satria.webp) |
 | **Character selection** | **Spirit arts in the dungeon** |
-| ![Character selection screenshot](docs/shots/classselect.png) | ![Dukun dungeon screenshot](docs/shots/game8.png) |
+| ![Character selection screenshot](docs/shots/current/classselect.png) | ![Dukun dungeon screenshot](docs/shots/current/game8.webp) |
 
 ## Controls
 

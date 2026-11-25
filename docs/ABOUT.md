@@ -13,11 +13,11 @@ You choose a Satria, Pemburu, or Dukun, prepare in the Kraton, and descend into 
 
 ## Explore, prepare, descend
 
-![The Kraton in an earlier playable build](shots/hub_satria.png)
+![The Kraton in the current playable build](shots/current/hub_satria.webp)
 
 The hub offers a pause between dangerous expeditions. Consult its inhabitants, manage your equipment, learn skills, and read the stories of the creatures you encounter. Gema presents those stories as a primbon: a weathered book with animated creature studies and English/Indonesian text.
 
-![Dungeon exploration in an earlier playable build](shots/game1.png)
+![Dungeon exploration in the current playable build](shots/current/game1.webp)
 
 Dungeon layouts combine rooms and corridors with alternate connections. Recent updates widened routes to three tiles, expanded rooms, improved player visibility behind walls, and added a clearer visual marker for descending stairs.
 
@@ -37,4 +37,4 @@ DIOBLO uses Canvas 2D, JavaScript ES modules, procedural systems, and locally st
 
 When reporting a bug, include the browser/device, floor depth, selected class, steps to reproduce, and a screenshot if possible. Avoid including private browser data or credentials.
 
-**Development status:** noncommercial prototype. Screenshots above show an earlier build; cinematic images are artwork, not gameplay screenshots.
+**Development status:** noncommercial prototype. Screenshots above show the current playable build; cinematic images are artwork, not gameplay screenshots.
