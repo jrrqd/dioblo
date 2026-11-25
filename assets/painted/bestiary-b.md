@@ -1,0 +1,14 @@
+# Bestiary B — generated painted sprite atlas
+
+- Created: 2026-11-23
+- Generator: built-in ImageGen; no downloaded third-party asset.
+- File: `bestiary-b.png` (original transparent generated master, unmodified).
+- Layout: six columns by six rows. Slice using actual image width/6 and height/6, preserving fractional cell boundaries where needed.
+- Row order: `wewe_gombel`, `keong_emas`, `sundel_bolong`, `bujang_ganong`, `nyai_roro_kidul`, `batara_kala`.
+- Column order: southeast idle, southwest idle, northeast idle, northwest idle, southeast attack anticipation, southeast attack impact.
+- Suggested pivot: bottom center. Keep world display height consistent per row; giant snail should be shorter/wider than humanoids.
+- Visual review: six rows and six columns are present; front/back views and attack changes are readable; coherent dark painted material and transparent isolation. Several impact poses approach the right cell edge, so use exact cell clipping to prevent sampling neighbouring artwork. This is a six-pose source atlas, not a complete walk/hurt/death animation set.
+
+## Exact generation prompt
+
+Use case: stylized-concept. Create an original production sprite atlas for a Gothic painted 2D isometric Javanese dark-fantasy action RPG. Genuine transparent background. EXACT REGULAR GRID: 6 columns x 6 rows, square canvas, uniform square cells, no lines or text. One complete isolated full-body creature centered in each cell. Feet/base anchored at 90% cell height; 10% safe margins; consistent scale and clothing within a row. Camera elevated isometric 3/4, subtle warm top-left light, realistic richly painted material textures, strong readable silhouettes, no ground or cast shadows. ROWS top to bottom: 1 wewe_gombel, eerie fully clothed long-haired female forest spirit in ragged brown-green layered robe with long arms; 2 keong_emas, giant snail with ornate aged-gold armored shell, fleshy dark body and antennae; 3 sundel_bolong, white-robed long-haired female ghost, fully clothed flowing ivory garment; 4 bujang_ganong, red masked dancer with wild dark mane, red and gold costume; 5 nyai_roro_kidul, regal sea queen in green-gold robes and ornate crown holding a curved ritual staff; 6 batara_kala, huge horned stone-black demon with aged gold ornaments and heavy muscular body. COLUMNS left to right: southeast idle facing down-right; southwest idle facing down-left; northeast idle facing up-right with back visible; northwest idle facing up-left with back visible; southeast attack anticipation; southeast attack impact. Each row repeats EXACTLY the same character design across all six cells, only orientation/pose changes. Keep every weapon, hair, shell, and extremity inside its own cell. High-end hand-painted game sprites, coherent muted palette, enough contrast for dark dungeon gameplay. Do not add labels, captions, borders, backgrounds, floor, UI, watermark, or extra figures.

@@ -1,0 +1,92 @@
+#screen { image-rendering:auto; }
+#wrap::after { display:none; }
+[hidden] { display:none !important; }
+.game-interface { position:fixed;inset:0;pointer-events:none;color:#eee3cf;font:15px/1.5 system-ui,sans-serif; }
+.game-interface button { pointer-events:auto;min-width:44px;min-height:44px;padding:9px 16px;border:1px solid #806747;border-radius:5px;background:linear-gradient(#302a24,#161512);color:#f3e2bf;font:600 14px system-ui;cursor:pointer;touch-action:none; }
+.game-interface button:hover,.game-interface button:focus-visible { border-color:#e6bd75;background:#3a3022;outline:2px solid #b58f51;outline-offset:2px; }
+.game-interface button:disabled { opacity:.45; }
+.game-tools { position:absolute;top:max(8px,env(safe-area-inset-top));left:12px;display:flex;gap:6px; }
+.game-panel { pointer-events:auto;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,92vw);max-height:88dvh;overflow:auto;touch-action:pan-y;padding:24px;border:1px solid #b79355;border-radius:8px;background:linear-gradient(145deg,rgba(32,29,27,.99),rgba(12,17,17,.99));box-shadow:0 20px 90px #000,0 0 0 100vmax #0009; }
+.game-panel h2 { margin:0 0 8px;font:28px Georgia,serif;color:#ebce93; }
+.game-panel h3 { margin:0;color:#e2c692;font:18px Georgia,serif; }
+.game-panel p { margin:6px 0 12px; }
+.game-panel>button { margin:5px; }
+.muted { color:#b4b0a4; }.positive { color:#9dd4ae; }.negative { color:#f39d86; }
+.inventory-list { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px; }
+.item-row { padding:14px;border:1px solid #5c5141;border-left:3px solid #c6c1b6;background:#171a18; }
+.item-row[data-rarity=biru] { border-left-color:#82b8f4; }.item-row[data-rarity=kuning] { border-left-color:#e1bf65; }.item-row[data-rarity=merah] { border-left-color:#ec7967; }
+.item-row button { margin:10px 4px 0 0; }.item-row span { display:inline-block;margin:2px 9px 2px 0; }.item-actions {display:block;}
+.touch-controls { position:absolute;right:max(12px,env(safe-area-inset-right));bottom:80px;display:grid;grid-template-columns:repeat(5,48px);gap:5px; }
+.touch-controls button { padding:5px;min-height:48px;background:#191e1fe8; }
+.touch-controls button[data-action=attack] { background:#643127e8;border-color:#cf9574; }
+.tutorial-hint { position:absolute;top:64px;left:12px;max-width:min(400px,65vw);background:#111b1ce8;border-left:2px solid #c5a268;padding:6px 10px; }
+.tutorial-hint button { margin-left:8px; }
+.asset-notice { position:absolute;bottom:8px;left:12px;background:#191916;padding:8px; }
+.rotate-hint { display:none; }
+@media(pointer:coarse) and (orientation:portrait) { .rotate-hint { pointer-events:auto;display:grid;place-items:center;position:fixed;inset:0;background:#0d1314f5;text-align:center;padding:36px;font:24px Georgia,serif;z-index:20; } }
+@media(max-width:650px) { .inventory-list { grid-template-columns:1fr; }.game-panel { padding:16px; }.game-tools button { padding:8px; }.tutorial-hint { font-size:12px;max-width:48vw; } }
+
+@media(pointer:coarse) { .game-tools { top:8px;bottom:auto;left:8px; }.tutorial-hint {top:60px;} }
+html, body { touch-action:auto; }
+#screen { touch-action:none; }
+
+.game-panel { box-sizing:border-box;overscroll-behavior:contain;overflow-wrap:anywhere; }
+.item-row { min-width:0; }
+
+/* Blackened iron reliquaries with rubbed bronze edges. */
+.game-tools { gap:6px;align-items:flex-start;padding:4px;background:linear-gradient(110deg,#100e0cf2,#0b0a09b8);border:1px solid #39312a;border-bottom-color:#171310;box-shadow:0 3px 10px #000b; }
+.game-tools .nav-medallion { position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:54px;height:60px;min-width:48px;padding:4px 3px;border:1px solid #655542;border-top-color:#87725a;border-bottom-color:#302820;border-radius:2px;background:repeating-linear-gradient(125deg,#ffffff02 0 1px,transparent 1px 5px),radial-gradient(ellipse at 40% 10%,#34302a 0,#1c1916 42%,#0d0c0b 90%);box-shadow:inset 0 0 0 2px #171411,inset 0 0 0 3px #3d352b,inset 0 5px 8px #0008,0 2px 3px #000;color:#c5b79e; }
+.nav-medallion::before,.nav-medallion::after { content:'';position:absolute;top:5px;width:2px;height:2px;background:#918069;box-shadow:0 46px #655442; }
+.nav-medallion::before {left:5px}.nav-medallion::after {right:5px}
+.nav-medallion img { display:block;width:33px;height:33px;filter:drop-shadow(1px 2px 1px #000) contrast(1.12);pointer-events:none; }
+.nav-medallion .nav-label { font:600 9px/13px Georgia,serif;letter-spacing:.7px;text-transform:uppercase;text-shadow:0 2px 1px #000;pointer-events:none; }
+.game-tools .nav-medallion:hover,.game-tools .nav-medallion:focus-visible {background:radial-gradient(ellipse at 40% 0,#494033,#221c17 55%,#100d0b);border-color:#a38a64;color:#e5d5b7;box-shadow:inset 0 0 0 2px #211910,inset 0 0 0 3px #6c5337,0 0 8px #a8782b1a;outline:1px solid #8d7655;outline-offset:1px; }
+.game-tools .nav-medallion:active { transform:translateY(1px);background:#100e0c; }
+.tutorial-hint { top:84px; }
+@media(pointer:coarse) { .tutorial-hint {top:82px;} }
+@media(max-width:650px) { .game-tools {gap:4px;} .game-tools .nav-medallion {width:48px;height:54px;padding:3px;} }
+
+.language-select {display:flex;gap:16px;align-items:center;margin:16px 0}.language-select select {font:inherit;color:#e8d5b0;background:#191715;border:1px solid #796247;padding:10px;min-height:44px;pointer-events:auto}
+.bestiary-layout {display:grid;grid-template-columns:160px minmax(0,1fr);gap:22px;margin-top:12px}.bestiary-list {display:flex;flex-direction:column;gap:6px;max-height:360px;overflow:auto;overscroll-behavior:contain}.bestiary-list button {text-align:left;font-size:12px;flex-shrink:0}.bestiary-detail {min-width:0}.bestiary-preview {display:block;width:100%;max-width:330px;height:auto;margin:8px auto;border:1px solid #4b3e2e}.bestiary-animation {display:flex;gap:5px;flex-wrap:wrap}.bestiary-animation button {padding:6px 10px;font-size:12px}.game-interface button[aria-pressed=true] {border-color:#c3a372;background:#413426;color:#f1ddba}.bestiary-detail p {line-height:1.65}
+@media(max-width:650px){.bestiary-layout {grid-template-columns:110px minmax(0,1fr);gap:12px}.bestiary-list button {padding:8px;font-size:11px}.bestiary-list {max-height:280px}}
+
+/* Gema: a cloth-bound primbon, with an index leaf and illuminated folio. */
+.game-panel.primbon {width:min(980px,94vw);padding:22px 28px 28px;border:7px solid #35251c;border-radius:9px 14px 14px 9px;color:#33271b;background:repeating-linear-gradient(37deg,#ffffff03 0 1px,transparent 1px 5px),radial-gradient(ellipse at 10% 90%,#82532a35,transparent 45%),linear-gradient(90deg,#bba06b,#e0c998 24%,#d4bb84 100%);box-shadow:0 0 0 1px #967443,0 0 0 4px #191411,8px 10px 0 -3px #87714e,10px 13px 0 -3px #32261c,0 28px 100px #000,0 0 0 100vmax #000b;font-family:Georgia,serif;scrollbar-color:#80623b #cbb17e;}
+.primbon-masthead {display:flex;justify-content:space-between;align-items:center;gap:18px;padding:2px 4px 18px;border-bottom:3px double #765b37;}
+.primbon-eyebrow {display:block;font:10px/1.5 system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:#72512f;}
+.primbon h2 {color:#35271c;font-size:clamp(24px,3vw,34px);margin:5px 0 2px;letter-spacing:-.03em;}
+.primbon-masthead p {color:#6e4f30;font-style:italic;font-size:13px;margin:0;}
+.primbon .bestiary-layout {grid-template-columns:210px minmax(0,1fr);gap:0;margin-top:0;}
+.primbon .bestiary-list {max-height:540px;padding:24px 22px 18px 0;gap:2px;scrollbar-width:thin;scrollbar-color:#937344 transparent;}
+.primbon .bestiary-list h3 {color:#715032;font-size:13px;font-variant:small-caps;letter-spacing:.14em;padding:0 10px 15px;}
+.primbon button {border-radius:1px;background:transparent;color:#4c3623;border-color:#80603d66;font:14px Georgia,serif;touch-action:pan-y;}
+.primbon button:hover,.primbon button:focus-visible {background:#80603d22;color:#25170f;outline-color:#77442c;border-color:#6c4a2c;}
+.primbon .bestiary-list button {display:flex;align-items:center;gap:10px;border:0;border-bottom:1px solid #96754b35;font-size:14px;padding:9px 10px;}
+.primbon .primbon-index {color:#8b6843;font-size:10px;font-style:italic;min-width:16px;}
+.primbon button[aria-pressed=true] {background:#713d29;color:#f3ddb1;border-color:#713d29;box-shadow:inset 3px 0 #caa062;}
+.primbon button[aria-pressed=true] .primbon-index {color:#d3ad77;}
+.primbon .bestiary-detail {padding:22px 25px 16px 32px;border-left:1px solid #72573266;background:linear-gradient(90deg,#3c251e25,transparent 9%,#fff5cf15 50%,transparent);position:relative;}
+.primbon-folio {display:flex;justify-content:space-between;gap:15px;font-size:10px;text-transform:uppercase;letter-spacing:.16em;color:#795b38;border-bottom:1px solid #99784d66;padding-bottom:10px;margin-bottom:14px;}
+.primbon .bestiary-detail h3 {font-size:30px;color:#542f20;text-align:center;font-weight:normal;}
+.primbon .bestiary-preview {max-width:340px;border:1px solid #92744988;border-radius:48% 48% 3px 3px;mix-blend-mode:multiply;box-shadow:0 0 0 4px #d8be8c,0 0 0 5px #a1825466;margin:16px auto;}
+.primbon .bestiary-animation {justify-content:center;margin:14px 0;}
+.primbon .bestiary-animation button {min-height:36px;font-size:11px;padding:6px 12px;}
+.primbon .muted {color:#765235;font-style:italic;font-size:13px;text-align:center;}
+.primbon .primbon-lore {font-size:15px;line-height:1.8;text-wrap:pretty;}
+.primbon-lore::first-letter {float:left;font-size:42px;line-height:1;padding:5px 7px 0 0;color:#743c27;}
+.primbon-pages {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:3px double #8b6b41;padding-top:12px;margin-top:20px;}
+.primbon-pages span {font-size:9px;letter-spacing:.1em;color:#866541;text-align:center;}
+.primbon-pages button {font-size:11px;padding:6px 9px;}
+.primbon::before {content:'';display:block;height:8px;margin:-13px -16px 16px;background:radial-gradient(ellipse at center,transparent 30%,#6b442b88 32% 39%,transparent 41%) 0 0/16px 8px;opacity:.7;}
+@media(max-width:650px){.game-panel.primbon{padding:16px 12px;border-width:5px;max-height:92dvh}.primbon .bestiary-layout{grid-template-columns:1fr}.primbon .bestiary-list{display:flex;flex-direction:row;max-height:none;overflow-x:auto;padding:12px 0;gap:5px}.primbon .bestiary-list h3{display:none}.primbon .bestiary-list button{white-space:nowrap;font-size:12px;padding:8px}.primbon .bestiary-detail{border-left:0;border-top:3px double #876943;padding:18px 10px;background:transparent}.primbon .bestiary-preview{max-width:270px}.primbon-pages span{display:none}.primbon-masthead{gap:8px}.primbon .primbon-close{padding:7px 10px}.primbon .primbon-lore{font-size:14px}}
+@media(max-height:540px) and (min-width:651px){.primbon .bestiary-preview{max-width:220px}.primbon .bestiary-list{max-height:330px}}
+
+/* Daluang fibers and handling damage replace the clean parchment surface. */
+.game-panel.primbon {background:linear-gradient(#eddbb236,#eddbb236),url('./assets/ui/primbon-daluang-v1.webp') center/100% 100%;border-color:#39261b;border-radius:13px 7px 17px 5px;box-shadow:inset 0 0 30px #32170855,0 0 0 1px #82613b,0 0 0 4px #191411,8px 10px 0 -3px #87714e,10px 13px 0 -3px #32261c,0 28px 100px #000,0 0 0 100vmax #000b;}
+.primbon .bestiary-detail {background:linear-gradient(90deg,#3c251e38,transparent 7%,#fff5cf0a 50%,transparent);border-left-color:#63402088;}
+.primbon .bestiary-preview {filter:sepia(.85) saturate(.45) contrast(1.2);opacity:.88;border:0;border-radius:0;box-shadow:none;mix-blend-mode:multiply;mask-image:radial-gradient(ellipse at 50% 53%,#000 43%,#000b 61%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 53%,#000 43%,#000b 61%,transparent 75%);}
+.primbon h2,.primbon .bestiary-detail h3 {color:#3c2519;text-shadow:.35px .3px #633b2333;}
+.primbon .primbon-lore {color:#302218;text-shadow:.2px .3px #704c2422;}
+.primbon .bestiary-list button {border-bottom-style:dashed;border-bottom-color:#6e452950;}
+.primbon button[aria-pressed=true] {background:linear-gradient(100deg,#643522ed,#74452bd9 70%,#6d3b27b8);box-shadow:inset 3px 0 #b08a53,inset 0 0 12px #331b1455;border-radius:3px 1px 5px 2px;}
+.primbon-masthead,.primbon-pages {border-color:#69432999;}

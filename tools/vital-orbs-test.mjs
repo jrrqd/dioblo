@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { installDom } from './dom-stub.mjs';
+installDom();
+const { VitalOrbs } = await import('../src/vital-orbs.js');
+const hud=new VitalOrbs(),ctx=document.createElement('canvas').getContext('2d');
+const base={key:'hp',x:33,y:241,max:100,value:100,time:0,px:0,py:0,reducedMotion:false};
+hud.draw(ctx,base);
+hud.draw(ctx,{...base,value:40,time:.05,px:.2});
+assert.ok(hud.states.hp.level>0.4&&hud.states.hp.level<1);
+assert.ok(hud.states.hp.energy>0);assert.ok(hud.states.hp.tilt>0);assert.equal(hud.states.hp.healing,false);
+hud.draw(ctx,{...base,value:80,time:.1});assert.equal(hud.states.hp.healing,true);
+hud.draw(ctx,{...base,value:20,time:.15,reducedMotion:true});assert.equal(hud.states.hp.level,.2);
+hud.draw(ctx,{...base,key:'mp',value:0,max:0});assert.equal(hud.states.mp.level,0);
+for(let i=1;i<=300;i++)hud.draw(ctx,{...base,value:0,time:.15+i/60});
+assert.ok(hud.states.hp.level<.001);assert.ok(Number.isFinite(hud.states.hp.tilt));
+console.log('Vital orbs passed: damage, movement, recovery, reduced motion, zero mana, empty vessel.');

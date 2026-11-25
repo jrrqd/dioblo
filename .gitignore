@@ -1,0 +1,12 @@
+.vercel/
+.DS_Store
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+assets/cinematic/masters/
+assets/cinematic/narration/_review/
+__pycache__/
+*.pyc

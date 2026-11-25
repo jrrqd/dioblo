@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#08080c">
+<meta name="description" content="DIOBLO — Loka Kadhaton. Action-RPG roguelike berlatar mitologi Jawa.">
+<title>DIOBLO — Loka Kadhaton</title>
+<style>
+  :root { color-scheme: dark; }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #08080c;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+
+  #wrap {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse at center, #14121a 0%, #08080c 70%);
+  }
+
+  #screen {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #08080c;
+    box-shadow:
+      0 0 0 2px #1c1a22,
+      0 0 40px rgba(0, 0, 0, 0.9),
+      0 0 120px rgba(80, 50, 20, 0.10);
+    cursor: crosshair;
+  }
+
+  /* Faint scanlines + vignette so the frame reads as an old display. */
+  #wrap::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(to bottom,
+        rgba(0, 0, 0, 0.16) 0px,
+        rgba(0, 0, 0, 0.16) 1px,
+        transparent 1px,
+        transparent 3px),
+      radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
+    mix-blend-mode: multiply;
+  }
+
+  #boot {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #8a7038;
+    letter-spacing: 0.22em;
+    font-size: 12px;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  #boot.gone { opacity: 0; }
+
+  #diag-report {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    margin: 0;
+    padding: 16px;
+    background: #0a0a0e;
+    color: #cfe8cf;
+    font: 12px/1.5 ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow: auto;
+  }
+</style>
+<link rel="stylesheet" href="./interface.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="screen" width="480" height="270"></canvas>
+</div>
+<div id="boot">MEMBUKA KADHATON…</div>
+
+<script type="module">
+  // The boot banner is removed once the module graph has loaded, so a blank
+  // screen always means something actually failed.
+  import('./src/main.js').then(() => {
+    const b = document.getElementById('boot');
+    if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 500); }
+  }).catch((err) => {
+    const b = document.getElementById('boot');
+    if (b) {
+      b.style.color = '#e06a5a';
+      b.style.letterSpacing = '0';
+      b.style.padding = '24px';
+      b.style.textAlign = 'center';
+      b.textContent = 'Gagal memuat: ' + (err && err.message ? err.message : err);
+    }
+    console.error(err);
+  });
+</script>
+</body>
+</html>

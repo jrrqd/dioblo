@@ -1,0 +1,5 @@
+# Development-only files. The game itself is index.html + src/ + assets/.
+tools
+docs
+node_modules
+.vercel

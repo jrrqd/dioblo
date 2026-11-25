@@ -1,0 +1,14 @@
+.cinematic-overlay {position:fixed;inset:0;z-index:12;pointer-events:none;color:#e3d3b9;font:16px/1.5 Georgia,serif;display:flex;align-items:center;justify-content:center;background:linear-gradient(0deg,#0008,transparent 30%,transparent 75%,#0006)}
+.cinematic-overlay [hidden] {display:none!important}
+.cinematic-overlay button {pointer-events:auto;cursor:pointer;min-height:44px;border:1px solid #7d6445;background:#171512ed;color:#d9c6a5;padding:10px 18px;font:14px Georgia,serif;touch-action:manipulation}
+.cinematic-overlay button:hover,.cinematic-overlay button:focus-visible {border-color:#d0ad73;outline:2px solid #a7895f;outline-offset:3px;background:#30271e}
+.cinematic-overlay button:disabled {opacity:.45;cursor:wait}
+.cinematic-overlay button[aria-pressed=true] {border-color:#d5b783;color:#fff0d3;background:#493925}
+.cinematic-skip {position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right))}
+.cinematic-gate {pointer-events:auto;width:min(540px,88vw);padding:22px;text-align:center;background:#0b0b0bd9;border:1px solid #5d4c37;box-shadow:0 15px 80px #0009}
+.cinematic-gate h1 {font:clamp(30px,6vw,64px)/1 Georgia,serif;letter-spacing:5px;color:#d6bb85;margin:0 0 12px;text-shadow:0 3px 8px #000}
+.cinematic-gate p {margin:10px 0}.cinematic-status {font:13px/1.5 system-ui,sans-serif;color:#c3b8a6;min-height:20px}
+.cinematic-languages {display:flex;justify-content:center;gap:10px;margin:16px 0}
+.cinematic-caption {position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(850px,84vw);margin:0;padding:12px 20px;text-align:center;font:clamp(15px,2.2vw,24px)/1.5 Georgia,serif;color:#f2e8d5;text-shadow:0 2px 3px #000;background:#080808cc;border-top:1px solid #8a6e414d;box-sizing:border-box}
+.cinematic-preview {position:absolute;top:20px;left:20px;max-width:50vw;font:12px/1.4 system-ui,sans-serif;color:#d2c5b1;background:#0c0c0cba;padding:5px 10px;margin:0}
+@media(max-height:480px){.cinematic-gate{padding:14px}.cinematic-gate h1{font-size:30px}.cinematic-languages{margin:8px 0}.cinematic-caption{bottom:12px;padding:8px 12px;font-size:15px}.cinematic-preview{top:8px;font-size:10px}}

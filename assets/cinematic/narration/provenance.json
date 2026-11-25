@@ -1,0 +1,44 @@
+{
+  "provider": "ElevenLabs",
+  "model": "Eleven v4",
+  "voice": "Pak Imam - Calm",
+  "language": "Indonesian (Javanese)",
+  "generated": "2026-11-25",
+  "method": "Signed-in Safari Text to Speech UI",
+  "license": "Free plan: internal noncommercial testing only; reassess before commercial release",
+  "clips": [
+    {
+      "file": "01.mp3",
+      "duration": 4.832625,
+      "original": "ElevenLabs_2026-11-25T01_52_26_Pak Imam - Calm_pvc_s50_sim75_v4.mp3",
+      "runtimeDuration": 4.832625
+    },
+    {
+      "file": "02.mp3",
+      "duration": 6.34775,
+      "original": "ElevenLabs_2026-11-25T01_54_07_Pak Imam - Calm_pvc_s50_sim75_v4.mp3",
+      "runtimeDuration": 6.34775
+    },
+    {
+      "file": "03.mp3",
+      "duration": 3.970563,
+      "original": "ElevenLabs_2026-11-25T01_55_03_Pak Imam - Calm_pvc_s50_sim75_v4.mp3",
+      "runtimeDuration": 3.970563
+    },
+    {
+      "file": "04.mp3",
+      "duration": 7.1575,
+      "original": "ElevenLabs_2026-11-25T01_55_57_Pak Imam - Calm_pvc_s50_sim75_v4.mp3",
+      "runtimeDuration": 6.564014
+    },
+    {
+      "file": "05.mp3",
+      "duration": 6.765688,
+      "original": "ElevenLabs_2026-11-25T01_57_01_Pak Imam - Calm_pvc_s50_sim75_v4.mp3",
+      "runtimeDuration": 6.556531
+    }
+  ],
+  "postprocessing": "04: tempo 1.09x; 05: tempo 1.03x; pitch preserved. Original downloads retained in ../masters/narration.",
+  "pronunciation_reviewed": false,
+  "credits_used": 351
+}

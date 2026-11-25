@@ -1,0 +1,22 @@
+{
+  "name": "dioblo-loka-kadhaton",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DIOBLO - Loka Kadhaton. Action-RPG roguelike berlatar mitologi Jawa.",
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "headless": "node tools/headless.mjs",
+    "clicks": "node tools/clicks.mjs",
+    "verify:gen": "node tools/verify_gen.mjs 400",
+    "autopilot": "node tools/autopilot.mjs 3",
+    "render": "node tools/render_check.mjs",
+    "diagnose": "bash tools/diagnose.sh",
+    "shots": "node tools/shots.mjs",
+    "liveclick": "node tools/liveclick.mjs",
+    "serve": "python3 tools/serve.py",
+    "verify": "node tools/check.mjs && node tools/upgrade-test.mjs && node tools/verify_gen.mjs 400 && node tools/headless.mjs && node tools/clicks.mjs && node tools/autopilot.mjs 3 && node tools/render_check.mjs",
+    "perf": "node tools/perf.mjs",
+    "test:upgrade": "node tools/upgrade-test.mjs"
+  }
+}
