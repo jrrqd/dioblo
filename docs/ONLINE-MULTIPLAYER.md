@@ -19,6 +19,8 @@ From the repository root, run `npm run serve:online` and open [the local gate](h
 
 Run `npm run test:online` for the simulation, persistence and HTTP tests. With Playwright and Chrome installed, run `BASE_URL=http://127.0.0.1:8081/ node tools/online-party-browser.cjs` for a two-player smoke test.
 
+The [server benchmark](../server/PERFORMANCE.md) describes the collision and snapshot measurements.
+
 To measure a full room in Chrome, run `PARTY_ACTIVE=1 RTT_MS=80 BASE_URL=http://127.0.0.1:8081/ node tools/online-session-perf.cjs`. The fixture creates seven moving heroes and one browser observer in an isolated server. It reports request rate, response bytes, observed snapshot updates and frame timing over ten seconds. The gzip figures estimate compressed body sizes and exclude TLS and HTTP headers.
 
 On RADR, push the tested commit to the release mirror and run `bash deploy/radr/install-online.sh <commit>` on the host before publishing the static build. The installer enables the systemd service at boot and configures the same-origin nginx route. Node listens on loopback port 3074. The private save lives in `/var/lib/dioblo-online`, outside the website and application releases. Preserve that directory across upgrades and back it up with normal host backups.
