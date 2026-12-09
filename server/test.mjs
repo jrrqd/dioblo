@@ -136,6 +136,16 @@ try{
   arena.floor.tiles[6*18+5]=WALL;
   press(archer,{attack:true});assert.equal(foe.dead,false);
   arena.floor.tiles[6*18+5]=FLOOR;
+  const bystander={...foe,id:'beside',x:archer.x+1.3,y:archer.y+1.0,hp:100};
+  const inLine={...foe,id:'in-line',x:archer.x+3,y:archer.y,hp:100};
+  arena.enemies=[bystander,inLine];archer.cd=0;
+  applyInput(archer,{seq:++seq,dx:-1,dy:0,aimX:1,aimY:0,attack:true},now);
+  // A later steering packet arrives before the same simulation tick.
+  press(archer,{dx:-1,aimX:-1});
+  assert.equal(bystander.hp,100);assert.ok(inLine.hp<100);
+  const release=arena.events.findLast(e=>e.kind==='attack');
+  assert.equal(release.faceX,1);assert.ok(release.travel>2 && release.travel<3.5);
+  arena.enemies=[foe];
   press(archer,{skill:0});
   assert.equal(foe.dead,true);assert.equal(archer.sheet.level,2);assert.ok(witch.sheet.xp>0);
   assert.equal(watcher.warded,true);assert.equal(watcher.sheet.xp,0);assert.equal(watcher.sheet.gold,coins);

@@ -6,6 +6,8 @@ The online scene renders the server's seed with the campaign's painted dungeon, 
 
 The HUD shows floor, level, XP to the next level, health, spirit and gold. Open the room heading to inspect the roster, kills and equipped items. Skills show their unlock level or their server cooldown in seconds. The map shows the route to the stairs. Opening the map stops this player's movement while the shared room continues. Leaving remains available on the map, during reconnects and after death.
 
+All four classes can retreat or strafe with WASD while aiming basic attacks and directional skills at the mouse pointer. A moving dodge follows the movement keys.
+
 | Action | Desktop | Touch |
 | --- | --- | --- |
 | Move | WASD or arrow keys | Drag the left side |

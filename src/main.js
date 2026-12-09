@@ -353,6 +353,7 @@ class App {
       if (this.fade <= 0) this.fadeDir = 0;
     }
 
+    this.input.fullWorldInput = this.sceneName==='online' && !this.scene.showMap;
     this.input.gameplay = this.sceneName==='online' && !this.scene.player?.dead || this.sceneName === 'game' && !this.scene.showInv && !this.scene.showMap && !this.scene.char.pendingUpgrade && !this.scene.player.dead && !this.interface.blocking;
     this.audio.setPaused?.(this.sceneName==='game' && !!(this.interface.blocking || this.scene.showInv || this.scene.showMap || this.scene.char.pendingUpgrade));
     if (this.scene && !this.interface.blocking) this.scene.update(this.input);

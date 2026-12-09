@@ -75,7 +75,8 @@ export class OnlineConnection {
   }
   command(action){
     if(!this.stopped && this.queue.length<12){
-      this.queue.push({...action,depth:this.motion.depth});this.wakeSender();
+      const {aimX,aimY,depth}=this.motion;
+      this.queue.push({...action,aimX,aimY,depth});this.wakeSender();
     }
   }
   status(error) {

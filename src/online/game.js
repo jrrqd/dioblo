@@ -127,7 +127,7 @@ export class OnlineGame extends Game {
         const dx=e.faceX??actor.faceX,dy=e.faceY??actor.faceY,angle=Math.atan2(dy,dx);
         const move=e.skill||CLASSES[cls].startSkills[0];
         const kind=cls==='pesilat'?'pesilat':e.skill?'ring':cls==='satria'?'slash':'dart';
-        const reach=kind==='dart'?3.2:1.65;
+        const reach=kind==='dart'?(e.travel??3.2):1.65;
         this.combatVfx.emit(kind,e.x,e.y,{skill:move,move:move==='rentak_empat'?'strike':move,
           stage:move==='gong_langit'?0:1,dx,dy,angle,arc:1.1,radius:reach,color,life:.37,
           to:kind==='dart'?{x:e.x+dx*reach,y:e.y+dy*reach}:undefined});
@@ -159,9 +159,9 @@ export class OnlineGame extends Game {
     else if(input.pressed('menu')){this.leave();return;}
     const mv=input.moveVector(),dx=mv.x+mv.y,dy=mv.y-mv.x,len=Math.hypot(dx,dy)||1;
     let ax=dx||dy?dx/len:this.player.faceX,ay=dx||dy?dy/len:this.player.faceY;
-    if(input.mouse.inside&&!input.isTouch&&(input.isDown('attack')||input.clicked)){
+    if(input.mouse.inside&&!input.isTouch&&!input.gamepadActive){
       const to=this.cam.unproject(input.mouse.x,input.mouse.y);
-      const mx=to.x-this.player.x,my=to.y-this.player.y,ml=Math.hypot(mx,my);
+      const mx=to.tx-this.player.x,my=to.ty-this.player.y,ml=Math.hypot(mx,my);
       if(ml>.15){ax=mx/ml;ay=my/ml;}
     }
     const enabled=!this.player.dead&&!this.showMap&&!this.host.orientationPaused;

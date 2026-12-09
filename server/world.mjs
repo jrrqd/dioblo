@@ -7,6 +7,7 @@ import {MONSTERS} from '../src/data/monsters.js';
 import {charStats,generateDrop,itemName,baseById,canEquip,sellValue,xpForLevel} from '../src/items.js';
 import {generateFloor,isFloorAt} from '../src/dungeon.js';
 import {moveWithSlide,pushOut,firstWallFraction} from '../src/collision.js';
+import {circleContact} from '../src/entities/projectile.js';
 import {PursuitField} from '../src/pursuit.js';
 import {placeTirta} from '../src/tirta.js';
 
@@ -81,10 +82,12 @@ export function applyInput(p,m,now){
   if(p.dx || p.dy)p.warded=false;
   const aim=Math.hypot(m.aimX,m.aimY);
   if(aim>.01){p.faceX=m.aimX/aim;p.faceY=m.aimY/aim;}
-  if(m.attack)p.actions.attack=true;
+  if(m.attack)p.actions.attack={x:p.faceX,y:p.faceY};
   if(m.dash)p.actions.dash=true;
   if(m.interact)p.actions.interact=true;
-  if(Number.isInteger(m.skill))p.actions.skill=m.skill;
+  if(Number.isInteger(m.skill)){
+    p.actions.skill=m.skill;p.actions.castAim={x:p.faceX,y:p.faceY};
+  }
   if(m.potion)p.actions.potion=m.potion;
 }
 function event(r,kind,at,details={}){
@@ -197,7 +200,8 @@ function heroTurn(r,p,now){
   if((p.actionUntil||0)<=r.tick)p.anim='idle';
   if(actions.dash && p.dashCd<=r.tick){
     p.dashCd=r.tick+20;p.dashUntil=r.tick+4;
-    move(r,p,p.faceX*1.35,p.faceY*1.35);event(r,'dash',p,{actor:p.id});
+    const moving=fresh && (p.dx || p.dy);
+    move(r,p,(moving?p.dx:p.faceX)*1.35,(moving?p.dy:p.faceY)*1.35);event(r,'dash',p,{actor:p.id});
   }
   if(fresh && (p.dx||p.dy)){
     move(r,p,p.dx*p.stats.moveSpeed*3.4/HZ,p.dy*p.stats.moveSpeed*3.4/HZ);
@@ -207,12 +211,27 @@ function heroTurn(r,p,now){
     const heal=actions.potion==='obat',key=heal?'hp':'mana',max=heal?p.maxHp:p.maxMana;
     if(p[key]<max){p.sheet.potions[actions.potion]--;p[key]=Math.min(max,p[key]+Math.ceil(max*.5));p.potionAt=r.tick+HZ;event(r,'potion',p,{actor:p.id});}
   }
+  const releaseAim=actions.castAim||actions.attack;
+  if(releaseAim){p.faceX=releaseAim.x;p.faceY=releaseAim.y;}
   if(actions.skill!==undefined)cast(r,p,actions.skill);
   else if(actions.attack && p.cd<=r.tick){
     p.cd=r.tick+Math.ceil(cls.primary.cd*HZ);p.anim='attack';p.actionUntil=r.tick+4;
-    event(r,'attack',p,{actor:p.id,faceX:p.faceX,faceY:p.faceY});
-    for(const e of targets(r,p,cls.base.reach+.18,cls.primary.type==='melee'?-.15:.72).slice(0,cls.primary.type==='melee'?2:1))
-      hurtEnemy(r,e,p,damage(p));
+    const range=cls.base.reach+.18;
+    if(cls.primary.type==='ranged'){
+      const dx=p.faceX*range,dy=p.faceY*range;
+      let first=firstWallFraction(r.floor,p.x,p.y,p.x+dx,p.y+dy),victim=null;
+      for(const enemy of r.enemies){
+        if(enemy.dead)continue;
+        const hit=circleContact(p.x,p.y,dx,dy,enemy,enemy.radius+.32);
+        if(hit<first && clear(r,p,enemy)){first=hit;victim=enemy;}
+      }
+      event(r,'attack',p,{actor:p.id,faceX:p.faceX,faceY:p.faceY,travel:Math.min(1,first)*range});
+      if(victim)hurtEnemy(r,victim,p,damage(p));
+    }else{
+      event(r,'attack',p,{actor:p.id,faceX:p.faceX,faceY:p.faceY});
+      for(const e of targets(r,p,range,cls.primary.type==='melee'?-.15:.72).slice(0,cls.primary.type==='melee'?2:1))
+        hurtEnemy(r,e,p,damage(p));
+    }
   }
   if(p.summon>r.tick && r.tick%HZ===0){
     const e=targets(r,p,5)[0];

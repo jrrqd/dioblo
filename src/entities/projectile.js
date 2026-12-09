@@ -3,7 +3,7 @@
 import { firstWallFraction } from '../collision.js';
 
 // First contact with a circular hitbox, including shots that start inside.
-function circleContact(x, y, dx, dy, target, radius) {
+export function circleContact(x, y, dx, dy, target, radius) {
   const ox = x - target.x, oy = y - target.y;
   const nextX = ox + dx, nextY = oy + dy;
   const bound = radius + 1e-9;

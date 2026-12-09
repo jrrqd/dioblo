@@ -84,6 +84,7 @@ export class Input {
         if (this.touch.active && this.stickId === e.pointerId) { this.touch.mx = p.x; this.touch.my = p.y; }
         return;
       }
+      this.isTouch = false;
       this.mouse.x = p.x;
       this.mouse.y = p.y;
       this.mouse.inside = true;
@@ -107,10 +108,11 @@ export class Input {
         this.anyPressed = true;
         return;
       }
+      this.isTouch = false;
       this.mouse.x = p.x;
       this.mouse.y = p.y;
       this.mouse.inside = true;
-      if (e.button === 0) { this.clicked = true; if (this.gameplay && p.y < 220) this.pressPointer(e.pointerId, 'attack'); }
+      if (e.button === 0) { this.clicked = true; if (this.gameplay && (this.fullWorldInput || p.y < 220)) this.pressPointer(e.pointerId, 'attack'); }
       if (e.button === 2) this.rightClicked = true;
       this.anyPressed = true;
     });
