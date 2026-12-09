@@ -44,9 +44,27 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
           widths.push(pose(actress).dw);
         }
         const depthScaled=widths[0]<widths[1] && widths[1]<widths[2];
-        return {far,nearby,moving,depthScaled,unique:cells.size,still:stations.every(s=>s.frame===0),gpu:hub.rendererName==='WebGL'};
+        const reactions=[];
+        for(const s of stations){
+          app.data.settings.reducedMotion=false;
+          const sample=(offset,ticks)=>{
+            hub.px=s.x+offset;hub.py=s.y;
+            for(let tick=0;tick<ticks;tick++)hub.updateGreetings(1/60);
+            hub.draw(app.ctx);
+            const p=pose(s);
+            return p.sheet===sheet?'idle':p.sourceX/p.sw;
+          };
+          sample(4,60);
+          const left=sample(-1,45),hold=sample(-1,45),right=sample(1,60);
+          const edge=sample(2,30),depart=sample(3,5),reset=sample(3,45);
+          app.data.settings.reducedMotion=true;
+          const quiet=sample(1,1),quietExit=sample(3,1);
+          reactions.push(left===0 && hold===0 && right===10 && edge===10 &&
+            depart>5 && depart<10 && reset==='idle' && quiet===10 && quietExit==='idle');
+        }
+        return {reacted:reactions.every(Boolean),far,nearby,moving,depthScaled,unique:cells.size,still:stations.every(s=>s.frame===0),gpu:hub.rendererName==='WebGL'};
       });
-      assert.deepEqual(result,{far:[],nearby:['kiai','lumbung','kitab','pintujelajah','gema','meditasi'],moving:true,depthScaled:true,unique:6,still:true,gpu});
+      assert.deepEqual(result,{reacted:true,far:[],nearby:['kiai','lumbung','kitab','pintujelajah','gema','meditasi'],moving:true,depthScaled:true,unique:6,still:true,gpu});
       await page.close();
     }
     console.log('All six proximity labels and painted idles passed on WebGL and Canvas, including reduced motion.');

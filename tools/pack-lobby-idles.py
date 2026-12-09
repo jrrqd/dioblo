@@ -45,6 +45,9 @@ def deform(cell, row, phase):
         shift(126,204,22,27,8*gesture,-17*gesture)
         shift(126,117,30,35,0,8*gesture)
         shift(134,167,39,30,0,-3*breath)
+    return warp(cell,dx,dy)
+
+def warp(cell,dx,dy):
     mesh=[]
     for j in range(len(coords)-1):
         for i in range(len(coords)-1):
@@ -90,3 +93,45 @@ for row in range(6):
             pose.alpha_composite(swinging,(round(-5*gesture),round(-6*gesture)))
         sheet.paste(pose.resize((size,size),Image.Resampling.LANCZOS),(f%12*size,(row*2+f//12)*size))
 sheet.save(root / 'kraton-role-idles.webp',quality=84,method=6)
+
+# Eleven poses per attendant, from a greeting to screen left through the
+# resting painting to a greeting to screen right. Feet stay registered.
+greetings=Image.new('RGBA',(11*size,6*size))
+head_centres=[(137,41),(146,58),(111,54),(132,51),(108,53),(123,117)]
+for row,(hx,hy) in enumerate(head_centres):
+    x0,y0=row%3*256,row//3*256
+    cell=source.crop((x0,y0,x0+256,y0+256))
+    if row==4:
+        puppet=Image.new('RGBA',cell.size)
+        puppet.paste(cell.crop(box),box[:2])
+        cell.paste((0,0,0,0),box)
+    for col in range(11):
+        side=(col-5)/5
+        amount=abs(side)
+        head=influence(hx,hy,26,32)
+        dx=side*(12*head+4*influence(hx,hy+39,40,40))
+        head_lift=[5,-4,-12,-5,-3,8][row]
+        dy=amount*head_lift*head
+        if row==0:  # Gather the beads and bow in acknowledgement.
+            dy-=amount*16*influence(164,119,24,33)
+        elif row==1:  # Raise the lantern toward the visitor.
+            lamp=influence(115,166,25,43)
+            dx+=side*15*lamp
+            dy-=amount*24*lamp
+        elif row==2:  # Lower the manuscript as the face lifts.
+            dy+=amount*15*influence(144,108,48,24)
+        elif row==3:  # Draw the shield in and bring the spear upright.
+            dx-=amount*12*influence(176,139,37,52)
+            dx+=side*8*influence(63,51,16,69)
+            dy-=amount*10*influence(176,139,37,52)
+        elif row==4:
+            dx+=side*12*influence(173,94,27,24)
+            dy-=amount*7*influence(173,94,27,24)
+        else:  # Raise clasped hands while dipping the chin.
+            dy-=amount*18*influence(125,203,26,29)
+        pose=warp(cell,dx,dy)
+        if row==4:
+            prop=puppet.rotate(-side*33,Image.Resampling.BICUBIC,center=(177,91))
+            pose.alpha_composite(prop,(round(side*12),round(-amount*7)))
+        greetings.paste(pose.resize((size,size),Image.Resampling.LANCZOS),(col*size,row*size))
+greetings.save(root / 'kraton-greetings.webp',quality=84,method=6)

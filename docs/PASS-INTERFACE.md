@@ -71,3 +71,5 @@ Each station has its own character painting. Kiai carries a staff, Lumbung carri
 The attendants now perform separate 24-frame actions. Kiai bows over his staff and lifts his beads, Lumbung hoists her rice pannier, Kitab turns a manuscript leaf across its binding, the gate guard plants his spear and braces his shield, Gema articulates the wayang around her grip, and Meditasi counts prayer beads. Each cycle has its own tempo. The standing figures share an eye-to-ground reference, and the seated ascetic retains adult proportions. Both renderers use the same capped depth adjustment (up to 12% in either direction) around the camera centre.
 
 ![Six attendant actions shown at a common preview tempo](shots/kraton-role-actions.webp)
+
+Attendants acknowledge the hero on entering the 1.9-tile interaction range. Kitab lowers the book and lifts her gaze; Gema aims her puppet toward the hero. Kiai bows, Lumbung raises the lantern, the gate guard braces, and Meditasi raises clasped hands. Moving across an attendant changes the greeting direction. Beyond 2.15 tiles each eases back into their own idle. Reduced motion uses steady greeting and resting poses.

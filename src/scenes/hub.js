@@ -88,7 +88,7 @@ export function buildHub() {
     // Two jambs leave the central archway open.
     {x:gx-.58,y:gy+.58,radius:.23}, {x:gx+.58,y:gy-.58,radius:.23},
   ];
-  const stations=STATIONS.map((s,idleRow)=>({...s,idleRow,frame:0}));
+  const stations=STATIONS.map((s,idleRow)=>({...s,idleRow,frame:0,attention:0,look:1,engaged:false}));
   return { w, h, tiles, pillars, torches, stairs, bodies, stations };
 }
 
@@ -160,6 +160,7 @@ export class Hub {
   update(input) {
     const dt = 1 / 60;
     this.t += dt;
+    this.updateGreetings(dt);
     if (this.messageT > 0) this.messageT--;
 
     if (this.panel === 'gema' && this.app.interface?.available) {
@@ -237,6 +238,20 @@ export class Hub {
       if(distance<14 && distance<score){nearest=s;score=distance;}
     }
     return nearest;
+  }
+
+  updateGreetings(dt) {
+    const still=this.app.data.settings.reducedMotion;
+    for(const s of this.hub.stations){
+      const dx=this.px-s.x, dy=this.py-s.y;
+      // A slightly wider exit radius prevents flicker at interaction range.
+      s.engaged=Math.hypot(dx,dy)<(s.engaged?2.15:1.9);
+      const horizontal=dx-dy;
+      if(Math.abs(horizontal)>.14)s.look=Math.sign(horizontal);
+      const target=s.engaged?s.look:0;
+      const step=dt*(s.engaged?2.7:2);
+      s.attention=still?target:s.attention+clamp(target-s.attention,-step,step);
+    }
   }
 
   nearestStation() {
@@ -317,7 +332,12 @@ export class Hub {
     for(const s of this.hub.stations){
       s.drawHeight=stationHeight(s,this.cam);
       const phase=this.t/IDLE_SECONDS[s.idleRow]+s.idleRow*.37;
-      s.frame=this.app.data.settings.reducedMotion?0:Math.floor(phase*24)%24;
+      const strength=Math.abs(s.attention);
+      // Settle the current idle toward its resting frame before lifting the prop.
+      const cycle=(phase+.5)%1-.5;
+      const idleWeight=Math.max(0,1-strength/.25);
+      s.frame=this.app.data.settings.reducedMotion?0:(Math.round(cycle*idleWeight*24)+24)%24;
+      s.greetingFrame=strength>.25?5+Math.sign(s.attention)*Math.round((strength-.25)/.75*5):null;
     }
     const hero = {x:this.px,y:this.py,faceX:this.faceX,faceY:this.faceY,frame:this.frame,anim:this.anim,animT:this.animT,stride:this.stride,game:this};
     const gpu = templeRenderer();
