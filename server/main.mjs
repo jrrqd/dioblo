@@ -40,7 +40,8 @@ function input(body){
   }
   if(body.skill!=null && (!Number.isInteger(body.skill)||body.skill<0||body.skill>4))reject(400,'Invalid skill');
   if(body.potion!=null && !['obat','bai'].includes(body.potion))reject(400,'Invalid potion');
-  m.skill=body.skill;m.potion=body.potion;
+  if(body.depth!==undefined && (!Number.isSafeInteger(body.depth)||body.depth<1))reject(400,'Invalid floor');
+  m.depth=body.depth;m.skill=body.skill;m.potion=body.potion;
   return m;
 }
 export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=false,allowPrivateRooms=false}={}){
@@ -84,10 +85,10 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
     const t=now();
     if(++updates%HZ===0)cleanup(t);
     for(const r of rooms.values()){
-      const before=r.tick,dead=r.players.filter(p=>p.dead).length;
+      const before=r.tick,oldDepth=r.depth,dead=r.players.filter(p=>p.dead).length,wards=r.players.filter(p=>p.warded).length;
       step(r,t);
       if(r.tick!==before)changed=true;
-      if(r.players.filter(p=>p.dead).length>dead)save();
+      if(r.depth!==oldDepth || r.players.filter(p=>p.dead).length>dead || r.players.filter(p=>p.warded).length!==wards)save();
     }
     if(t-lastSave>=3000)save();
   }
@@ -188,7 +189,11 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
       if(p.left)reject(409,'Rejoin first');
       if((p.away || t-p.lastSeen>GRACE_MS) && !p.dead && r.players.filter(q=>q!==p&&!q.dead && t-q.lastSeen<=GRACE_MS).length>=CAPACITY)reject(409,'Room full');
       if(reading){activate(r,p,t);return reply(200,snapshot(r,t,p));}
-      const m=input(body);activate(r,p,t);applyInput(p,m,t);changed=true;
+      const m=input(body);activate(r,p,t);
+      if(m.depth!==undefined && m.depth!==r.depth){p.lastSeq=Math.max(p.lastSeq,m.seq);changed=true;return reply(200,{seq:p.lastSeq});}
+      const ward=p.warded;
+      applyInput(p,m,t);changed=true;
+      if(ward && !p.warded)save();
       return reply(200,{seq:p.lastSeq});
     }catch(err){
       if(!err.status)console.error('Multiplayer request failed',err.message);

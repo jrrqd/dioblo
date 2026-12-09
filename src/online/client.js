@@ -44,12 +44,12 @@ export class OnlineConnection {
   constructor(session,onSnapshot,onStatus) {
     this.session=session;this.onSnapshot=onSnapshot;this.onStatus=onStatus;
     this.seq=session.snapshot.players.find(p=>p.id===session.id)?.lastSeq||0;
-    this.motion={dx:0,dy:0,aimX:1,aimY:0,attack:false};
+    this.motion={depth:session.snapshot.depth,dx:0,dy:0,aimX:1,aimY:0,attack:false};
     this.queue=[];this.stopped=false;this.controller=new AbortController();
     this.poll();this.send();
   }
   command(action){
-    if(!this.stopped && this.queue.length<12)this.queue.push(action);
+    if(!this.stopped && this.queue.length<12)this.queue.push({...action,depth:this.motion.depth});
   }
   status(error) {
     if(this.stopped)return;

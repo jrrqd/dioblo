@@ -74,7 +74,7 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     const room=api.rooms.get('nusantara'),bayu=room.players.find(p=>p.name==='Bayu');
     bayu.x=room.floor.stairs.x+.5;bayu.y=room.floor.stairs.y+.5;
     await pages[0].keyboard.press('f');
-    for(const p of pages)await p.waitForFunction(()=>onlineQA.scene.depth===2);
+    for(const p of pages)await p.waitForFunction(()=>onlineQA.scene.depth===2 && onlineQA.scene.own.warded);
     const ratih=room.players.find(p=>p.name==='Ratih');
     ratih.hp=0;ratih.dead=true;ratih.anim='dead';
     await pages[1].waitForFunction(()=>onlineQA.scene.player.dead && document.querySelector('.online-actions').hidden);

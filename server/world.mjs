@@ -45,6 +45,7 @@ function refreshed(p){
   p.stats=stats;p.maxHp=stats.maxHp;p.maxMana=stats.maxMana;
 }
 function spawnAtEntrance(r,p){
+  p.warded=true;p.dx=p.dy=0;p.actions={};p.anim='idle';p.summon=0;
   p.x=r.floor.entrance.x+.5;p.y=r.floor.entrance.y+.5;
   pushOut(r.solid,p,p.radius,[...r.scenery,...r.players.filter(q=>!q.dead && !q.away)]);
 }
@@ -56,6 +57,10 @@ export function createPlayer(r,{cls,gender,name},now=Date.now()){
     lastInput:0,lastSeq:-1,cd:0,dashCd:0,dashUntil:0,guard:0,empower:0,
     skillsAt:{},actions:{},dx:0,dy:0,summon:0};
   refreshed(p);p.hp=p.maxHp;p.mana=p.maxMana;
+  // If the previous party fell at the gate, clear its abandoned pursuers
+  // before sending the new character's very first snapshot.
+  const fighters=r.players.filter(q=>!q.dead && !q.warded && now-q.lastSeen<=GRACE_MS);
+  for(const enemy of r.enemies)disperseCamper(r,enemy,fighters);
   spawnAtEntrance(r,p);r.players.push(p);r.lastActive=now;
   event(r,'join',p,{actor:p.id});
   return p;
@@ -73,6 +78,7 @@ export function applyInput(p,m,now){
   if(p.dead)return;
   const norm=Math.max(1,Math.hypot(m.dx,m.dy));
   p.dx=m.dx/norm;p.dy=m.dy/norm;
+  if(p.dx || p.dy)p.warded=false;
   const aim=Math.hypot(m.aimX,m.aimY);
   if(aim>.01){p.faceX=m.aimX/aim;p.faceY=m.aimY/aim;}
   if(m.attack)p.actions.attack=true;
@@ -88,7 +94,7 @@ function event(r,kind,at,details={}){
 function move(r,a,dx,dy){
   const margin=Math.hypot(dx,dy)+1,near=o=>o!==a && !o.dead && !o.away &&
     Math.abs(o.x-a.x)<margin && Math.abs(o.y-a.y)<margin;
-  const bodies=[...r.scenery.filter(near),...r.players.filter(near),...r.enemies.filter(near)];
+  const bodies=[...r.scenery.filter(near),...r.players.filter(p=>!p.warded && near(p)),...r.enemies.filter(near)];
   moveWithSlide(r.solid,a,dx,dy,a.radius,bodies);
 }
 function clear(r,a,b){return firstWallFraction(r.floor,a.x,a.y,b.x,b.y)===Infinity;}
@@ -112,7 +118,7 @@ function hurtEnemy(r,e,p,amount){
   e.dead=true;e.anim='dead';
   event(r,'kill',e,{actor:p.id,target:e.id});
   p.sheet.kills++;if(e.boss)p.sheet.bosses++;
-  for(const peer of r.players)if(!peer.dead && !peer.away && distance(peer,e)<13)
+  for(const peer of r.players)if(!peer.dead && !peer.away && !peer.warded && distance(peer,e)<13)
     gain(r,peer,Math.ceil(def.xp*(1+.1*(r.depth-1))));
   r.loot.push({id:freshId(),kind:'gold',x:e.x,y:e.y,value:Math.round(roll(...def.gold))});
   if(e.boss || Math.random()<.28){
@@ -171,6 +177,22 @@ function cast(r,p,slot){
 function heroTurn(r,p,now){
   const actions=p.actions;p.actions={};
   const cls=CLASSES[p.cls],fresh=now-p.lastInput<400;
+  if(p.warded){
+    if(!actions.attack && !actions.dash && actions.skill===undefined && !actions.interact && !actions.potion)return false;
+    // Aim updates, an unavailable skill and an empty interaction are harmless
+    // while art or touch controls are loading. Only a playable action commits.
+    const id=cls.skills[actions.skill],skill=SKILLS[id];
+    const canCast=skill && p.sheet.level>=(skill.unlockAt??unlock[actions.skill]) &&
+      p.mana>=skill.mana && (p.skillsAt[id]||0)<=r.tick;
+    const canDrink=actions.potion && p.sheet.potions[actions.potion]>0 &&
+      (p.potionAt||0)<=r.tick && (actions.potion==='obat'?p.hp<p.maxHp:p.mana<p.maxMana);
+    const st=r.floor.stairs;
+    const useSpring=r.spring && distance(r.spring,p)<1.6 && p.springDepth!==r.depth &&
+      (p.hp<p.maxHp || p.mana<p.maxMana);
+    const useStairs=Math.hypot(p.x-st.x-.5,p.y-st.y-.5)<1.25 && !r.enemies.some(e=>e.boss&&!e.dead);
+    if(!(actions.attack || actions.dash || canCast || canDrink || (actions.interact && (useSpring||useStairs))))return false;
+    p.warded=false;
+  }
   p.empowered=p.empower>r.tick;
   if((p.actionUntil||0)<=r.tick)p.anim='idle';
   if(actions.dash && p.dashCd<=r.tick){
@@ -206,11 +228,20 @@ function heroTurn(r,p,now){
   return actions.interact && Math.hypot(p.x-st.x-.5,p.y-st.y-.5)<1.25 &&
     !r.enemies.some(e=>e.boss&&!e.dead);
 }
+function disperseCamper(r,e,heroes){
+  if(e.dead || Math.hypot(e.x-r.floor.entrance.x-.5,e.y-r.floor.entrance.y-.5)>4)return;
+  const home=r.floor.monsters?.[Number(e.id.slice(1))];
+  if(!home)return;
+  const dest={x:home.x+.5,y:home.y+.5};
+  if(heroes.some(p=>!p.dead && (distance(p,e)<10 || distance(p,dest)<10)))return;
+  e.x=dest.x;e.y=dest.y;e.wind=0;e.target=null;e.anim='idle';
+  pushOut(r.solid,e,e.radius,[...r.scenery,...r.enemies]);
+}
 function enemyTurn(r,e,heroes){
   const def=MONSTERS[e.type];
   let p,near=10;
   for(const h of heroes){const d=distance(e,h);if(!h.dead && d<near){p=h;near=d;}}
-  if(!p){e.anim='idle';e.wind=0;return;}
+  if(!p){e.anim='idle';e.wind=0;disperseCamper(r,e,heroes);return;}
   if(e.wind){
     if(r.tick<e.wind)return;
     e.wind=0;const target=heroes.find(h=>h.id===e.target);
@@ -257,7 +288,8 @@ export function step(r,now=Date.now()){
     for(const p of r.players)if(!p.dead){spawnAtEntrance(r,p);p.sheet.floor=r.depth;p.sheet.deepest=r.depth;p.dx=p.dy=0;}
     event(r,'floor',active[0],{value:r.depth});return;
   }
-  for(const e of r.enemies)if(!e.dead)enemyTurn(r,e,active);
+  const fighters=active.filter(p=>!p.warded);
+  for(const e of r.enemies)if(!e.dead)enemyTurn(r,e,fighters);
 }
 export function snapshot(r,now=Date.now(),viewer){
   const visible=r.players.filter(p=>!p.away && !p.dead);
@@ -267,7 +299,7 @@ export function snapshot(r,now=Date.now(),viewer){
   return {room:r.id,depth:r.depth,seed:r.seed,tick:r.tick,stairs:r.floor.stairs,events:r.events,
     players:visible.map(p=>({id:p.id,name:p.name,cls:p.cls,gender:p.gender,x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY,
       hp:p.hp,maxHp:p.maxHp,mana:Math.floor(p.mana),maxMana:p.maxMana,level:p.sheet.level,xp:p.sheet.xp,
-      xpNext:xpForLevel(p.sheet.level),gold:p.sheet.gold,dead:p.dead,online:!p.left && now-p.lastSeen<ONLINE_MS,away:p.away,springUsed:p.springDepth===r.depth,
+      xpNext:xpForLevel(p.sheet.level),gold:p.sheet.gold,dead:p.dead,warded:!!p.warded,online:!p.left && now-p.lastSeen<ONLINE_MS,away:p.away,springUsed:p.springDepth===r.depth,
       anim:p.anim,kills:p.sheet.kills,lastSeq:p.lastSeq,potions:p.sheet.potions,
       equipped:Object.fromEntries(Object.entries(p.sheet.equipped).filter(([,v])=>v).map(([s,v])=>[s,itemName(v)])),
       skills:CLASSES[p.cls].skills.map((id,i)=>({id,unlockAt:SKILLS[id].unlockAt??unlock[i],readyAt:p.skillsAt[id]||0,mana:SKILLS[id].mana}))})),

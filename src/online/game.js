@@ -161,7 +161,7 @@ export class OnlineGame extends Game {
       if(ml>.15){ax=mx/ml;ay=my/ml;}
     }
     const enabled=!this.player.dead&&!this.showMap&&!this.host.orientationPaused;
-    this.connection.motion={dx:enabled?dx/len:0,dy:enabled?dy/len:0,aimX:ax,aimY:ay,attack:enabled&&input.isDown('attack')};
+    this.connection.motion={depth:this.depth,dx:enabled?dx/len:0,dy:enabled?dy/len:0,aimX:ax,aimY:ay,attack:enabled&&input.isDown('attack')};
     if(input.pressed('attack'))this.act({attack:true});
     if(input.pressed('dash'))this.act({dash:true});
     if(input.pressed('interact'))this.act({interact:true});

@@ -5,6 +5,7 @@ Open [Nusantara Gate](https://radr.nxtdev.xyz/gameradr/dioblo/?mode=online) to s
 ## Playing together
 
 - Heroes begin at level 1 with one usable class ability. Further abilities open at levels 4, 9, 14 and 20. Defeating enemies earns experience for nearby party members.
+- The entrance protects newly arrived heroes while the game loads. Moving or taking an action ends that protection. Reconnecting keeps your current state.
 - Hero names and health bars appear over the party. Move with WASD, attack with J, dodge with Shift, and cast with Z, X, C, V or B. Landscape touch controls are available.
 - Walk over drops to collect them. Each drop can be claimed once. The server equips suitable upgrades and converts spare gear to gold.
 - Death ends that hero permanently. Leaving or losing the connection leaves the hero vulnerable for up to 30 seconds. Leave from a safe spot.

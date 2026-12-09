@@ -40,6 +40,13 @@ async function main(){
       return [p.x,p.y,p.id,app.scene.seed];
     },profiles[0].name);
     const initial=await peer();
+    await pages[0].reload();
+    await pages[0].locator('.online-primary').click();
+    await pages[0].locator('.online-party-vitals').waitFor();
+    const resumed=await pages[0].evaluate(async()=>{
+      const {app}=await import('./src/main.js');return [app.scene.own.id,app.scene.seed];
+    });
+    assert.deepEqual(resumed,initial.slice(2));
     await pages[0].bringToFront();
     for(const key of ['d','s','a','w']){
       await pages[0].keyboard.down(key);await pages[0].waitForTimeout(450);await pages[0].keyboard.up(key);
@@ -53,13 +60,6 @@ async function main(){
       const {app}=await import('./src/main.js');
       return app.scene.snapshot.events.some(e=>e.kind==='attack'&&e.actor===app.scene.snapshot.players.find(p=>p.name===name).id);
     },profiles[0].name,{timeout:12000});
-    await pages[0].reload();
-    await pages[0].locator('.online-primary').click();
-    await pages[0].locator('.online-party-vitals').waitFor();
-    const resumed=await pages[0].evaluate(async()=>{
-      const {app}=await import('./src/main.js');return [app.scene.own.id,app.scene.seed];
-    });
-    assert.deepEqual(resumed,initial.slice(2));
     for(const page of pages)await page.locator('.online-exit').click();
     assert.deepEqual(errors,[]);
     console.log('Two browser profiles passed: join, presence, skill locks, both painted names, remote movement and attack, identity on reload, exit.');

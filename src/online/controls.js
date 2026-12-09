@@ -74,7 +74,10 @@ export class OnlineControls {
     this.heal.disabled=hero.dead || hero.potions?.obat===0;
     this.drink.disabled=hero.dead || hero.potions?.bai===0;
     this.actions.hidden=hero.dead||this.game.showMap;
-    if(hero.dead)this.notice.textContent=en?'Your hero has fallen. Leave the room to choose a new hero.':'Pahlawanmu gugur. Keluar untuk memilih pahlawan baru.';
+    let notice='';
+    if(hero.dead)notice=en?'Your hero has fallen. Leave the room to choose a new hero.':'Pahlawanmu gugur. Keluar untuk memilih pahlawan baru.';
+    else if(hero.warded)notice=en?'The entrance protects you until you move or act.':'Gerbang melindungimu sampai kamu bergerak atau bertindak.';
+    if(this.notice.textContent!==notice)this.notice.textContent=notice;
   }
   connection(status){
     this.status.textContent=status==='retry'?(this.en?'Reconnecting…':'Menyambung kembali…'):status==='expired'?(this.en?'Session ended':'Sesi berakhir'):'';

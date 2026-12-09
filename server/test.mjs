@@ -39,6 +39,13 @@ try{
   assert.equal((await api('state?room=other',null,a.token)).status,401);
   assert.equal((await api('join',{name:'spoof',cls:'__proto__'})).status,400);
   assert.equal((await api('join',{...hero,token:'invalid'})).status,401);
+  assert.equal(a.snapshot.players.find(p=>p.id===a.id).warded,true);
+  const idle={room:'nusantara',seq:1,dx:0,dy:0,aimX:0,aimY:1};
+  await api('input',idle,a.token);
+  await api('input',{...idle,seq:2,dx:1,depth:2},a.token);
+  const waiting=service.rooms.get('nusantara').players[0];
+  for(let i=0;i<240;i++){now+=50;service.advance();}
+  assert.ok(waiting.warded);assert.equal(waiting.hp,waiting.maxHp);
   const command={room:'nusantara',seq:10,dx:1,dy:0,aimX:1,aimY:0};
   assert.equal((await api('input',{...command,dx:99},a.token)).status,400);
   assert.equal((await api('input',{...command,skill:42},a.token)).status,400);
@@ -49,9 +56,11 @@ try{
   now+=50;service.advance();
   const peerSnapshot=(await api('state?room=nusantara',null,b.token)).data;
   const observed=peerSnapshot.players.find(h=>h.id===a.id);
+  assert.equal(observed.warded,false);
   assert.equal(observed.x,p.x);assert.ok(Math.hypot(p.x-ox,p.y-oy)<.25);assert.ok(p.hp<=p.maxHp);
   assert.equal('token' in observed,false);assert.equal('sheet' in observed,false);
   p.hp=7;const resumed=(await api('join',{...hero,token:a.token,cls:'satria',hp:900})).data;
+  assert.equal(resumed.snapshot.players[0].warded,false);
   assert.equal(resumed.snapshot.players[0].hp,7);assert.equal(resumed.snapshot.players[0].cls,'pemburu');
   await api('leave',{room:'nusantara'},a.token);
   assert.equal((await api('presence')).data.online,1);
@@ -66,6 +75,8 @@ try{
   assert.ok(!readFileSync(join(dataDir,'world-v1.json'),'utf8').includes(a.token));
   await start();
   const reload=(await api('join',{token:a.token,room:'nusantara'})).data;
+  assert.equal(reload.snapshot.players.find(p=>p.id===a.id).warded,false);
+  assert.equal(reload.snapshot.players.find(p=>p.id===b.id).warded,true);
   assert.equal(reload.id,a.id);assert.equal(reload.snapshot.players[0].hp,7);
   assert.equal(reload.snapshot.players[0].lastSeq,10);
   assert.equal((await api('join',hero)).data.id,a.id);
@@ -102,12 +113,16 @@ try{
   const arena=roomWorld('training',735);
   const archer=createPlayer(arena,{name:'Uji',cls:'pemburu'},now);
   const witch=createPlayer(arena,{name:'Sri',cls:'dukun'},now);
+  const watcher=createPlayer(arena,{name:'Adi',cls:'satria'},now);
   const foe=arena.enemies.find(e=>e.type==='tuyul')||arena.enemies[0];
   arena.floor={w:18,h:14,tiles:new Uint8Array(18*14).fill(FLOOR),entrance:{x:3,y:6},stairs:{x:12,y:10}};
   arena.solid=(x,y)=>x<0||y<0||x>=18||y>=14||arena.floor.tiles[y*18+x]!==FLOOR;
   arena.scenery=[];arena.enemies=[foe];arena.loot=[];arena.spring={x:6,y:6};
   Object.assign(archer,{x:4.5,y:6.5});Object.assign(witch,{x:4.5,y:7.5});
   Object.assign(foe,{x:6.5,y:6.5,hp:1});
+  watcher.x=foe.x-.2;watcher.y=foe.y;watcher.summon=arena.tick+100;
+  const coins=watcher.sheet.gold;
+  arena.loot.push({id:'ward-loot',kind:'gold',value:4,x:watcher.x,y:watcher.y});
   archer.sheet.xp=xpForLevel(1)-1;
   let seq=0;
   function press(player,action){
@@ -115,11 +130,15 @@ try{
     step(arena,now+=50);
   }
   press(archer,{skill:4});assert.equal(archer.mana,archer.maxMana);assert.equal(foe.dead,false);
+  assert.equal(archer.warded,true);
+  press(witch,{dy:.2});
+  assert.equal(witch.warded,false);
   arena.floor.tiles[6*18+5]=WALL;
   press(archer,{attack:true});assert.equal(foe.dead,false);
   arena.floor.tiles[6*18+5]=FLOOR;
   press(archer,{skill:0});
   assert.equal(foe.dead,true);assert.equal(archer.sheet.level,2);assert.ok(witch.sheet.xp>0);
+  assert.equal(watcher.warded,true);assert.equal(watcher.sheet.xp,0);assert.equal(watcher.sheet.gold,coins);
   assert.ok(archer.skillsAt.biji_ular>arena.tick);assert.ok(arena.loot.some(l=>l.kind==='gold'));
   const gold=witch.sheet.gold;
   witch.x=foe.x;witch.y=foe.y;
@@ -131,7 +150,17 @@ try{
   const mana=archer.mana;press(archer,{skill:0});assert.ok(archer.mana>=mana);
   archer.x=12.5;archer.y=10.5;press(archer,{interact:true});
   assert.equal(arena.depth,2);assert.ok(Math.hypot(archer.x-witch.x,archer.y-witch.y)<2);
+  assert.ok(arena.players.every(p=>p.warded));
   const killer=arena.enemies[0];arena.enemies=[killer];
+  const monsterHome=arena.floor.monsters[Number(killer.id.slice(1))];
+  killer.x=archer.x+.55;killer.y=archer.y;killer.hp=3;
+  killer.wind=arena.tick+1;killer.target=archer.id;
+  press(archer,{});
+  assert.equal(killer.wind,0);assert.equal(killer.hp,3);
+  assert.ok(Math.hypot(killer.x-monsterHome.x-.5,killer.y-monsterHome.y-.5)<1);
+  assert.equal(archer.warded,true);
+  press(archer,{dx:-.01});
+  assert.equal(archer.warded,false);
   killer.x=archer.x+.8;killer.y=archer.y;killer.wind=arena.tick+1;killer.target=archer.id;
   archer.hp=1;archer.lastSeen=now-10000;witch.away=true;witch.lastSeen=now-GRACE_MS-1;
   step(arena,now+=50);
