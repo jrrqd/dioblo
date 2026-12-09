@@ -122,7 +122,7 @@ export class Controller {
       this.reset();
     }
     this.rumble(pad,scene,app.data.settings);
-    const navigating=mode!=='game' && mode!=='hub';
+    const navigating=mode!=='game' && mode!=='hub' && mode!=='online';
     const dir=navigating ? direction(mask,x,y) : '';
     if (!dir) this.waitForNeutral=false;
     const changed=dir!==this.direction;
@@ -168,7 +168,9 @@ export class Controller {
       if (taps & (BUTTON.confirm|BUTTON.interact)) input.justPressed.add('interact');
       return;
     }
-    if (scene.char.pendingUpgrade || scene.player.dead || scene.showInv) return;
+    if(mode==='online' && (taps & (BUTTON.start|BUTTON.back)) && scene.player?.dead)input.justPressed.add('menu');
+    if (scene.char?.pendingUpgrade || scene.player?.dead || scene.showInv) return;
+    if(mode==='online' && taps&BUTTON.start){input.justPressed.add('menu');return;}
     if (taps & BUTTON.start && ui.available) {
       ui.settingsOpen=true;
       ui.signature='';

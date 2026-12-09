@@ -16,6 +16,7 @@ import { setFontScale } from './ui.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
 import * as Save from './save.js';
+import { OnlineLobby } from './online/lobby.js';
 import { Title } from './scenes/title.js';
 import { ClassSelect } from './scenes/classSelect.js';
 import { Hub } from './scenes/hub.js';
@@ -120,6 +121,11 @@ class App {
     this.go(returnTo,{reopenArchive:true});
   }
 
+  startOnline(session,OnlineGame) {
+    this.onlineScene=OnlineGame;
+    this.goNow('online',{session});
+  }
+
   makeScene(name, payload) {
     if(name==='hub' || name==='game' || payload?.reopenArchive)void this.assetsLoaded;
     if(payload?.reopenArchive) {
@@ -132,7 +138,9 @@ class App {
       case 'loading': return new Loading(this);
       case 'intro': return new Intro(this);
       case 'title': return new Title(this);
-      case 'classSelect': return new ClassSelect(this);
+      case 'classSelect': return new ClassSelect(this,payload);
+      case 'onlineLobby': return new OnlineLobby(this,payload);
+      case 'online': return new this.onlineScene(this,payload);
       case 'hub': return new Hub(this);
       case 'game': return payload?.practice ? new Practice(this,payload) : new Game(this, payload || {});
       case 'credits': return new Credits(this);
@@ -345,7 +353,7 @@ class App {
       if (this.fade <= 0) this.fadeDir = 0;
     }
 
-    this.input.gameplay = this.sceneName === 'game' && !this.scene.showInv && !this.scene.showMap && !this.scene.char.pendingUpgrade && !this.scene.player.dead && !this.interface.blocking;
+    this.input.gameplay = this.sceneName==='online' && !this.scene.player?.dead || this.sceneName === 'game' && !this.scene.showInv && !this.scene.showMap && !this.scene.char.pendingUpgrade && !this.scene.player.dead && !this.interface.blocking;
     this.audio.setPaused?.(this.sceneName==='game' && !!(this.interface.blocking || this.scene.showInv || this.scene.showMap || this.scene.char.pendingUpgrade));
     if (this.scene && !this.interface.blocking) this.scene.update(this.input);
     this.input.endFrame();
@@ -375,7 +383,7 @@ const params = new URLSearchParams(typeof location !== 'undefined' ? location.se
 async function bootScene(want) {
   // Cinematic replay must never create or replace a saved character.
   if (!['classSelect','hub','game'].includes(want)) {
-    app.goNow(['intro','title','credits','loading'].includes(want)?want:'title');
+    app.goNow(['intro','title','credits','loading','onlineLobby'].includes(want)?want:'title');
     return;
   }
   const { makeCharacter, CLASSES } = await import('./classes.js');
@@ -461,7 +469,9 @@ if (params.has('diag')) {
 } else {
   app.start();
   const want = params.get('scene');
-  if (params.has('primbon') || params.get('rush')==='1') {
+  if(params.get('mode')==='online') {
+    app.goNow('onlineLobby');
+  } else if (params.has('primbon') || params.get('rush')==='1') {
     // Opening a field guide must leave the active character and save intact.
     app.goNow('title');
     app.interface.bestiaryId=params.get('primbon')||'buto_ijo';

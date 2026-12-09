@@ -4,6 +4,10 @@ An isometric dark-fantasy action RPG set beneath a Javanese Kraton. Choose a Sat
 
 [Play on RADR](https://radr.nxtdev.xyz/gameradr/dioblo/) · [Choose a character](https://radr.nxtdev.xyz/gameradr/dioblo/?scene=classSelect) · [About the game](docs/ABOUT.md)
 
+## Online hardcore
+
+Enter the public dungeon with up to eight heroes per room. See who is online, earn skills through combat and keep a surviving hero between visits. Death is permanent. The single-player campaign has its own save. [Join online hardcore](https://radr.nxtdev.xyz/gameradr/dioblo/?mode=online) · [Player and server guide](docs/ONLINE-MULTIPLAYER.md)
+
 ## Expedition update · 9 December 2026
 
 Follow the bronze route through the dungeon, find a Tirta spring, inspect equipment and spell costs in the bag, and practise dodging guardian attacks. The revised combat and reward rules, browser checks and deployment procedure are in the [expedition release notes](docs/EXPEDITION-RELEASE.md).
@@ -56,7 +60,7 @@ The Kraton is your refuge between descents. Prepare your character, learn skills
 - **A cinematic opening:** a lone pahlawan answers the pusaka across five painted scenes, with Indonesian narration, English/Indonesian subtitles, skip, and replay.
 - **Indonesian-inspired HUD:** reactive health and spirit vessels with traditional ornamentation.
 - **Accessibility options:** reduced motion, lightweight graphics, sound controls, and English/Indonesian UI.
-- **Local saves:** progress is stored in the browser. Clearing site data removes those saves.
+- **Single-player saves:** campaign progress lives in the browser. Online progress lives on RADR and your browser stores the credential to resume it.
 
 ## Screenshot gallery
 

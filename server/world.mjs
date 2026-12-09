@@ -1,0 +1,287 @@
+// The browser sends input. Position, cooldowns, damage, drops and descent are
+// resolved by this fixed-step simulation, using the same seeded dungeon as solo.
+import {randomBytes,randomInt} from 'node:crypto';
+import {CLASSES,makeCharacter} from '../src/classes.js';
+import {SKILLS} from '../src/skills.js';
+import {MONSTERS} from '../src/data/monsters.js';
+import {charStats,generateDrop,itemName,baseById,canEquip,sellValue,xpForLevel} from '../src/items.js';
+import {generateFloor,isFloorAt} from '../src/dungeon.js';
+import {moveWithSlide,pushOut,firstWallFraction} from '../src/collision.js';
+import {PursuitField} from '../src/pursuit.js';
+import {placeTirta} from '../src/tirta.js';
+
+export const HZ=20, ONLINE_MS=5500, GRACE_MS=30000, CAPACITY=8;
+const PROP={rubble:.19,pillar:.32,chest:.30,urn:.23,banner:.13};
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const roll=(low,high)=>low+Math.random()*(high-low);
+const freshId=()=>randomBytes(8).toString('hex');
+const freshSeed=()=>randomInt(0,0x100000000);
+const unlock=[1,4,9,14,20];
+
+export function roomWorld(id, seed=freshSeed()){
+  const room={id,seed,depth:1,tick:0,serial:0,events:[],players:[],parked:[],lastActive:Date.now()};
+  installFloor(room,true);
+  return room;
+}
+export function installFloor(r,populate){
+  r.floor=generateFloor(r.depth,r.seed);
+  r.solid=(x,y)=>!isFloorAt(r.floor,x,y);
+  r.scenery=r.floor.props.filter(p=>PROP[p.kind]).map(p=>({x:p.x+.5,y:p.y+.5,radius:PROP[p.kind]}));
+  const spring=r.spring=placeTirta(r.floor);
+  if(spring)r.scenery.push({...spring,radius:.32});
+  for(const t of r.floor.torches)if(isFloorAt(r.floor,t.x,t.y))r.scenery.push({x:t.x+.5,y:t.y+.5,radius:.15});
+  r.fields=new Map();
+  if(!populate)return;
+  r.enemies=r.floor.monsters.map((m,i)=>{
+    const def=MONSTERS[m.type],hp=Math.ceil(def.hp*(1+(r.depth-1)*(def.boss?.012:.13))*(m.champion?1.45:1));
+    return {id:'e'+i,type:m.type,x:m.x+.5,y:m.y+.5,radius:def.boss?.38:.27,
+      hp,maxHp:hp,faceX:0,faceY:1,dead:false,anim:'idle',cd:0,wind:0,root:0,slow:0,
+      boss:!!def.boss,champion:!!m.champion};
+  });
+  r.loot=r.floor.items.map(i=>({id:freshId(),kind:'item',x:i.x+.5,y:i.y+.5,value:r.depth,name:'Pusaka',item:generateDrop(r.depth)})).filter(l=>l.item);
+}
+function refreshed(p){
+  const stats=charStats(p.sheet);
+  p.stats=stats;p.maxHp=stats.maxHp;p.maxMana=stats.maxMana;
+}
+function spawnAtEntrance(r,p){
+  p.x=r.floor.entrance.x+.5;p.y=r.floor.entrance.y+.5;
+  pushOut(r.solid,p,p.radius,[...r.scenery,...r.players.filter(q=>!q.dead && !q.away)]);
+}
+export function createPlayer(r,{cls,gender,name},now=Date.now()){
+  const sheet=makeCharacter(cls,name,gender);
+  sheet.floor=r.depth;sheet.deepest=r.depth;
+  const p={id:freshId(),name:sheet.name,gender:sheet.gender,cls,sheet,radius:.30,
+    hp:0,mana:0,dead:false,away:false,faceX:1,faceY:0,anim:'idle',lastSeen:now,
+    lastInput:0,lastSeq:-1,cd:0,dashCd:0,dashUntil:0,guard:0,empower:0,
+    skillsAt:{},actions:{},dx:0,dy:0,summon:0};
+  refreshed(p);p.hp=p.maxHp;p.mana=p.maxMana;
+  spawnAtEntrance(r,p);r.players.push(p);r.lastActive=now;
+  event(r,'join',p,{actor:p.id});
+  return p;
+}
+export function resume(r,p,now){
+  if((p.away || now-p.lastSeen>GRACE_MS) && !p.dead){
+    if(p.sheet.floor!==r.depth){spawnAtEntrance(r,p);p.sheet.floor=r.depth;p.sheet.deepest=Math.max(p.sheet.deepest,r.depth);}
+    else pushOut(r.solid,p,p.radius,[...r.scenery,...r.players.filter(q=>!q.away),...r.enemies]);
+  }
+  p.lastSeen=now;p.away=false;r.lastActive=now;
+}
+export function applyInput(p,m,now){
+  if(m.seq<=p.lastSeq)return;
+  p.lastSeq=m.seq;p.lastInput=now;
+  if(p.dead)return;
+  const norm=Math.max(1,Math.hypot(m.dx,m.dy));
+  p.dx=m.dx/norm;p.dy=m.dy/norm;
+  const aim=Math.hypot(m.aimX,m.aimY);
+  if(aim>.01){p.faceX=m.aimX/aim;p.faceY=m.aimY/aim;}
+  if(m.attack)p.actions.attack=true;
+  if(m.dash)p.actions.dash=true;
+  if(m.interact)p.actions.interact=true;
+  if(Number.isInteger(m.skill))p.actions.skill=m.skill;
+  if(m.potion)p.actions.potion=m.potion;
+}
+function event(r,kind,at,details={}){
+  r.events.push({id:++r.serial,tick:r.tick,kind,x:at.x,y:at.y,...details});
+  if(r.events.length>100)r.events.shift();
+}
+function move(r,a,dx,dy){
+  const margin=Math.hypot(dx,dy)+1,near=o=>o!==a && !o.dead && !o.away &&
+    Math.abs(o.x-a.x)<margin && Math.abs(o.y-a.y)<margin;
+  const bodies=[...r.scenery.filter(near),...r.players.filter(near),...r.enemies.filter(near)];
+  moveWithSlide(r.solid,a,dx,dy,a.radius,bodies);
+}
+function clear(r,a,b){return firstWallFraction(r.floor,a.x,a.y,b.x,b.y)===Infinity;}
+function gain(r,p,xp){
+  p.sheet.xp+=xp;
+  while(p.sheet.xp>=xpForLevel(p.sheet.level)){
+    p.sheet.xp-=xpForLevel(p.sheet.level++);
+    p.sheet.stats.daya++;
+    const hp=p.maxHp,mp=p.maxMana;refreshed(p);
+    p.hp+=p.maxHp-hp;p.mana+=p.maxMana-mp;
+    event(r,'level',p,{actor:p.id,value:p.sheet.level});
+  }
+}
+function hurtEnemy(r,e,p,amount){
+  if(e.dead)return;
+  const def=MONSTERS[e.type];
+  const dmg=Math.max(1,Math.round(amount*100/(100+def.armor)));
+  e.hp=Math.max(0,e.hp-dmg);
+  event(r,'hit',e,{actor:p.id,target:e.id,value:dmg});
+  if(e.hp>0)return;
+  e.dead=true;e.anim='dead';
+  event(r,'kill',e,{actor:p.id,target:e.id});
+  p.sheet.kills++;if(e.boss)p.sheet.bosses++;
+  for(const peer of r.players)if(!peer.dead && !peer.away && distance(peer,e)<13)
+    gain(r,peer,Math.ceil(def.xp*(1+.1*(r.depth-1))));
+  r.loot.push({id:freshId(),kind:'gold',x:e.x,y:e.y,value:Math.round(roll(...def.gold))});
+  if(e.boss || Math.random()<.28){
+    const item=generateDrop(r.depth,Math.random,p.cls);
+    if(item)r.loot.push({id:freshId(),kind:'item',x:e.x,y:e.y,value:r.depth,name:itemName(item),item});
+  }
+}
+function collect(r,p){
+  r.loot=r.loot.filter(drop=>{
+    if(distance(drop,p)>.85||!clear(r,p,drop))return true;
+    if(drop.kind==='gold')p.sheet.gold+=drop.value;
+    else {
+      const item=drop.item,slot=baseById(item.base)?.slot,old=p.sheet.equipped[slot];
+      if(canEquip(p.sheet,item) && (!old || sellValue(item)>sellValue(old))){
+        p.sheet.equipped[slot]=item;refreshed(p);
+        p.hp=Math.min(p.hp,p.maxHp);p.mana=Math.min(p.mana,p.maxMana);
+        if(old)p.sheet.gold+=sellValue(old);
+      }else p.sheet.gold+=sellValue(item);
+    }
+    event(r,'pickup',drop,{actor:p.id,value:drop.value,kindOfLoot:drop.kind,name:drop.item?itemName(drop.item):undefined});
+    return false;
+  });
+}
+function targets(r,p,range,arc=-1){
+  return r.enemies.filter(e=>{
+    if(e.dead || distance(p,e)>range || !clear(r,p,e))return false;
+    const d=distance(p,e)||1;
+    return ((e.x-p.x)*p.faceX+(e.y-p.y)*p.faceY)/d>=arc;
+  }).sort((a,b)=>distance(a,p)-distance(b,p));
+}
+function damage(p){return roll(p.stats.dmgMin,p.stats.dmgMax)*(1+p.stats.dmgPct/100)*(p.empowered?1.6:1);}
+function cast(r,p,slot){
+  const id=CLASSES[p.cls].skills[slot],s=SKILLS[id];
+  if(!s||p.sheet.level<(s.unlockAt??unlock[slot])||p.mana<s.mana||(p.skillsAt[id]||0)>r.tick)return;
+  p.skillsAt[id]=r.tick+Math.ceil(s.cd*HZ);p.mana-=s.mana;p.actionUntil=r.tick+6;p.anim='cast';
+  event(r,'cast',p,{actor:p.id,skill:id,faceX:p.faceX,faceY:p.faceY});
+  const foe=targets(r,p,8,.05)[0];
+  switch(id){
+    case 'tahan_diri':case 'cermin_batin':p.guard=r.tick+Math.ceil(s.dur*HZ);return;
+    case 'kris_sembah':p.empower=r.tick+s.dur*HZ;p.hp=Math.max(1,p.hp-Math.ceil(p.maxHp*.12));return;
+    case 'lompat_pohon':move(r,p,-p.faceX*2.4,-p.faceY*2.4);p.dashUntil=r.tick+5;return;
+    case 'kawanan_kera':case 'panggil_penanggalan':p.summon=r.tick+s.dur*HZ;return;
+    case 'lunging_kaki':case 'langkah_kabut':move(r,p,p.faceX*2.6,p.faceY*2.6);p.dashUntil=r.tick+4;break;
+  }
+  const area=['sabet_ganda','sabuk_angin','pusar_bayu','gong_langit','kembang_api','lunging_kaki','langkah_kabut'].includes(id);
+  const victims=area?targets(r,p,id==='gong_langit'?4:2.65):foe?
+    targets(r,p,8).filter(e=>distance(e,foe)<(id==='rantai_roh'?3.8:2.1)):[];
+  for(const e of victims.slice(0,id==='biji_ular'||id==='gema_telapak'?1:8)){
+    if(s.snare||s.root)e.root=r.tick+HZ*(s.snare||s.root);
+    if(s.slow)e.slow=r.tick+HZ*3;
+    if(s.pull){const d=distance(e,p)||1;move(r,e,(p.x-e.x)/d*.8,(p.y-e.y)/d*.8);}
+    hurtEnemy(r,e,p,damage(p)*(id==='gong_langit'?3:1.65));
+    if(!e.dead && s.knockback)move(r,e,p.faceX*1.5,p.faceY*1.5);
+  }
+}
+function heroTurn(r,p,now){
+  const actions=p.actions;p.actions={};
+  const cls=CLASSES[p.cls],fresh=now-p.lastInput<400;
+  p.empowered=p.empower>r.tick;
+  if((p.actionUntil||0)<=r.tick)p.anim='idle';
+  if(actions.dash && p.dashCd<=r.tick){
+    p.dashCd=r.tick+20;p.dashUntil=r.tick+4;
+    move(r,p,p.faceX*1.35,p.faceY*1.35);event(r,'dash',p,{actor:p.id});
+  }
+  if(fresh && (p.dx||p.dy)){
+    move(r,p,p.dx*p.stats.moveSpeed*3.4/HZ,p.dy*p.stats.moveSpeed*3.4/HZ);
+    if(p.anim==='idle')p.anim='walk';
+  }
+  if(actions.potion && p.sheet.potions[actions.potion]>0 && (p.potionAt||0)<=r.tick){
+    const heal=actions.potion==='obat',key=heal?'hp':'mana',max=heal?p.maxHp:p.maxMana;
+    if(p[key]<max){p.sheet.potions[actions.potion]--;p[key]=Math.min(max,p[key]+Math.ceil(max*.5));p.potionAt=r.tick+HZ;event(r,'potion',p,{actor:p.id});}
+  }
+  if(actions.skill!==undefined)cast(r,p,actions.skill);
+  else if(actions.attack && p.cd<=r.tick){
+    p.cd=r.tick+Math.ceil(cls.primary.cd*HZ);p.anim='attack';p.actionUntil=r.tick+4;
+    event(r,'attack',p,{actor:p.id,faceX:p.faceX,faceY:p.faceY});
+    for(const e of targets(r,p,cls.base.reach+.18,cls.primary.type==='melee'?-.15:.72).slice(0,cls.primary.type==='melee'?2:1))
+      hurtEnemy(r,e,p,damage(p));
+  }
+  if(p.summon>r.tick && r.tick%HZ===0){
+    const e=targets(r,p,5)[0];
+    if(e){event(r,'summon',e,{actor:p.id,skill:cls.skills[4]});hurtEnemy(r,e,p,damage(p)*.8);}
+  }
+  p.mana=Math.min(p.maxMana,p.mana+.85/HZ);collect(r,p);
+  if(actions.interact && r.spring && p.springDepth!==r.depth && distance(r.spring,p)<1.6 &&
+      (p.hp<p.maxHp || p.mana<p.maxMana)){
+    p.hp=Math.min(p.maxHp,p.hp+Math.ceil(p.maxHp*.3));p.mana=Math.min(p.maxMana,p.mana+Math.ceil(p.maxMana*.3));
+    p.springDepth=r.depth;event(r,'spring',r.spring,{actor:p.id});return false;
+  }
+  const st=r.floor.stairs;
+  return actions.interact && Math.hypot(p.x-st.x-.5,p.y-st.y-.5)<1.25 &&
+    !r.enemies.some(e=>e.boss&&!e.dead);
+}
+function enemyTurn(r,e,heroes){
+  const def=MONSTERS[e.type];
+  let p,near=10;
+  for(const h of heroes){const d=distance(e,h);if(!h.dead && d<near){p=h;near=d;}}
+  if(!p){e.anim='idle';e.wind=0;return;}
+  if(e.wind){
+    if(r.tick<e.wind)return;
+    e.wind=0;const target=heroes.find(h=>h.id===e.target);
+    if(!target||target.dead||distance(e,target)>def.attack.range+.45||!clear(r,e,target)||target.dashUntil>r.tick)return;
+    let dmg=Math.max(1,Math.round(roll(...def.dmg)*(1+(r.depth-1)*.10)*100/(100+target.stats.armor)));
+    if(target.guard>r.tick)dmg=Math.max(1,Math.round(dmg*.32));
+    target.hp=Math.max(0,target.hp-dmg);event(r,'hurt',target,{actor:e.id,target:target.id,value:dmg});
+    if(!target.hp){target.dead=true;target.anim='dead';target.actions={};event(r,'death',target,{actor:target.id});}
+    return;
+  }
+  const sight=clear(r,e,p);
+  if(near<=def.attack.range+.12 && sight){
+    e.anim='idle';
+    if(e.cd<=r.tick){
+      e.anim='attack';e.wind=r.tick+Math.max(3,Math.ceil((def.attack.windup||.35)*HZ));
+      e.cd=e.wind+Math.ceil(def.attack.cd*HZ);e.target=p.id;
+      event(r,'windup',e,{actor:e.id,target:p.id});
+    }
+    return;
+  }
+  if(e.root>r.tick){e.anim='idle';return;}
+  let x=p.x,y=p.y;
+  if(!sight){
+    let field=r.fields.get(p.id);
+    if(!field){field=new PursuitField(r.floor,r.scenery);r.fields.set(p.id,field);}
+    const next=field.next(e.x,e.y,p);
+    if(next<0){e.anim='idle';return;}
+    x=next%r.floor.w+.5;y=Math.floor(next/r.floor.w)+.5;
+  }
+  const d=Math.hypot(x-e.x,y-e.y)||1;
+  e.faceX=(x-e.x)/d;e.faceY=(y-e.y)/d;e.anim='walk';
+  const speed=def.speed/HZ*(e.slow>r.tick?.55:1);
+  move(r,e,e.faceX*speed,e.faceY*speed);
+}
+export function step(r,now=Date.now()){
+  const active=r.players.filter(p=>!p.dead && now-p.lastSeen<=GRACE_MS);
+  for(const p of r.players)p.away=now-p.lastSeen>GRACE_MS;
+  if(!active.length)return;
+  r.tick++;
+  let descend=false;
+  for(const p of active)if(heroTurn(r,p,now))descend=true;
+  if(descend){
+    r.depth++;r.seed=freshSeed();installFloor(r,true);
+    for(const p of r.players)if(!p.dead){spawnAtEntrance(r,p);p.sheet.floor=r.depth;p.sheet.deepest=r.depth;p.dx=p.dy=0;}
+    event(r,'floor',active[0],{value:r.depth});return;
+  }
+  for(const e of r.enemies)if(!e.dead)enemyTurn(r,e,active);
+}
+export function snapshot(r,now=Date.now(),viewer){
+  const visible=r.players.filter(p=>!p.away && !p.dead);
+  const fallen=r.players.filter(p=>p.dead && now-p.lastSeen<ONLINE_MS).slice(-CAPACITY);
+  visible.push(...fallen);
+  if(viewer && !visible.includes(viewer))visible.push(viewer);
+  return {room:r.id,depth:r.depth,seed:r.seed,tick:r.tick,stairs:r.floor.stairs,events:r.events,
+    players:visible.map(p=>({id:p.id,name:p.name,cls:p.cls,gender:p.gender,x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY,
+      hp:p.hp,maxHp:p.maxHp,mana:Math.floor(p.mana),maxMana:p.maxMana,level:p.sheet.level,xp:p.sheet.xp,
+      xpNext:xpForLevel(p.sheet.level),gold:p.sheet.gold,dead:p.dead,online:!p.left && now-p.lastSeen<ONLINE_MS,away:p.away,springUsed:p.springDepth===r.depth,
+      anim:p.anim,kills:p.sheet.kills,lastSeq:p.lastSeq,potions:p.sheet.potions,
+      equipped:Object.fromEntries(Object.entries(p.sheet.equipped).filter(([,v])=>v).map(([s,v])=>[s,itemName(v)])),
+      skills:CLASSES[p.cls].skills.map((id,i)=>({id,unlockAt:SKILLS[id].unlockAt??unlock[i],readyAt:p.skillsAt[id]||0,mana:SKILLS[id].mana}))})),
+    enemies:r.enemies.map(({id,type,x,y,hp,maxHp,dead,anim,faceX,faceY,boss,champion})=>({id,type,x,y,hp,maxHp,dead,anim,faceX,faceY,boss,champion})),
+    loot:r.loot.map(({id,kind,x,y,value,name,item})=>({id,kind,x,y,value,name:item?itemName(item):name,base:item?.base,rarity:item?.rarity}))};
+}
+export function packRoom(r){
+  const {id,seed,depth,tick,serial,events,enemies,loot,lastActive}=r;
+  const persistent=({stats,actions,...p})=>p;
+  return {id,seed,depth,tick,serial,events,enemies,loot,lastActive,players:r.players.map(persistent),parked:r.parked.map(persistent)};
+}
+export function restoreRoom(data){
+  const r={...data,parked:data.parked||[]};
+  installFloor(r,false);
+  for(const p of [...r.players,...r.parked]){refreshed(p);p.actions={};p.dx=p.dy=0;}
+  return r;
+}

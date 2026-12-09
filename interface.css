@@ -659,3 +659,36 @@ html, body { touch-action:auto; }
   .pack-spell>.pack-spell-icon {width:52px;height:52px}
   .game-panel .pack-spell .spell-desc {font-size:13px;margin-top:6px}
 }
+
+.online-lobby {
+  position: fixed; inset: 0; z-index: 6; display: grid; place-items: center;
+  color: #f6e8ce; font-family: Georgia, 'Times New Roman', serif;
+}
+.online-lobby-body {
+  display: flex; width: min(85vw, 138vh, 880px); height: min(75vh, 49vw, 510px);
+  max-height: 92vh; overflow: auto; box-sizing: border-box;
+  border: 3px ridge #9c764a; box-shadow: 0 0 0 2px #1b110c, 0 16px 48px #050303ba;
+  background: linear-gradient(105deg,#211a16e6,#181413f7), url('./assets/painted/andesite.webp') center/240px;
+}
+.online-lobby-portrait {
+  flex: 0 0 34%; display: grid; place-items: center; border-right: 3px ridge #745637;
+  background: linear-gradient(150deg,#30241d9c,#120d0ae3),url('./assets/ui/kraton-bronze.webp') center/cover;
+  background-size: 200% 100%;
+}
+.online-lobby-crest {width: 72%; max-height: 80%; object-fit: contain}
+.online-lobby-crest[hidden],.online-lobby button[hidden]{display:none}
+.online-lobby-content {display:flex;flex:1; flex-direction:column;justify-content:center;padding:1.2em 5%;font-size:clamp(13px,min(2vw,3.5vh),23px)}
+.online-lobby-content h1{font-size:2.05em;line-height:1.05;margin:0 0 .18em;color:#f2deb7}
+.online-lobby-content p{margin:0}
+.online-lobby-content .online-lobby-world{color:#ddbc83;font-size:.75em;letter-spacing:.15em;text-transform:uppercase;margin-bottom:.65em}
+.online-lobby-count{color:#b3d1b1;font-size:.9em}
+.online-lobby-content .online-lobby-hero{border-top:1px solid #856642;margin-top:1.1em;padding-top:.65em}
+.online-lobby-message{color:#eac998;font-size:.85em;line-height:1.2;min-height:1.2em}
+.online-lobby-actions{display:flex;flex-wrap:wrap;gap:.4em;margin-top:.55em}
+.online-lobby button{font:inherit;min-height:36px;padding:.38em .75em;cursor:pointer;color:#f2e1c1;
+  border:2px ridge #987249;background:linear-gradient(#35271de8,#1a1411f5),url('./assets/ui/kraton-bronze.webp') center/120px}
+.online-lobby button.online-primary{border-color:#ce9e63;background:linear-gradient(#703b23da,#3b2117ef),url('./assets/ui/kraton-bronze.webp') center/120px}
+.online-lobby button:focus-visible{outline:2px solid #ffda93;outline-offset:2px}
+.online-lobby button:disabled{opacity:.6}
+
+.online-lobby-content .online-lobby-rule{color:#d5c4b0;margin-top:.5em;font-size:.77em;line-height:1.26}

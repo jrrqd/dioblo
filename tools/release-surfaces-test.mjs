@@ -29,6 +29,9 @@ async function verify(from,ref) {
   if(/^(?:[a-z]+:|\/\/|#)/i.test(ref))return;
   const pathname=decodeURIComponent(ref.split(/[?#]/)[0]);
   if(!pathname)return;
+  // These resources are served by the live realm behind the same-origin proxy.
+  if(from==='src/online/presence.js' && pathname==='../../api/multi/presence')return;
+  if(from==='src/online/client.js' && pathname==='./api/multi/')return;
   const parent=path.dirname(path.join(root,from));
   const target=path.resolve(parent,pathname);
   if(checked.has(target))return;

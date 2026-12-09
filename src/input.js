@@ -120,7 +120,11 @@ export class Input {
     window.addEventListener('pointercancel', release);
     this.canvas.addEventListener('lostpointercapture', release);
 
-    this.canvas.addEventListener('pointerleave', () => { this.mouse.inside = false; });
+    this.canvas.addEventListener('pointerleave', e => {
+      // Touch pointers leave immediately on release. Keep that tap available
+      // for the next simulation tick, including a quick tap between frames.
+      if(e.pointerType!=='touch' || !this.clicked)this.mouse.inside=false;
+    });
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.canvas.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   }

@@ -221,7 +221,7 @@ export class Interface {
       this.inDuel=focused;this.tools.classList.toggle('duel-tools',focused);
     }
     this.panel.classList.toggle('primbon', mode === 'bestiary');
-    a.input.gameplay = game && !mode && !g.showMap && !g.player.dead;
+    a.input.gameplay = !mode && (game && !g.showMap && !g.player.dead || a.sceneName==='online' && !g.player?.dead);
     if(this.language !== getLanguage()) {
       this.language = getLanguage();this.signature='';this.tutorialIndex=-1;this.assetState='';
       for(const el of [...this.root.querySelectorAll('[data-i18n]'),...this.rotate.querySelectorAll('[data-i18n]')])el.textContent=t(el.dataset.i18n);

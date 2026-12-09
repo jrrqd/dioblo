@@ -1,0 +1,35 @@
+[Unit]
+Description=Dioblo hardcore multiplayer realm
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=dioblo-online
+WorkingDirectory=/opt/dioblo-online/current
+ExecStart=/usr/bin/node server/main.mjs
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=TRUST_PROXY=1
+Environment=PORT=3074
+Environment=DATA_DIR=/var/lib/dioblo-online
+StateDirectory=dioblo-online
+StateDirectoryMode=0700
+UMask=0077
+Restart=always
+RestartSec=2
+TimeoutStopSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,207 @@
+import { Game } from '../scenes/game.js';
+import { CLASSES, makeCharacter } from '../classes.js';
+import { generateFloor } from '../dungeon.js';
+import { Enemy } from '../entities/enemy.js';
+import { Pickup } from '../entities/pickup.js';
+import { warmHero } from '../hero-motion.js';
+import { warmFloor } from '../monster-motion.js';
+import { W, H } from '../config.js';
+import { placeTirta } from '../tirta.js';
+import { OnlineConnection } from './client.js';
+import { OnlineControls } from './controls.js';
+import { forgetOnlineSession } from './profile.js';
+
+function isolatedApp(app,hero) {
+  // Game consumes an ordinary character for its renderer. Define an own
+  // value, bypassing App's campaign setter and its localStorage checkpoint.
+  const view=Object.create(app);
+  Object.defineProperty(view,'character',{value:makeCharacter(hero.cls,hero.name,hero.gender)});
+  return view;
+}
+function position(actor,state,snap) {
+  if(snap||actor.tx===undefined||Math.hypot(state.x-actor.x,state.y-actor.y)>4){
+    actor.x=state.x;actor.y=state.y;
+  }
+  actor.tx=state.x;actor.ty=state.y;
+  if(actor.anim!==state.anim)actor.animT=0;
+  actor.anim=state.dead?'dead':state.anim;
+  actor.faceX=state.faceX;actor.faceY=state.faceY;
+  actor.dead=state.dead;actor.hp=state.hp;actor.maxHp=state.maxHp;
+}
+function advance(actor) {
+  actor.x+=(actor.tx-actor.x)*.27;actor.y+=(actor.ty-actor.y)*.27;
+  actor.animT=(actor.animT||0)+1;
+  actor.frame=Math.floor(actor.animT/5)%4;
+  if(actor.anim==='walk')actor.stride=(actor.stride||0)+.13;
+  if(actor.dead)actor.deadT=(actor.deadT||0)+1;
+}
+function syncList(rows,map,create,update) {
+  const present=new Set();const actors=[];
+  for(const row of rows){
+    present.add(row.id);let actor=map.get(row.id);
+    if(!actor){actor=create(row);map.set(row.id,actor);}
+    update(actor,row);actors.push(actor);
+  }
+  for(const key of map.keys())if(!present.has(key))map.delete(key);
+  return actors;
+}
+
+export class OnlineGame extends Game {
+  constructor(app,{session}) {
+    const initial=session.snapshot;
+    const hero=initial.players.find(p=>p.id===session.id);
+    if(!hero)throw Error('Hero missing from join response');
+    super(isolatedApp(app,hero),{depth:initial.depth,seed:initial.seed});
+    this.host=app;this.session=session;this.lastTick=-1;
+    this.peers=new Map();this.mobs=new Map();this.drops=new Map();
+    this.lastEvent=initial.events?.at(-1)?.id||0;
+    this.controls=new OnlineControls(this);
+    this.hidden=()=>{if(document.hidden)this.onVisibility();};
+    document.addEventListener('visibilitychange',this.hidden);
+    this.accept(initial);
+    this.connection=new OnlineConnection(session,s=>this.accept(s),s=>{
+      if(this.closed)return;
+      if(s==='expired')forgetOnlineSession(session.token);
+      this.controls.connection(s);
+    });
+    void app.assetsLoaded;
+  }
+  spawnFloor() {
+    // Geometry is deterministic. Populations, inventory, death and XP are
+    // resolved by the server; never spawn or simulate solo actors here.
+    this.cam.bounds={minX:0,minY:0,maxX:this.floor.w-1,maxY:this.floor.h-1};
+    this.tirta=placeTirta(this.floor);this._springFloor=this.floor;
+    this.canvasCourt=null;this.pelita=0;this.floorT=0;
+    this.fx.reset();this.combatVfx.reset();
+  }
+  accept(s) {
+    if(this.closed||s.tick<this.lastTick)return;
+    const own=s.players.find(p=>p.id===this.session.id);
+    if(!own)return;
+    const changed=s.depth!==this.depth||s.seed!==this.seed;
+    if(changed){
+      this.seed=s.seed;this.depth=s.depth;this.floor=generateFloor(s.depth,s.seed);
+      this.mobs.clear();this.drops.clear();this.spawnFloor();
+      this.audio.setMusic('dungeon',this.floor.kind==='lord'?2:1,this.floor.biome.id);
+    }
+    const snap=changed||this.lastTick<0;
+    this.lastTick=s.tick;this.snapshot=s;this.own=own;
+    if(own.dead&&!this.player.dead)forgetOnlineSession(this.session.token);
+    position(this.player,own,snap);
+    this.player.mana=own.mana;this.player.stats.maxHp=own.maxHp;this.player.stats.maxMana=own.maxMana;
+    this.char.level=own.level;this.char.gold=own.gold;this.char.xp=own.xp;
+    this.tirtaSpent=!!own.springUsed;
+    this.allies=syncList(s.players.filter(p=>p.id!==own.id&&!p.away),this.peers,p=>{
+      warmHero(p.cls,p.gender);
+      return {id:p.id,kind:p.cls,char:{cls:p.cls,gender:p.gender}};
+    },(a,p)=>{a.name=p.name;position(a,p,snap);});
+    this.enemies=syncList(s.enemies,this.mobs,
+      e=>new Enemy(this,{type:e.type,x:e.x,y:e.y,lord:e.boss,champion:e.champion}),
+      (a,e)=>position(a,e,snap));
+    if(snap)warmFloor(this.enemies.filter(e=>e.isBoss||Math.hypot(e.x-own.x,e.y-own.y)<10));
+    this.pickups=syncList(s.loot,this.drops,
+      o=>new Pickup(this,{...o,item:o.base?{base:o.base,rarity:o.rarity,affixes:[]}:null}),()=>{});
+    if(snap){this.cam.x=own.x;this.cam.y=own.y;}
+    for(const event of s.events||[])if(event.id>this.lastEvent) {
+      this.lastEvent=event.id;
+      if(event.tick>=s.tick-20)this.effect(event);
+    }
+    this.controls.refresh(s,own);
+  }
+  effect(e) {
+    const actor=e.actor===this.session.id?this.player:this.peers.get(e.actor);
+    const cls=actor?.char?.cls;
+    const point=this.cam.project(e.x,e.y);
+    const color=cls?CLASSES[cls].accent:'#df9169';
+    switch(e.kind) {
+      case 'hit':case 'hurt':
+        this.fx.number(point.x,point.y-18,e.value,e.kind==='hurt'?'#f08a77':'#f5d59b');
+        this.combatVfx.emit('impact',e.x,e.y,{color:e.kind==='hurt'?'#d66959':color,radius:.6,life:.2});break;
+      case 'attack':case 'cast':{
+        if(!actor)break;
+        actor.animT=0;
+        const dx=e.faceX??actor.faceX,dy=e.faceY??actor.faceY,angle=Math.atan2(dy,dx);
+        const move=e.skill||CLASSES[cls].startSkills[0];
+        const kind=cls==='pesilat'?'pesilat':e.skill?'ring':cls==='satria'?'slash':'dart';
+        const reach=kind==='dart'?3.2:1.65;
+        this.combatVfx.emit(kind,e.x,e.y,{skill:move,move:move==='rentak_empat'?'strike':move,
+          stage:move==='gong_langit'?0:1,dx,dy,angle,arc:1.1,radius:reach,color,life:.37,
+          to:kind==='dart'?{x:e.x+dx*reach,y:e.y+dy*reach}:undefined});
+        if(cls!=='pesilat')this.audio.play(e.kind==='cast'?'magic':cls==='pemburu'?'bow':'swing');
+        break;
+      }
+      case 'dash':case 'summon':case 'windup':case 'spring':
+        this.combatVfx.emit(e.kind==='dash'?'wake':e.kind==='windup'?'gather':'rise',e.x,e.y,
+          {color:e.kind==='windup'?'#e9986f':color,radius:1.05,life:.4});break;
+      case 'kill':case 'death':this.fx.blood(point.x,point.y-5,7);break;
+      case 'level':case 'pickup':case 'potion':
+        if(e.actor===this.session.id){
+          this.audio.play(e.kind==='pickup'?'coin':e.kind==='potion'?'potion':'magic');
+          this.fx.number(point.x,point.y-12,e.name||((e.kind==='level'?'Lv ':'+')+(e.value||'')),'#e5c778');
+        }break;
+    }
+  }
+  act(action) {
+    if(!this.player.dead&&!this.showMap&&!this.closed&&!document.hidden)this.connection?.command(action);
+  }
+  onVisibility() {
+    if(!this.connection)return;
+    this.connection.motion={...this.connection.motion,dx:0,dy:0,attack:false};
+    this.connection.queue.length=0;
+  }
+  update(input) {
+    if(!this.connection||this.closed)return;
+    if(input.pressed('map')||(this.showMap&&input.pressed('menu')))this.toggleMap();
+    else if(input.pressed('menu')){this.leave();return;}
+    const mv=input.moveVector(),dx=mv.x+mv.y,dy=mv.y-mv.x,len=Math.hypot(dx,dy)||1;
+    let ax=dx||dy?dx/len:this.player.faceX,ay=dx||dy?dy/len:this.player.faceY;
+    if(input.mouse.inside&&!input.isTouch&&(input.isDown('attack')||input.clicked)){
+      const to=this.cam.unproject(input.mouse.x,input.mouse.y);
+      const mx=to.x-this.player.x,my=to.y-this.player.y,ml=Math.hypot(mx,my);
+      if(ml>.15){ax=mx/ml;ay=my/ml;}
+    }
+    const enabled=!this.player.dead&&!this.showMap&&!this.host.orientationPaused;
+    this.connection.motion={dx:enabled?dx/len:0,dy:enabled?dy/len:0,aimX:ax,aimY:ay,attack:enabled&&input.isDown('attack')};
+    if(input.pressed('attack'))this.act({attack:true});
+    if(input.pressed('dash'))this.act({dash:true});
+    if(input.pressed('interact'))this.act({interact:true});
+    if(input.pressed('potion')||input.pressed('belt1'))this.act({potion:'obat'});
+    if(input.pressed('belt2'))this.act({potion:'bai'});
+    for(let i=0;i<5;i++)if(input.pressed('skill'+(i+1)))this.act({skill:i});
+    this.floorT+=1/60;this.combatVfx.update(1/60);this.fx.update();
+    advance(this.player);for(const a of this.allies)advance(a);
+    for(const e of this.enemies)advance(e);
+    for(const p of this.pickups)p.t+=1/60;
+    this.cam.x+=(this.player.x-this.cam.x)*.28;this.cam.y+=(this.player.y-this.cam.y)*.28;
+  }
+  toggleMap(){
+    this.showMap=!this.showMap;this.controls.map.setAttribute('aria-pressed',String(this.showMap));
+    this.controls.actions.hidden=this.showMap||this.player.dead;
+    this.onVisibility();
+  }
+  drawCombatOverlay(ctx) {
+    if(this.showMap){this.drawBigMap(ctx);return;}
+    const scale=this.cam.canvasScale||1;
+    ctx.save();ctx.font='600 7px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+    for(const actor of [this.player,...this.allies]) {
+      const p=this.cam.project(actor.x,actor.y);
+      const x=W/2+(p.x-W/2)*scale,y=H/2+(p.y-H/2-32*this.cam.zoom)*scale;
+      if(x<0||x>W||y<2||y>H)continue;
+      const name=actor===this.player?this.own.name:actor.name;
+      const w=Math.max(16,ctx.measureText(name).width+6);
+      ctx.fillStyle='#130e0ddd';ctx.fillRect(x-w/2,y-8,w,10);
+      ctx.fillStyle=actor===this.player?'#ffda91':'#b6e0cf';ctx.fillText(name,x,y);
+      ctx.fillStyle='#6c3930';ctx.fillRect(x-w/2,y+1,w,1);
+      ctx.fillStyle=actor.dead?'#777':'#92ab78';ctx.fillRect(x-w/2,y+1,w*actor.hp/(actor.maxHp||1),1);
+    }
+    const stick=this.app.input.touch;
+    if(stick.active){
+      ctx.lineWidth=1;ctx.strokeStyle='#d3bc8e';ctx.beginPath();ctx.arc(stick.originX,stick.originY,17,0,Math.PI*2);ctx.stroke();
+      const dx=stick.mx-stick.originX,dy=stick.my-stick.originY,k=Math.min(1,13/(Math.hypot(dx,dy)||1));
+      ctx.fillStyle='#e2c99d99';ctx.beginPath();ctx.arc(stick.originX+dx*k,stick.originY+dy*k,6,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+  leave(){if(!this.closed)this.host.goNow('title');}
+  dispose(){if(this.closed)return;this.closed=true;document.removeEventListener('visibilitychange',this.hidden);this.controls.dispose();void this.connection?.close();}
+}

@@ -22,6 +22,8 @@ export class Title {
     this.sel=0;
     this.settingsOpen=false;
     this.buttons=menu.map(([id,label],i)=>({id,label,x:177,y:113+i*19,w:126,h:19}));
+    Object.assign(this.buttons[0],{x:88,w:153});
+    this.buttons.push({id:'online',label:'Online',x:241,y:113,w:151,h:19});
     this.setRect={x:26,y:9,w:428,h:252};
     this.closeButton={x:258,y:218,w:176,h:27,label:'Kembali'};
     const levels=['ringan','biasa','berat'];
@@ -50,6 +52,7 @@ export class Title {
     switch(b.id) {
       case 'gema': void this.app.assetsLoaded; this.panel='gema'; break;
       case 'mulai': this.app.go(this.app.character?'hub':'classSelect'); break;
+      case 'online': this.app.go('onlineLobby'); break;
       case 'kelas': this.app.go('classSelect'); break;
       case 'kredit': this.app.go('credits'); break;
       case 'intro': this.app.go('intro'); break;
@@ -156,6 +159,9 @@ export class Title {
     if(hot>=0 && (moved || input.clicked))this.sel=hot;
     const dy=Number(input.pressed('down'))-Number(input.pressed('up'));
     this.sel=(this.sel+dy+this.buttons.length)%this.buttons.length;
+    if((this.sel===0 || this.buttons[this.sel].id==='online') && (input.pressed('left') || input.pressed('right'))) {
+      this.sel=this.sel===0?this.buttons.length-1:0;
+    }
     if(this.sel!==previous)au.play('hover');
     if(input.clicked && hot>=0)this.activate(this.buttons[hot]);
     else if(input.pressed('confirm'))this.activate(this.buttons[this.sel]);
@@ -171,11 +177,12 @@ export class Title {
     this.buttons[5].label=en?'Bestiary':'Primbon Roh';
     logo(ctx,75);
     rule(ctx,182,107,116);
-    this.buttons[0].label=character?'Lanjutkan':'Mulai';
+    this.buttons[0].label=character?(en?'Resume offline':'Lanjutkan luring'):(en?'Play offline':'Main luring');
+    this.buttons.at(-1).label=en?'Play online':'Main daring';
     this.buttons.find(b=>b.id==='intro').label=en?'Replay Intro':'Putar Intro';
     for(const [i,b] of this.buttons.entries()) {
       const active=i===this.sel;
-      const y=b.y+b.h/2;
+      const y=b.y+b.h/2, cx=b.x+b.w/2;
       if(active) {
         const gradient=ctx.createLinearGradient(b.x,0,b.x+b.w,0);
         gradient.addColorStop(0,'rgba(207,134,57,0)');
@@ -184,10 +191,10 @@ export class Title {
         ctx.fillStyle=gradient;
         ctx.fillRect(b.x,b.y,b.w,b.h);
         const gap=48+(still?0:Math.sin(this.t*2.6)*1.2);
-        diamond(ctx,240-gap,y,3);
-        diamond(ctx,240+gap,y,3);
+        diamond(ctx,cx-gap,y,3);
+        diamond(ctx,cx+gap,y,3);
       }
-      lettering(ctx,t(b.label),240,y,active?12:10.8,active?IVORY:'#dfd5c7',{serif:true,width:86});
+      lettering(ctx,t(b.label),cx,y,active?12:10.8,active?IVORY:'#dfd5c7',{serif:true,width:86});
     }
     if(character) {
       const role=CLASSES[character.cls]?.name||character.cls;
