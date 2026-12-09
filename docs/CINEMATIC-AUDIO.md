@@ -6,7 +6,7 @@ The 35-second intro has five seven-second shots. The approved Indonesian narrati
 
 Generated all five clips on 25 November 2026 through the user-authorized, signed-in ElevenLabs Safari session. Voice: **Pak Imam — Calm**, Indonesian/Javanese; model: **Eleven v4**. Used 351 included credits (10,000 → 9,649). No API key or paid subscription was needed. Runtime clips and `provenance.json` are in `assets/cinematic/narration/`; original downloads are retained in `assets/cinematic/masters/narration/`.
 
-On 9 December 2026, shot four changed to a lone pahlawan at the gate. Its Indonesian recording uses the macOS Damayanti voice. The runtime durations are 4.833, 6.348, 3.971, 5.533 and 6.557 seconds. Shot five uses a 1.03× pitch-preserving tempo adjustment. Pronunciation review remains open.
+On 9 December 2026, shot four changed to a lone pahlawan at the gate. Its Indonesian recording uses the original Pak Imam - Calm voice with Eleven v4, stability 50% and similarity 75%. The runtime durations are 4.833, 6.348, 3.971, 6.113 and 6.557 seconds. Shot five uses a 1.03× pitch-preserving tempo adjustment. Pronunciation review remains open.
 
 The API helper below is an optional future regeneration workflow, not the method used for these delivered recordings.
 
@@ -32,7 +32,7 @@ This generates up to five clips on the Free plan only, with Multilingual v2 and 
 
 ## Output and timing
 
-- Runtime clips: `assets/cinematic/narration/01.mp3` through `05.mp3`, with `04-pahlawan.mp3` for shot four.
+- Runtime clips: `assets/cinematic/narration/01.mp3` through `05.mp3`, with `04-pahlawan-imam.mp3` for shot four.
 - Provenance: `assets/cinematic/narration/metadata.json`, including hashes, timing, voice/model IDs, free-plan internal-use marker, and `pronunciation_reviewed: false`.
 - Every clip must decode with `ffprobe` and last at most 6.65 seconds, leaving a transition margin in its seven-second shot.
 - A longer clip is retained under `assets/cinematic/narration/_review/`, not accepted as a runtime clip. The script stops rather than spend more credits. Listen, then regenerate the relevant shot at a slightly faster delivery if appropriate. Do not truncate spoken words. The optional API helper does not time-stretch audio; the current UI-generated prototype uses the small, documented tempo adjustments above.

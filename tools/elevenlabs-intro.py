@@ -29,7 +29,7 @@ TEXTS = [
     'Di bawah Kraton, pusaka menjaga batas antara manusia dan roh.',
     'Namun sesuatu telah meracuni kekuatannya. Kini, yang tersegel mulai terbangun.',
     'Dari lorong tanpa fajar, mereka memanggil nama orang hidup.',
-    'Seorang satria. Seorang pemburu. Seorang dukun. Tiga jalan menuju kegelapan.',
+    'Seorang pahlawan melangkah sendiri. Dari balik gerbang, pusaka itu memanggil.',
     'Turunlah ke Loka Kadhaton. Bawa keberanianmu. Di sini, kematian adalah akhir.',
 ]
 TOTAL_CHARACTERS = sum(map(len, TEXTS))
@@ -133,7 +133,8 @@ def generate(args, key):
         raise PipelineError('ffprobe is required to validate narration length before accepting files.')
     out = ROOT / 'assets' / 'cinematic' / 'narration'
     selected = [args.shot] if args.shot else list(range(1, 6))
-    targets = [out / f'{number:02}.mp3' for number in selected]
+    names = ['01.mp3', '02.mp3', '03.mp3', '04-pahlawan-imam.mp3', '05.mp3']
+    targets = [out / names[number-1] for number in selected]
     if not args.replace and any(path.exists() for path in targets):
         raise PipelineError('A target clip already exists. Review it before using --replace; no credits were consumed.')
     quota = check_quota(key, sum(len(TEXTS[i-1]) for i in selected))
@@ -186,7 +187,7 @@ def generate(args, key):
             metadata['clips'][f'{number:02}'] = {'file': target.name, 'text': TEXTS[number-1],
                 'duration_seconds': round(seconds, 3), 'sha256': hashlib.sha256(data).hexdigest(),
                 'speed': args.speed, 'generated_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}
-            metadata['complete'] = all((out / f'{i:02}.mp3').exists() and f'{i:02}' in metadata['clips'] for i in range(1, 6))
+            metadata['complete'] = all((out / names[i-1]).exists() and f'{i:02}' in metadata['clips'] for i in range(1, 6))
             temp_metadata = out / 'metadata.json.tmp'
             temp_metadata.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n')
             temp_metadata.replace(metadata_path)

@@ -20,7 +20,7 @@ A threatening wide underground Javanese stone temple corridor. Three distinct In
 
 A lone traveler in an indigo shoulder cloth stands before a carved kala doorway beneath the Kraton. Amber light picks out the wet steps. The traveler carries no visible class-specific weapon.
 
-The Indonesian line is “Seorang pahlawan melangkah sendiri. Dari balik gerbang, pusaka itu memanggil.” The new recording uses the Damayanti Indonesian voice and runs 5.53 seconds within the seven-second shot.
+The Indonesian line is “Seorang pahlawan melangkah sendiri. Dari balik gerbang, pusaka itu memanggil.” The new recording uses Pak Imam - Calm and runs 6.11 seconds within the seven-second shot.
 
 ## 05-gate
 
