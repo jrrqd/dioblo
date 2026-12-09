@@ -196,7 +196,6 @@ export class Title {
       }
       lettering(ctx,t(b.label),cx,y,active?12:10.8,active?IVORY:'#dfd5c7',{serif:true,width:b.id==='online'?124:86});
     }
-    lettering(ctx,en?'Online multiplayer is still in development.':'Mode multipemain daring masih dalam pengembangan.',240,224,8,GOLD,{width:340});
     if(character) {
       const role=CLASSES[character.cls]?.name||character.cls;
       lettering(ctx,`${character.name}  ·  ${role}  ·  ${t('Lantai')} ${character.floor||1}`,240,237,8,GOLD,{width:184});
