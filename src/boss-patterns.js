@@ -209,20 +209,23 @@ export function bossCharge(e,dt) {
   // cannot tunnel through the hero, nor can a single rush strike twice.
   const next=Math.min(c.length,c.at+dt*c.speed);
   if(!e.rootT) {
+    const x=c.x+c.dx*next,y=c.y+c.dy*next;
+    e.game.moveEntity(e,x-e.x,y-e.y,false);
+    const reached=(e.x-c.x)*c.dx+(e.y-c.y)*c.dy;
     const dx=p.x-c.x,dy=p.y-c.y;
-    const nearest=Math.min(next,Math.max(c.at,dx*c.dx+dy*c.dy));
+    const nearest=Math.min(reached,Math.max(c.at,dx*c.dx+dy*c.dy));
     if(!c.hit && (dx-nearest*c.dx)**2+(dy-nearest*c.dy)**2<=c.width**2 &&
       visibleAt(c,p.x,p.y)) {
       c.hit=true;
       hit(e,c);
     }
-    c.at=next;
-    e.x=c.x+c.dx*next;e.y=c.y+c.dy*next;
+    c.at=reached;
+    c.blocked=next-reached>1e-5;
     // Remove the spent section of the lane from the moving warning.
     const path=c.zones[0];
-    path.x=e.x;path.y=e.y;path.length=c.length-next;
+    path.x=e.x;path.y=e.y;path.length=c.length-c.at;
   }
-  if(e.rootT>0 || next>=c.length) {
+  if(c.blocked || e.rootT>0 || next>=c.length) {
     e.state='attack';e.animT=0;
     e.game.combatVfx.emit('impact',e.x,e.y,{radius:c.width,color:c.color,life:.38});
   }
@@ -245,6 +248,7 @@ export function releaseBossCast(e) {
   if(c.landing) {
     if(c.shape==='blink')g.combatVfx.emit('rise',c.x,c.y,{radius:.84,color:c.color,life:.55});
     e.x=c.landing.x;e.y=c.landing.y;
+    g.settleEntity(e);
   }
   g.audio.play(c.shape==='sector'||c.shape==='disc'||c.shape==='leap'?'swing':'magic');
   if(c.shape==='fan') {

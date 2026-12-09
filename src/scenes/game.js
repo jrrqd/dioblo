@@ -1,10 +1,12 @@
 import { drawTirta, placeTirta, tirtaArt } from '../tirta.js';
 import { drawFloorChart, routeDescription } from '../floor-chart.js';
 import { strike, castSilat, resetSilat } from '../pesilat.js';
+import { drawForestCasts } from '../forest-cast-art.js';
 import { drawFarewell } from '../guardian-farewell.js';
 import { warmRewards, drawDropLight } from '../reward-art.js';
 import { warmHero } from '../hero-motion.js';
 import { CanvasCourt } from '../court-canvas.js';
+import { drawHeroCastArt, warmHeroCastArt } from '../hero-cast-art.js';
 import { drawSorcery, loadSorcery } from '../sorcery.js';
 import { warmFloor } from '../monster-motion.js';
 import { showMark } from '../floor-marks.js';
@@ -31,7 +33,7 @@ import { Enemy } from '../entities/enemy.js';
 import { Projectile } from '../entities/projectile.js';
 import { Pickup } from '../entities/pickup.js';
 import { drawFloor, drawWall, drawPropAt, drawSprite, drawShadow, tileHash } from '../gfx.js';
-import { moveWithSlide, pushOut, blockedAt } from '../collision.js';
+import { moveWithSlide, pushOut, blockedAt, bodyBlocked } from '../collision.js';
 import { drawCell, drawFootShadow, makeCanvas, FRAMES } from '../art.js';
 import { CLASSES } from '../classes.js';
 import { generateDrop, generateChestDrop, itemName, xpForLevel } from '../items.js';
@@ -39,6 +41,7 @@ import { ZONE_LORE, AMBIENT } from '../data/lore.js';
 import { text, textLines, panel, vignette } from '../ui.js';
 
 const MOVE_R = 0.30;
+const PROP_RADIUS = {rubble:.19, pillar:.32, chest:.30, urn:.23, banner:.13};
 // How far from the player a creature is still simulated and drawn.
 const ACTIVE_RANGE = 17;
 
@@ -86,6 +89,7 @@ export class Game {
     this._scratch2 = { x: 0, y: 0 };
 
     if(!app.practiceId)this.rewardReady=warmRewards();
+    warmHeroCastArt(this.char.cls);
     this.heroReady=warmHero(this.char.cls,this.char.gender);
     this.player = new Player(this, this.char);
     if(!app.practiceId && this.char.hasSavedVitals) {
@@ -133,6 +137,7 @@ export class Game {
     this.goldGain=null;
     this.canvasCourt=null;
     this.tirta=placeTirta(f);
+    this._springFloor=f;
     this.tirtaSpent=this.char.tirtaFloors?.includes(this.depth) || false;
     if(this.tirta)tirtaArt();
     this.fx.reset();
@@ -150,6 +155,8 @@ export class Game {
       if (!isFloorAt(f, m.x, m.y)) continue;
       this.enemies.push(new Enemy(this, m));
     }
+    this.settleEntity(this.player);
+    for (const enemy of this.enemies) this.settleEntity(enemy);
     // Fetch only the active cast near spawn and the guardian on this floor.
     if(!this.app.data.settings.reducedMotion)for(const e of this.enemies)if(e.isBoss)loadSorcery(e.type);
     warmFloor(this.enemies.filter(e=>e.isBoss || (e.x-this.player.x)**2+(e.y-this.player.y)**2<100));
@@ -175,11 +182,50 @@ export class Game {
 
   floorSolid(x, y) { return isFloorAt(this.floor, x, y); }
 
-  canStand(x, y) {
-    return this.floorSolid(Math.floor(x - MOVE_R), Math.floor(y - MOVE_R)) &&
-      this.floorSolid(Math.floor(x + MOVE_R), Math.floor(y - MOVE_R)) &&
-      this.floorSolid(Math.floor(x - MOVE_R), Math.floor(y + MOVE_R)) &&
-      this.floorSolid(Math.floor(x + MOVE_R), Math.floor(y + MOVE_R));
+  sceneryBodies() {
+    if (this._collisionFloor !== this.floor) {
+      this._collisionFloor = this.floor;
+      this._scenery = [];
+      for (const prop of this.floor.props || []) {
+        const radius = PROP_RADIUS[prop.kind];
+        if (radius) this._scenery.push({x:prop.x+.5, y:prop.y+.5, radius});
+      }
+      for (const torch of this.floor.torches || []) {
+        if (this.floorSolid(torch.x, torch.y))
+          this._scenery.push({x:torch.x+.5, y:torch.y+.5, radius:.15});
+      }
+      if (this.tirta && this._springFloor === this.floor)
+        this._scenery.push({...this.tirta, radius:.32});
+    }
+    return this._scenery;
+  }
+
+  collisionBodies(ent, x=ent.x, y=ent.y) {
+    const nearby = this._nearbyBodies || (this._nearbyBodies = []);
+    nearby.length = 0;
+    const margin = (ent.radius ?? MOVE_R) + .4 + Math.hypot(x-ent.x,y-ent.y);
+    const left = Math.min(ent.x,x)-margin, right = Math.max(ent.x,x)+margin;
+    const top = Math.min(ent.y,y)-margin, bottom = Math.max(ent.y,y)+margin;
+    const add = body => {
+      if (body !== ent && !body.dead && body.x >= left && body.x <= right &&
+          body.y >= top && body.y <= bottom) nearby.push(body);
+    };
+    this.sceneryBodies().forEach(add);
+    this.enemies.forEach(add);
+    for(const ally of this.allies)if(ally.radius)add(ally);
+    add(this.player);
+    return nearby;
+  }
+
+  canStand(x, y, ent) {
+    const radius = ent?.radius ?? MOVE_R;
+    return !blockedAt((tx,ty)=>this.solidTile(tx,ty), x,y,radius) &&
+      !bodyBlocked(ent ? this.collisionBodies(ent,x,y) : this.sceneryBodies(), ent,x,y,radius);
+  }
+
+  settleEntity(ent) {
+    return pushOut((x,y)=>this.solidTile(x,y), ent,ent.radius ?? MOVE_R,
+      [...this.sceneryBodies(), ...this.enemies, ...this.allies.filter(a=>a.radius), this.player]);
   }
 
   // The walkable test used by collision: a tile is solid when it is not floor.
@@ -188,10 +234,9 @@ export class Game {
     return this.floor.tiles[ty * this.floor.w + tx] !== FLOOR;
   }
 
-  moveEntity(ent, dx, dy) {
-    moveWithSlide((tx, ty) => this.solidTile(tx, ty), ent, dx, dy, MOVE_R);
-    // An entity knocked into a wall must be able to get out again.
-    pushOut((tx, ty) => this.solidTile(tx, ty), ent, MOVE_R);
+  moveEntity(ent, dx, dy, slide=true) {
+    return moveWithSlide((x,y)=>this.solidTile(x,y), ent,dx,dy,ent.radius ?? MOVE_R,
+      this.collisionBodies(ent, ent.x+dx,ent.y+dy), slide);
   }
 
   // The rect of a skill slot, in canvas coordinates.
@@ -259,7 +304,7 @@ export class Game {
         }
         this.damageEnemy(e, base * (p.combo===0?1+upgradeValue(this.char,'finisher'):1), { kind: 'physical' });
       }
-      this.combatVfx.emit('slash',p.x,p.y,{radius:reach,angle:direction,arc:Math.min(Math.PI, wide),life:.26,color:p.combo===0?'#ffc376':'#faebce'});
+      this.combatVfx.emit('slash',p.x,p.y,{skill:'sabet',radius:reach,angle:direction,arc:Math.min(Math.PI, wide),life:.26,color:p.combo===0?'#ffc376':'#faebce'});
       // Swing arc visual.
       const pp = this.cam.project(p.x + aim.x * reach, p.y + aim.y * reach);
       this.fx.sparks(pp.x, pp.y - 8, 3, '#d8d2c4');
@@ -276,7 +321,7 @@ export class Game {
         this.projectiles.push(new Projectile(this, {
           x: p.x + dx * 0.5, y: p.y + dy * 0.5,
           dx, dy, speed: cls.primary.speed, dmg: base,
-          owner: 'player', color, homing: cls.primary.homing,
+          owner: 'player', color, homing: cls.primary.homing, castArt: cls.primary.type==='spell'?'panggil':null,
           poison: st.poisonFlat + (this.char.cls==='pemburu'?2:0),
           pierceCount: upgradeValue(this.char,'pierce'), bounces: upgradeValue(this.char,'bounce'),
         }));
@@ -393,7 +438,7 @@ export class Game {
       case 'sabet_ganda': {
         this.audio.play('swing');
         const reach = CLASSES[p.char.cls].base.reach + 0.8;
-        this.combatVfx.emit('ring',p.x,p.y,{radius:reach,color:'#eee0c0',life:.38});
+        this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,angle:Math.atan2(aim.y,aim.x),radius:reach,color:'#eee0c0',life:.38});
         for (const e of this.enemies) {
           if (e.dead) continue;
           const dx = e.x - p.x, dy = e.y - p.y;
@@ -407,29 +452,31 @@ export class Game {
         const start = {x:p.x,y:p.y};
         const len = 4.2 * scale;
         const steps = 14;
+        const struck = new Set();
         for (let i = 0; i < steps; i++) {
           this.moveEntity(p, aim.x * (len / steps), aim.y * (len / steps));
           for (const e of this.enemies) {
-            if (e.dead) continue;
+            if (e.dead || struck.has(e)) continue;
             if (Math.hypot(e.x - p.x, e.y - p.y) < 1.0) {
+              struck.add(e);
               this.damageEnemy(e, rand(st.dmgMin, st.dmgMax) * 1.3 * scale, { kind: 'physical', kx: aim.x, ky: aim.y, knockback: 1.2 });
             }
           }
         }
-        this.combatVfx.emit('wake',start.x,start.y,{angle:Math.atan2(aim.y,aim.x),radius:Math.hypot(p.x-start.x,p.y-start.y),color:'#ffdb98',life:.4});
+        this.combatVfx.emit('wake',start.x,start.y,{skill:def.id,angle:Math.atan2(aim.y,aim.x),radius:Math.hypot(p.x-start.x,p.y-start.y),color:'#ffdb98',life:.4});
         p.iframes = Math.max(p.iframes, 12);
         this.fx.dust(pp.x, pp.y, 8);
         break;
       }
       case 'tahan_diri': {
-        this.combatVfx.emit('ring',p.x,p.y,{radius:1.2,color:'#d8b671',life:.7});
+        this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,angle:Math.atan2(aim.y,aim.x),radius:1.2,color:'#d8b671',life:.7});
         this.audio.play('equip');
         p.effects.push({ id: 'tahan_diri', t: def.dur, dur: def.dur, mods: def.mods, reflect: def.reflect });
         this.fx.sparks(pp.x, pp.y - 12, 10, '#c8a03c');
         break;
       }
       case 'sabuk_angin': {
-        this.combatVfx.emit('ring',p.x,p.y,{radius:3.2*scale,color:'#dfebe4',life:.6});
+        this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,radius:3.2*scale,color:'#dfebe4',life:.6});
         this.audio.play('swing');
         for (const e of this.enemies) {
           if (e.dead) continue;
@@ -447,7 +494,7 @@ export class Game {
         p.hp = Math.max(1, p.hp - cost);
         p.effects.push({ id: 'kris_sembah', t: def.dur, dur: def.dur, mods: def.mods });
         this.fx.blood(pp.x, pp.y - 12, 18);
-        this.combatVfx.emit('ring',p.x,p.y,{radius:1.6,color:'#dc6150',life:.65});
+        this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,radius:1.6,color:'#dc6150',life:.65});
         this.audio.play('magic');
         break;
       }
@@ -490,17 +537,19 @@ export class Game {
         this.combatVfx.emit('rise',p.x,p.y+1,{radius:1.3,color:'#b1e688',life:.55});
         this.audio.play('magic');
         for (let i = 0; i < 2; i++) {
-          this.allies.push({
-            kind: 'kera', x: p.x + (i - 0.5) * 1.2, y: p.y + 1,
+          const ally = {
+            kind: 'kera', radius:.19, x: p.x + (i - 0.5) * 1.2, y: p.y + 1,
             t: def.dur, dur: def.dur, cd: 0, frame: i, animT: i*9,faceX:aim.x,faceY:aim.y,
-          });
+          };
+          this.settleEntity(ally);
+          if(this.canStand(ally.x,ally.y,ally))this.allies.push(ally);
         }
         break;
       }
       case 'kembang_api': {
         this.audio.play('fire');
         const range = def.cone * scale;
-        this.combatVfx.emit('cone',p.x,p.y,{radius:range,angle:Math.atan2(aim.y,aim.x),arc:Math.acos(.55),color:ELEMENT_COLORS.fire,life:.6});
+        this.combatVfx.emit('cone',p.x,p.y,{skill:def.id,radius:range,angle:Math.atan2(aim.y,aim.x),arc:Math.acos(.55),color:ELEMENT_COLORS.fire,life:.6});
         for (const e of this.enemies) {
           if (e.dead) continue;
           const dx = e.x - p.x, dy = e.y - p.y;
@@ -515,7 +564,7 @@ export class Game {
         break;
       }
       case 'teluk': {
-        this.combatVfx.emit('ring',p.x+aim.x*2.6,p.y+aim.y*2.6,{radius:def.pool*scale,color:ELEMENT_COLORS.poison,life:.8});
+        this.combatVfx.emit('ring',p.x+aim.x*2.6,p.y+aim.y*2.6,{skill:def.id,radius:def.pool*scale,color:ELEMENT_COLORS.poison,life:.8});
         this.audio.play('poison');
         this.zones.push({
           x: p.x + aim.x * 2.6, y: p.y + aim.y * 2.6, r: def.pool * scale, t: def.dur, dur: def.dur,
@@ -536,7 +585,7 @@ export class Game {
             if (d < bestD) { bestD = d; best = e; }
           }
           if (!best) break;
-          this.combatVfx.emit('bolt',from.x,from.y,{to:best,color:ELEMENT_COLORS.shock,life:.38});
+          this.combatVfx.emit('bolt',from.x,from.y,{skill:def.id,to:best,color:ELEMENT_COLORS.shock,life:.38});
           hit.add(best);
           this.damageEnemy(best, dmg, { kind: 'shock' });
           this.fx.sparks(this.cam.project(best.x, best.y).x, this.cam.project(best.x, best.y).y - 10, 6, '#c9d4e0');
@@ -551,7 +600,7 @@ export class Game {
           if (e.dead) continue;
           const d = Math.hypot(e.x - p.x, e.y - p.y);
           if (d > 7) continue;
-          this.combatVfx.emit('bolt',p.x,p.y,{to:e,color:ELEMENT_COLORS.spirit,life:.5});
+          this.combatVfx.emit('bolt',p.x,p.y,{skill:def.id,to:e,color:ELEMENT_COLORS.spirit,life:.5});
           e.rootT = def.root;
           // Pull through the same interruption path as other displacements.
           // Otherwise a volley could fire from outside its displayed lanes.
@@ -563,7 +612,7 @@ export class Game {
       }
       case 'panggil_penanggalan': {
         this.audio.play('spirit');
-        this.combatVfx.emit('ring',p.x,p.y,{radius:1.9,color:ELEMENT_COLORS.spirit,life:.7});
+        this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,radius:1.9,color:ELEMENT_COLORS.spirit,life:.7});
         this.allies.push({
           kind: 'penanggalan', x: p.x, y: p.y, t: def.dur, dur: def.dur,
           cd: 0, frame: 0, animT: 0, orbit: Math.random() * Math.PI * 2,
@@ -841,13 +890,19 @@ export class Game {
           const len = Math.hypot(dx, dy) || 1;
           a.faceX=dx/len;a.faceY=dy/len;
           if(a.anim!=='attack')a.anim='walk';
-          a.x += (dx / len) * 2.2 * dt;
-          a.y += (dy / len) * 2.2 * dt;
+          this.moveEntity(a, (dx / len) * 2.2 * dt, (dy / len) * 2.2 * dt);
           if (a.cd <= 0 && len < 5) {
             a.cd = 0.9;
             a.anim='attack';
             this.combatVfx.emit('dart',a.x,a.y,{to:e,life:.16,color:'#ebd294'});
             e.damage(3 + this.depth * 0.6, { kind: 'physical' });
+          }
+        }else{
+          // An idle companion yields when its owner approaches a narrow passage.
+          const dx=a.x-this.player.x,dy=a.y-this.player.y,d=Math.hypot(dx,dy);
+          if(d>0 && d<.85 && dx*this.player.faceX+dy*this.player.faceY>0){
+            this.moveEntity(a,dx/d*3.2*dt,dy/d*3.2*dt);
+            a.anim='walk';
           }
         }
       }
@@ -939,6 +994,8 @@ export class Game {
       this.rendererName = 'WebGL';
       this.fx.drawParticles(ctx);
       this.combatVfx.draw(ctx,this.cam,this.app.data.settings,true);
+      drawHeroCastArt(ctx,this);
+      drawForestCasts(ctx,this);
       drawDropLight(ctx,this);
       drawFarewell(ctx,this);
       this.fx.drawNumbers(ctx,text);
@@ -951,6 +1008,8 @@ export class Game {
       ctx.translate(W*.5,H*.5);ctx.scale(scale,scale);ctx.translate(-W*.5,-H*.5);
       this.drawCanvas(ctx,f);
       this.combatVfx.draw(ctx,this.cam,this.app.data.settings,false);
+      drawHeroCastArt(ctx,this);
+      drawForestCasts(ctx,this);
       drawDropLight(ctx,this);
       drawFarewell(ctx,this);
       this.fx.drawNumbers(ctx,text);

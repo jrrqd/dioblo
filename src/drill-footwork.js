@@ -10,7 +10,12 @@ const directions=Array.from({length:16},(_,i)=>({
 const routes=new WeakMap();
 const shoulders=[-.3,.3];
 
-function walkable(floor,p,x,y) {
+function walkable(g,p,x,y) {
+  const floor=g.floor,dx=x-p.x,dy=y-p.y,length=dx*dx+dy*dy;
+  for(const body of g.collisionBodies(p,x,y)){
+    const at=length?Math.min(1,Math.max(0,((body.x-p.x)*dx+(body.y-p.y)*dy)/length)):0;
+    if((body.x-p.x-at*dx)**2+(body.y-p.y-at*dy)**2<(p.radius+body.radius)**2-1e-10)return false;
+  }
   // Sweep a square around the hero. This conservative check also catches
   // a shoulder clipping a corner while the center line stays in open space.
   for(const ox of shoulders)for(const oy of shoulders){
@@ -32,7 +37,7 @@ export function drillExit(g) {
   const prior=routes.get(c);
   if(prior?.target){
     const {x,y}=prior.target;
-    if(Math.hypot(x-p.x,y-p.y)<=reach && walkable(g.floor,p,x,y))return prior.target;
+    if(Math.hypot(x-p.x,y-p.y)<=reach && walkable(g,p,x,y))return prior.target;
   }
   // A stationary hero with no route gains no new options as the tell expires.
   if(prior && prior.x===p.x && prior.y===p.y)return null;
@@ -43,7 +48,7 @@ export function drillExit(g) {
   // directions as well as the diagonals available on a thumbstick.
   for(let r=.24;r<=reach;r+=.18)for(const d of directions){
     const x=p.x+d.x*r,y=p.y+d.y*r;
-    if(clearOfCast(c,x,y) && walkable(g.floor,p,x,y)){
+    if(clearOfCast(c,x,y) && walkable(g,p,x,y)){
       result.target={x,y};
       return result.target;
     }

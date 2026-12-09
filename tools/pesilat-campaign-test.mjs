@@ -1,6 +1,7 @@
 // Fresh characters in full generated campaigns. The policy reads positions to
 // find a route, but never changes health, spawns, loot, cooldowns or location.
 import assert from 'node:assert/strict';
+import {walkingMap} from './walking-map.mjs';
 import {installDom} from './dom-stub.mjs';
 installDom();
 const {app}=await import('../src/main.js');
@@ -53,9 +54,10 @@ function role(seed,style,gender) {
     if(goal!==prev||++age>=12||!next||Math.hypot(next.x-p.x,next.y-p.y)<.1){
       prev=goal;age=0;
       const d=Math.hypot(gx-p.x,gy-p.y);
-      if(d<3.4&&direct)next={x:gx,y:gy};
+      const map=walkingMap(g);
+      if(d<3.4&&direct&&clearLane(map,p.x,p.y,gx,gy))next={x:gx,y:gy};
       else {
-        const step=stepToward(g.floor,p.x,p.y,gx,gy,4500);
+        const step=stepToward(map,p.x,p.y,gx,gy,4500);
         next=step?{x:step.x+.5,y:step.y+.5}:{x:gx,y:gy};
       }
     }

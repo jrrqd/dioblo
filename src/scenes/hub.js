@@ -18,7 +18,7 @@ import { Camera } from '../iso.js';
 import { Fx } from '../fx.js';
 import { Lighting, torchColor } from '../lighting.js';
 import { drawFloor, drawWall, drawPropAt, drawSprite, drawShadow } from '../gfx.js';
-import { moveWithSlide, pushOut } from '../collision.js';
+import { moveWithSlide } from '../collision.js';
 import { drawCell, drawFootShadow, FACES, ANIM_TICKS, FRAMES } from '../art.js';
 import { CLASSES } from '../classes.js';
 import { drawSkillIcon, loadSkillArt } from '../painted.js';
@@ -71,7 +71,15 @@ export function buildHub() {
     for (let x = 20; x < 24; x++) tiles[y * w + x] = FLOOR;
   }
   const torches = [[4,4],[21,4],[4,17],[21,17],[12,3]].map(([x,y])=>({x,y}));
-  return { w, h, tiles, pillars, torches, stairs: {x:22,y:19} };
+  const stairs = {x:22,y:19};
+  const gx=stairs.x+.5, gy=stairs.y+.5;
+  const bodies = [
+    ...STATIONS.map(s=>({x:s.x,y:s.y,radius:s.id==='lumbung'?.48:.36})),
+    ...torches.map(t=>({x:t.x+.5,y:t.y+.5,radius:.26})),
+    // Two jambs leave the central archway open.
+    {x:gx-.58,y:gy+.58,radius:.23}, {x:gx+.58,y:gy-.58,radius:.23},
+  ];
+  return { w, h, tiles, pillars, torches, stairs, bodies };
 }
 
 export class Hub {
@@ -183,7 +191,7 @@ export class Hub {
     const x=this.px,y=this.py;
     this.move(wx * speed * dt, wy * speed * dt);
     this.stride=(this.stride+2.85*Math.hypot(this.px-x,this.py-y))%4;
-    this.anim = (wx || wy) ? 'walk' : 'idle';
+    this.anim = Math.hypot(this.px-x,this.py-y)>0.0001 ? 'walk' : 'idle';
     this.animT += dt * 60;
     this.frame = Math.floor(this.animT / 9) % 4;
 
@@ -200,8 +208,7 @@ export class Hub {
 
   move(dx, dy) {
     const ent = { x: this.px, y: this.py };
-    moveWithSlide((tx, ty) => this.solidAt(tx, ty), ent, dx, dy, 0.3);
-    pushOut((tx, ty) => this.solidAt(tx, ty), ent, 0.3);
+    moveWithSlide((tx, ty) => this.solidAt(tx, ty), ent, dx, dy, 0.3, this.hub.bodies);
     this.px = ent.x;
     this.py = ent.y;
   }
@@ -389,7 +396,7 @@ export class Hub {
     {
       const it = take();
       it.d = 42.5; it.kind = 'gate';
-      this.cam.project(22.5, 20.0, it.p);
+      this.cam.project(hub.stairs.x+.5, hub.stairs.y+.5, it.p);
       list.push(it);
     }
     {
@@ -414,8 +421,7 @@ export class Hub {
     this.lighting.begin('#3c342a');
     const pp = this.cam.project(this.px, this.py);
     this.lighting.add(pp.x, pp.y - 10, 96, 'rgba(255,190,120,0.5)', 1);
-    const torches = [[4, 4], [21, 4], [4, 17], [21, 17], [12, 3]];
-    for (const [tx, ty] of torches) {
+    for (const {x:tx,y:ty} of hub.torches) {
       const tp = this.cam.project(tx + 0.5, ty + 0.5);
       drawPropAt(ctx, 'torch', tp.x, tp.y);
       torchAtmosphere(ctx,tp.x,tp.y-12,this.t,tx,this.app.data.settings);

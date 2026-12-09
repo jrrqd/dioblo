@@ -1,4 +1,4 @@
-import { bfsDistances } from './dungeon.js';
+import { bfsDistances, WALL } from './dungeon.js';
 import { getLanguage, t } from './i18n.js';
 import { lettering, painting, rule } from './scenes/menu-art.js';
 
@@ -7,22 +7,40 @@ const INK='#262829', STONE='#827665', AMBER='#efc079', JADE='#8de4cd';
 // Distances are immutable for the lifetime of a generated floor. Both maps use
 // the same trace; rebuilding only on a tile crossing keeps this off the hot path.
 export class FloorRoute {
-  constructor(floor) {
+  constructor(floor,bodies=[]) {
     this.floor=floor;
-    this.distance=bfsDistances(floor.tiles,floor.w,floor.h,floor.stairs.x,floor.stairs.y);
+    const tiles=bodies.length?floor.tiles.slice():floor.tiles;
+    for(const body of bodies)tiles[Math.floor(body.y)*floor.w+Math.floor(body.x)]=WALL;
+    this.distance=bfsDistances(tiles,floor.w,floor.h,floor.stairs.x,floor.stairs.y);
     this.start=-1;
     this.tiles=[];
   }
 
   from(x,y) {
     const {w,h}=this.floor;
+    const wx=x,wy=y;
     x=Math.floor(x);y=Math.floor(y);
     let tile=x>=0 && x<w && y>=0 && y<h ? y*w+x : -1;
-    if(tile===this.start)return this.tiles;
+    // A hero can stand on the rim of a tile whose centre is occupied.
+    // The next step leads out of that tile, never through its centre.
+    const edge=tile>=0 && this.distance[tile]<0;
+    if(tile===this.start && !edge)return this.tiles;
     this.start=tile;
     const route=this.tiles;
     route.length=0;
-    if(tile<0 || this.distance[tile]<0)return route;
+    if(tile<0)return route;
+    if(edge){
+      let best=-1,bestCost=Infinity;
+      for(const [nx,ny] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){
+        if(nx<0 || nx>=w || ny<0 || ny>=h)continue;
+        const n=ny*w+nx;
+        const cost=(wx-nx-.5)**2+(wy-ny-.5)**2+this.distance[n]*.001;
+        if(this.distance[n]>=0 && cost<bestCost){best=n;bestCost=cost;}
+      }
+      if(best<0)return route;
+      route.push(tile);
+      tile=best;
+    }
     let previous=0;
     while(true) {
       route.push(tile);
@@ -44,7 +62,7 @@ export class FloorRoute {
 }
 
 export function routeFor(game) {
-  if(game.floorRoute?.floor!==game.floor)game.floorRoute=new FloorRoute(game.floor);
+  if(game.floorRoute?.floor!==game.floor)game.floorRoute=new FloorRoute(game.floor,game.sceneryBodies?.());
   return game.floorRoute.from(game.player.x,game.player.y);
 }
 
@@ -124,7 +142,8 @@ export function drawFloorChart(ctx,g) {
   ctx.restore();
   ctx.lineJoin='round';ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(px(p.x,p.y),py(p.x,p.y));
-  for(const tile of route){
+  for(let i=1;i<route.length;i++){
+    const tile=route[i];
     const x=tile%f.w+.5,y=Math.floor(tile/f.w)+.5;
     ctx.lineTo(px(x,y),py(x,y));
   }

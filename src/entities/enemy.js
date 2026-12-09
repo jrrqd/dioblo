@@ -27,6 +27,7 @@ export class Enemy {
     this.type = spawn.type;
     this._p = { x: 0, y: 0 };
     this.def = MONSTERS[spawn.type];
+    this.radius = this.isBoss ? .38 : .27;
     this.x = spawn.x + 0.5;
     this.y = spawn.y + 0.5;
     this.isLord = !!spawn.lord;
@@ -273,7 +274,7 @@ export class Enemy {
     if (los) {
       dir = steerToward(this.x, this.y, p.x, p.y);
     } else {
-      const field = this.game.pursuit ||= new PursuitField(this.game.floor);
+      const field = this.game.pursuit ||= new PursuitField(this.game.floor,this.game.sceneryBodies());
       const step = field.next(this.x, this.y, p);
       if (step >= 0) {
         const w = this.game.floor.w;

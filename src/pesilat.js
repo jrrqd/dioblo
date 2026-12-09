@@ -103,7 +103,8 @@ function mistStep(p,aim,scale) {
   for(let i=1;i<=30;i++) {
     const x=from.x+aim.x*i*.12,y=from.y+aim.y*i*.12;
     if(!g.canStand(x,y))break;
-    p.x=x;p.y=y;
+    // Mist passes through the formation and reforms in clear space.
+    if(g.canStand(x,y,p)){p.x=x;p.y=y;}
   }
   const length=Math.hypot(p.x-from.x,p.y-from.y);
   const base=damage(p,1.18*scale);

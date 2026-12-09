@@ -12,6 +12,7 @@
 // nothing.
 
 import path from 'node:path';
+import {walkingMap} from './walking-map.mjs';
 import { fileURLToPath } from 'node:url';
 import { installDom } from './dom-stub.mjs';
 
@@ -53,7 +54,7 @@ function pressTowards(input, wx, wy) {
 // A first step toward a target, using the game's own A* so walls are handled.
 function stepTowardTarget(g, tx, ty) {
   const p = g.player;
-  const step = stepToward(g.floor, p.x, p.y, tx, ty, 1400);
+  const step = stepToward(walkingMap(g), p.x, p.y, tx, ty, 1400);
   let dx, dy;
   if (step) {
     dx = (step.x + 0.5) - p.x;

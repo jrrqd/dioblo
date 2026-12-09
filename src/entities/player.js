@@ -13,6 +13,7 @@ export class Player {
   constructor(game, char) {
     this.game = game;
     this.char = char;
+    this.radius = .30;
     this._p = { x: 0, y: 0 };
     this.x = 0;
     this.y = 0;

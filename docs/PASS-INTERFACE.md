@@ -51,3 +51,9 @@ Four integration browser suites also passed on the local release server:
 ## Spell artwork consistency
 
 The class chooser, Kitab trainer, combat HUD, touch controls, spellbook and public portrait gallery use the same skill-to-art mapping. `tools/skill-surfaces-browser.cjs` passed 140 browser checks across the four classes, including the fifth Pemburu skill, Kawanan Kera. The checks compare the rendered image and atlas coordinates for each skill.
+
+## Satria and Dukun combat artwork
+
+Each class has a transparent four-frame strip for its primary and each of its five active spells. The Satria's warm metal, wind and blood effects follow the blade sweep, dash distance and live ward. Dukun fire spreads within the attack cone. Spirit knots appear on the actual chained or rooted enemies, and the mud pool, homing spirit and Penanggalan carry their artwork as they move or expire.
+
+The class sheets are rebuilt with `python3 tools/pack-hero-casts.py` from the game's painted sorcery masters. The game loads the current class's sheet on dungeon entry. Canvas and WebGL project the same world coordinates and composite the same animation frames. Reduced motion uses one still frame and omits the traveling secondary marks. The focused browser test is `tools/hero-cast-art-browser.cjs`.

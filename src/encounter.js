@@ -116,14 +116,16 @@ export function advanceCharge(e,dt) {
   const start=c.at;
   for(let i=1;i<=steps;i++) {
     c.at=start+(to-start)*i/steps;
-    e.x=c.x+c.dx*c.at;
-    e.y=c.y+c.dy*c.at;
-    if(!c.hit && Math.hypot(p.x-e.x,p.y-e.y)<=c.width) {
+    const x=c.x+c.dx*c.at,y=c.y+c.dy*c.at;
+    e.game.moveEntity(e,x-e.x,y-e.y,false);
+    const blocked=Math.hypot(x-e.x,y-e.y)>1e-5;
+    if(!c.hit && Math.hypot(p.x-e.x,p.y-e.y)<=Math.max(c.width,p.radius+e.radius+1e-5)) {
       c.hit=true;
       strike(e,c);
     }
+    if(blocked){c.blocked=true;break;}
   }
-  if(c.at>=c.length || e.rootT>0) {
+  if(c.blocked || c.at>=c.length || e.rootT>0) {
     e.state='attack';
     e.animT=0;
     e.game.combatVfx.emit('impact',e.x,e.y,{color:c.color,radius:c.width,life:.3});
@@ -167,6 +169,7 @@ export function releaseCast(e) {
         clearLane(g.floor,x,y,x+c.dx*.62,y+c.dy*.62);
       e.x=behind ? x+c.dx*.62 : c.landing?.x ?? x;
       e.y=behind ? y+c.dy*.62 : c.landing?.y ?? y;
+      g.settleEntity(e);
     }
     g.combatVfx.emit('ring',x,y,{color:c.color,radius:c.radius,life:.44});
     if(c.kind==='stone')g.combatVfx.emit('impact',x,y,{color:c.color,radius:c.radius,life:.33});

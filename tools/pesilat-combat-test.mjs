@@ -118,7 +118,9 @@ e=spawn(15.5);cast(0);e.y+=2;tick(20);assert.equal(e.hp,500);
 reset();
 const first=spawn(13),second=spawn(14.25),third=spawn(16.5);
 g.floor.tiles[12*32+15]=WALL;
-cast(1);assert.ok(p.x<14.71 && p.x>14.5 && g.canStand(p.x,p.y));
+cast(1);
+assert.ok(p.x>first.x && p.x<second.x && g.canStand(p.x,p.y,p),
+  'mist reforms between enemies when the wall leaves no room behind the second');
 assert.equal(first.hp,488);assert.equal(second.hp,488);assert.equal(third.hp,500);
 assert.equal(p.hurt(100,0,0),false);
 assert.ok(Math.abs(events('langkah_kabut')[0].radius-(p.x-12.5))<1e-6);

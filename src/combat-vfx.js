@@ -183,7 +183,7 @@ export class CombatVfx {
   emit(kind,x,y,options={}) {
     const {radius=1,color=ELEMENT_COLORS.physical,angle=0,arc=Math.PI,to=null,life=.45}=options;
     if(this.events.length>=EVENT_CAP)this.events.shift();
-    const event={kind,x,y,radius,color,angle,arc,to:to?{x:to.x,y:to.y}:null,
+    const event={kind,skill:options.skill,x,y,radius,color,angle,arc,to:to?{x:to.x,y:to.y}:null,
       life,t:0,seed:kind==='pesilat'?0:Math.random()*10};
     if(kind==='pesilat') prepareSilat(event,options,this.audio);
     this.events.push(event);

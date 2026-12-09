@@ -102,6 +102,7 @@ for(const file of ['src/painted.js','src/temple-renderer.js']){
     await verify('index.html','assets/painted/'+ref[1]);
   }
 }
+for(const cls of ['satria','dukun'])await verify('index.html','assets/painted/hero-casts/'+cls+'.webp');
 for(const [index] of cast.entries())await verify('index.html','assets/painted/nusantara-'+index+'.webp');
 for(const id of Object.keys(BOSS_MOVES)){
   await verify('index.html','assets/painted/sorcery/'+id+'.webp');

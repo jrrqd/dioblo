@@ -56,3 +56,11 @@ The export directory must be empty. Its release.json identifies the commit and l
 ## Hunter spell artwork
 
 The Pemburu's five active medallions and eagle emblem have new paintings. Select Pemburu in the [class gallery](../about.html#heroes) to see the five spells in slot order. All four classes share a single artwork lookup across the character chooser, the Kitab trainer, combat HUD, touch controls, inventory and gallery. The browser regression covers 20 spells across seven presentations. The [combat art notes](COMBAT-HUD.md) show the new atlas and companion poses.
+
+## In-dungeon spell art and physical contact
+
+All four primary attacks and twenty active skills were exercised in both world renderers. Satria’s blade arcs and guard follow the fighter. Dukun’s chains terminate on the enemies they hit. Pemburu’s woven snare fills its actual radius, and Pesilat’s mirror follows the guard. See the [Satria and Dukun effects](PASS-INTERFACE.md) and [Pemburu and Pesilat effects](PASS-FOREST-CASTS.md).
+
+Walking, ordinary dashes and knockback use the same swept collision. Living enemies, macaque companions, hub NPCs and solid scenery stop the character at their feet. Dropped gear, gold and consumables are walkable. The Kraton gate opening remains clear between its two posts. The stair compass and the monster pursuit routes account for standing props. See the [movement checks and skill exceptions](PASS-COMBAT.md).
+
+![Four classes casting their six combat moves in WebGL](shots/four-class-casts.webp)

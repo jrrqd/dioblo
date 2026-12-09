@@ -48,7 +48,7 @@ export function creatureTarget(e) {
 
 function fieldStep(e) {
   const g=e.game;
-  const field=g.pursuit ||= new PursuitField(g.floor);
+  const field=g.pursuit ||= new PursuitField(g.floor,g.sceneryBodies());
   return field.next(e.x,e.y,g.player);
 }
 
@@ -74,8 +74,10 @@ export function moveCreature(e,dt,speed,distance,los,pack) {
   let vx=ux,vy=uy;
   // A creature can see through a doorway while its shoulders still catch
   // the jamb. Navigate by the shared field until its full body clears.
+  const lookAhead=Math.min(distance,1.35);
   const routing=!los || (distance>e.def.attack.range &&
-    !g.canStand(e.x+ux*.48,e.y+uy*.48));
+    (!g.canStand(e.x+ux*.48,e.y+uy*.48) ||
+     !g.canStand(e.x+ux*lookAhead,e.y+uy*lookAhead)));
   if(routing) {
     const next=fieldStep(e);
     if(next<0){e.anim='idle';return;}

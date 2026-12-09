@@ -56,66 +56,88 @@ export function blockedAt(isSolid, x, y, r) {
       const cx = tx > x ? tx : (tx + 1 < x ? tx + 1 : x);
       const cy = ty > y ? ty : (ty + 1 < y ? ty + 1 : y);
       const dx = x - cx, dy = y - cy;
-      if (dx * dx + dy * dy < r * r) return true;
+      if (dx * dx + dy * dy < r * r - 1e-12) return true;
     }
   }
   return false;
 }
 
-// Moves an entity, sliding along a wall instead of stopping dead against it.
-// Returns true if anything moved.
-export function moveWithSlide(isSolid, ent, dx, dy, r) {
-  if (dx === 0 && dy === 0) return false;
-  const nx = ent.x + dx, ny = ent.y + dy;
-  if (!blockedAt(isSolid, nx, ny, r)) {
-    ent.x = nx; ent.y = ny;
-    return true;
-  }
-  let moved = false;
-  if (dx !== 0 && !blockedAt(isSolid, nx, ent.y, r)) {
-    ent.x = nx;
-    moved = true;
-  }
-  if (dy !== 0 && !blockedAt(isSolid, ent.x, ny, r)) {
-    ent.y = ny;
-    moved = true;
-  }
+const EMPTY = [];
+const SKIN = 1e-6;
 
-  // Guaranteed-progress fallback. The circle model can consider an entity
-  // blocked while the tile it stands in is perfectly walkable — a body that
-  // has drifted a few hundredths into a wall face. Without this escape
-  // hatch, that entity can never move again and the run silently dies.
-  // The fallback ignores the radius and only asks whether the destination
-  // tile is walkable, so it only ever fires when the strict test would have
-  // trapped the entity.
-  if (!moved) {
-    const tileFree = (x, y) => !isSolid(Math.floor(x), Math.floor(y));
-    if (dx !== 0 && tileFree(nx, ent.y)) { ent.x = nx; moved = true; }
-    else if (dy !== 0 && tileFree(ent.x, ny)) { ent.y = ny; moved = true; }
+export function bodyBlocked(bodies, ent, x, y, radius) {
+  for (const other of bodies) {
+    if (other===ent || other.dead) continue;
+    const sum=radius+other.radius, dx=x-other.x, dy=y-other.y;
+    if (dx*dx+dy*dy < sum*sum-SKIN*SKIN) return true;
   }
-  return moved;
+  return false;
 }
 
-// Nudges an entity out of a solid tile. Without this, an entity that spawns
-// or gets knocked into a wall stays inside it forever.
-export function pushOut(isSolid, ent, r) {
-  if (!blockedAt(isSolid, ent.x, ent.y, r)) return false;
-  // Sixteen directions, tried at a couple of distances.
-  const dirs = [];
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    dirs.push([Math.cos(a), Math.sin(a)]);
-  }
-  dirs.sort((p, q) => (p[0] * p[0] + p[1] * p[1]) - (q[0] * q[0] + q[1] * q[1]));
-  for (const d of [r + 0.02, r * 0.6, 0.05]) {
-    for (const [sx, sy] of dirs) {
-      const px = ent.x + sx * d;
-      const py = ent.y + sy * d;
-      if (!blockedAt(isSolid, px, py, r)) {
-        ent.x = px; ent.y = py;
-        return true;
-      }
+// Clip a displacement to its first contact, then spend the remaining motion
+// along that contact. Walls have square faces and round Minkowski corners.
+export function moveWithSlide(isSolid, ent, dx, dy, radius, bodies=EMPTY, slide=true) {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+  const originalX=ent.x,originalY=ent.y;
+  pushOut(isSolid,ent,radius,bodies);
+  for(let pass=0;pass<4 && dx*dx+dy*dy>1e-14;pass++){
+    const x=ent.x,y=ent.y,lenSq=dx*dx+dy*dy;
+    let time=1,normalX=0,normalY=0;
+    function contact(t,nx,ny) {
+      if(t< -SKIN || t>time || dx*nx+dy*ny>=-1e-10)return;
+      time=Math.max(0,t);normalX=nx;normalY=ny;
     }
+    function circle(cx,cy,r,cornerX=0,cornerY=0) {
+      const sx=x-cx,sy=y-cy,projection=-(sx*dx+sy*dy);
+      if(projection<=0)return;
+      const outside=sx*sx+sy*sy-r*r;
+      const discriminant=projection*projection-lenSq*outside;
+      if(discriminant<=0)return;
+      const t=Math.max(0,outside/(projection+Math.sqrt(discriminant)));
+      if(t>time)return;
+      const nx=sx+t*dx,ny=sy+t*dy;
+      if(cornerX*nx< -SKIN || cornerY*ny< -SKIN)return;
+      const length=Math.hypot(nx,ny)||1;
+      contact(t,nx/length,ny/length);
+    }
+    const left=Math.floor(Math.min(x,x+dx)-radius),right=Math.floor(Math.max(x,x+dx)+radius);
+    const top=Math.floor(Math.min(y,y+dy)-radius),bottom=Math.floor(Math.max(y,y+dy)+radius);
+    for(let row=top;row<=bottom;row++)for(let col=left;col<=right;col++){
+      if(!isSolid(col,row))continue;
+      if(dx){
+        const nx=dx>0?-1:1,edge=dx>0?col:col+1;
+        const t=(edge+nx*radius-x)/dx,along=y+dy*t;
+        if(along>=row && along<=row+1)contact(t,nx,0);
+      }
+      if(dy){
+        const ny=dy>0?-1:1,edge=dy>0?row:row+1;
+        const t=(edge+ny*radius-y)/dy,along=x+dx*t;
+        if(along>=col && along<=col+1)contact(t,0,ny);
+      }
+      circle(col,row,radius,-1,-1);circle(col+1,row,radius,1,-1);
+      circle(col,row+1,radius,-1,1);circle(col+1,row+1,radius,1,1);
+    }
+    for(const other of bodies){
+      if(other!==ent && !other.dead)circle(other.x,other.y,radius+other.radius);
+    }
+    ent.x=x+dx*time;ent.y=y+dy*time;
+    if(time>=1 || !slide)break;
+    const inward=dx*normalX+dy*normalY;
+    dx=(dx-inward*normalX)*(1-time);
+    dy=(dy-inward*normalY)*(1-time);
+  }
+  return ent.x!==originalX || ent.y!==originalY;
+}
+
+// Old saves, spawns and teleports can start inside an obstacle. Search by
+// distance and accept only a position clear of both terrain and live bodies.
+export function pushOut(isSolid,ent,radius,bodies=EMPTY) {
+  const free=(x,y)=>!blockedAt(isSolid,x,y,radius) && !bodyBlocked(bodies,ent,x,y,radius);
+  if(free(ent.x,ent.y))return false;
+  for(let step=1;step<=40;step++)for(let i=0;i<16;i++){
+    const angle=i*Math.PI/8, distance=step*.045;
+    const x=ent.x+Math.cos(angle)*distance,y=ent.y+Math.sin(angle)*distance;
+    if(free(x,y)){ent.x=x;ent.y=y;return true;}
   }
   return false;
 }

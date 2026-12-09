@@ -391,7 +391,7 @@ class TempleRenderer {
       const overlap=a.size*.42+(actor.isBoss?16:7)-Math.abs(dx-dz)*10;
       fade=Math.max(fade,Math.min(.86,overlap*.10,(a.size+10-front)*.1));
     }
-    const regional=this.realm>=0 && this.relics.naturalWidth;
+    const regional=a.slot==null && this.realm>=0 && this.relics.naturalWidth;
     const court=this.courtLight;
     const carved=a.kind===0 && court.contains(a.x,a.y) && court.statues?.naturalWidth;
     const sheet=a.sheet || (carved?court.statues:regional?this.relics:a.slot!=null?propsSheet:this.candi);
@@ -506,8 +506,20 @@ class TempleRenderer {
           for(let j=z;j<Math.min(z+8,f.h);j++)for(let i=x;i<Math.min(x+8,f.w);i++) buildTile(m,f,i,j);
           for(const prop of f.props||[]) {
             if(prop.x<x || prop.x>=x+8 || prop.y<z || prop.y>=z+8)continue;
+            const cx=prop.x+.5,cz=prop.y+.5;
+            if(prop.kind==='rubble' || prop.kind==='bones'){
+              // Keep ground debris low; a standing statue implies a much larger obstacle.
+              if(prop.kind==='rubble'){
+                m.tier(cx-.1,0,cz+.06,.20,.13,.12,.085,.17,0x665f51,5);
+                m.tier(cx+.14,0,cz-.1,.14,.10,.07,.06,.10,0x797164,5);
+              }else{
+                m.tier(cx,.025,cz,.26,.043,.24,.032,.048,0xad9d7a,5);
+                m.tier(cx-.11,.025,cz+.06,.055,.18,.038,.15,.043,0x96886f,5);
+              }
+              continue;
+            }
             const kind=prop.kind==='pillar'?0:prop.kind==='banner'?1:3;
-            const slot=kind===3?(prop.kind==="urn"?2:5):null;
+            const slot=prop.kind==='chest'?1:prop.kind==='urn'?2:null;
             const size=kind===0?34:kind===1?23:15;
             m.monuments.push({x:prop.x+.5,y:prop.y+.5,kind,slot,size,base:.04});
           }

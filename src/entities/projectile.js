@@ -22,6 +22,7 @@ function circleContact(x, y, dx, dy, target, radius) {
 export class Projectile {
   constructor(game, o) {
     this.game = game;
+    this.castArt = o.castArt || null;
     this.x = o.x; this.y = o.y;
     this._p = { x: 0, y: 0 };
     this.dx = o.dx; this.dy = o.dy;

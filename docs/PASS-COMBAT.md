@@ -28,3 +28,11 @@ Updated 9 December 2026. The capture below follows one Pemburu in Buto Ijo’s T
 | Real browser | `node tools/guardian-browser.cjs` renders three stages of every move in desktop WebGL, forced Canvas and reduced-motion WebGL. A separate live walk-through on desktop and landscape-phone Chrome registered the Indonesian in-path, clear and recovery states in order, with zero hits. The screenshot above comes from that simulation. |
 
 Automated duels establish reachability and rendering behavior. Their completion times do not measure a human player’s difficulty.
+
+## Dungeon body contact
+
+Heroes and living monsters have circular footprints. Movement sweeps the full displacement against tile faces, corners and nearby bodies, then slides along the first contact. Committed ground charges stop along their advertised line. Knockback uses the same sweep, and Lunging Kaki hits each opponent once per cast. Bosses occupy a wider footprint than ordinary monsters.
+
+Pillars, chests, urns, rubble, banner poles, standing torches and Tirta basins have footprints at their visible bases. Loose drops, bones, defeated monsters and descent circles remain passable. The Pesilat's Langkah Kabut retains its described ability to pass through a formation and reforms in the last clear space. Guardian drills check the full route around the boss before showing an escape marker.
+
+The targeted checks run with `node tools/actor-collision-test.mjs`. Additional simulations covered 576 generated creature routes, 24 guardian drill exits, 48 active guardian victories and eight fresh three-floor Pesilat campaigns. The campaign bot uses the same scenery footprints for its waypoints so its route follows accessible ground.
