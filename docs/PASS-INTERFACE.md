@@ -63,3 +63,7 @@ The class sheets are rebuilt with `python3 tools/pack-hero-casts.py` from the ga
 Approaching within the existing 1.9-tile interaction range reveals the nearest attendant’s name above their head. Leaving range clears the label and the named interaction prompt. Clicking a visible attendant still opens their station.
 
 The six attendants use staggered 16-frame idle loops built from the original NPC paintings. Feet stay planted while breathing, head movement and gestures animate the figure and its props. Reduced motion holds the resting pose. Both renderers sample the same frames. Run `tools/lobby-idles-browser.cjs` with the game server and Playwright to check both paths.
+
+Each station has its own character painting. Kiai carries a staff, Lumbung carries a woven rice basket and lantern, Kitab reads a palm-leaf manuscript, and the gate guard bears a spear and shield. Gema holds a wayang puppet while Meditasi sits cross-legged with prayer beads. The small resting atlas and animated frames use the same six paintings.
+
+![Six Kraton attendants in station order](../assets/painted/kraton-attendants.webp)

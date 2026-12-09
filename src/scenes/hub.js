@@ -49,7 +49,7 @@ const STATIONS = [
   // A station must sit clear of the south wall. The wall face is 26px tall
   // and the tile diagonally behind a station at y=18.5 covered all but the
   // head of the figure.
-  { id: 'meditasi', art: 'gema', x: 15.5, y: 16.5, label: 'Meditasi' },
+  { id: 'meditasi', art: 'meditasi', x: 15.5, y: 16.5, label: 'Meditasi' },
 ];
 
 export function buildHub() {

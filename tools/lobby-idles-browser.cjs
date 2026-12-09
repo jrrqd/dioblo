@@ -33,9 +33,14 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
         hub.t=1.5;hub.draw(app.ctx);
         const moving=stations.every((s,i)=>pose(s).sheet===sheet && pose(s).sourceX!==poses[i].sourceX);
         app.data.settings.reducedMotion=true;hub.draw(app.ctx);
-        return {far,nearby,moving,still:stations.every(s=>s.frame===0),gpu:hub.rendererName==='WebGL'};
+        const cells=new Set(stations.map(s=>{
+          const p=pose(s),canvas=document.createElement('canvas');canvas.width=canvas.height=48;
+          canvas.getContext('2d').drawImage(p.sheet,p.sourceX,p.sourceY,p.sw,p.sh,0,0,48,48);
+          return canvas.toDataURL();
+        }));
+        return {far,nearby,moving,unique:cells.size,still:stations.every(s=>s.frame===0),gpu:hub.rendererName==='WebGL'};
       });
-      assert.deepEqual(result,{far:[],nearby:['kiai','lumbung','kitab','pintujelajah','gema','meditasi'],moving:true,still:true,gpu});
+      assert.deepEqual(result,{far:[],nearby:['kiai','lumbung','kitab','pintujelajah','gema','meditasi'],moving:true,unique:6,still:true,gpu});
       await page.close();
     }
     console.log('All six proximity labels and painted idles passed on WebGL and Canvas, including reduced motion.');

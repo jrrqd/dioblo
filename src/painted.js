@@ -34,12 +34,13 @@ function fetchImage(file, decode=false) {
     img.src=new URL('../assets/painted/'+file,import.meta.url).href;
   });
 }
-let lobbySheet=null, lobbyLoad=null;
+let lobbySheet=null, lobbyRest=null, lobbyLoad=null;
 export function loadLobbyIdles() {
   if(lobbySheet)return Promise.resolve(lobbySheet);
-  return lobbyLoad ||= fetchImage('kraton-idles.webp',true).then(image=>{
-    lobbySheet=image;lobbyLoad=null;return image;
-  });
+  return lobbyLoad ||= Promise.all([
+    lobbyRest || fetchImage('kraton-attendants.webp',true).then(image=>lobbyRest=image),
+    fetchImage('kraton-attendant-idles.webp',true).then(image=>lobbySheet=image),
+  ]).then(()=>lobbySheet).finally(()=>{lobbyLoad=null;});
 }
 export async function loadCast() {
   const results=await Promise.all(packs.map(async pack=>{
@@ -66,9 +67,10 @@ export async function loadAllAssets() {
 }
 const actorFrameCache = new Map();
 export function paintedFrame(id,state,frame,flip=false,face=null,size=null,actor=null) {
-  if(lobbySheet && actor?.idleRow!=null){
-    const cell=lobbySheet.width/16, height=size||34;
-    return {sheet:lobbySheet,sourceX:frame*cell,sourceY:actor.idleRow*cell,sw:cell,sh:cell,
+  if((lobbySheet || lobbyRest) && actor?.idleRow!=null){
+    const sheet=lobbySheet || lobbyRest, row=actor.idleRow;
+    const columns=lobbySheet?16:3, cell=sheet.width/columns, height=size||34;
+    return {sheet,sourceX:(lobbySheet?frame:row%3)*cell,sourceY:(lobbySheet?row:Math.floor(row/3))*cell,sw:cell,sh:cell,
       dw:height,dh:height,pivot:.98,pivotX:.5,bob:0,mirror:false,motion:true};
   }
   if(Object.hasOwn(heroColumns,id)) {

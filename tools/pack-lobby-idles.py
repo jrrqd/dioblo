@@ -5,15 +5,16 @@ import numpy as np
 from PIL import Image
 
 root = Path(__file__).resolve().parents[1] / 'assets' / 'painted'
-source = Image.open(root / 'npc.png').convert('RGBA')
+source = Image.open(root / 'kraton-attendants.webp').convert('RGBA')
 frames, size = 16, 112
 sheet = Image.new('RGBA', (frames * size, 6 * size))
-# NPC row, hand/prop anchor, horizontal and vertical gesture (source pixels).
-poses = [(1, .48, .46, 4, -7), (2, .39, .68, 11, -3),
-         (3, .60, .37, -4, -9), (4, .34, .66, 8, 3),
-         (5, .58, .42, -3, -6), (5, .56, .44, 2, -3)]
-for row, (original, hand_x, hand_y, dx, dy) in enumerate(poses):
-    cell = source.crop((0, original*256, 256, (original+1)*256))
+# Each role has its own portrait cell and hand or prop anchor.
+poses = [(.36, .48, 2, -4), (.43, .64, 7, -3),
+         (.60, .46, -3, -6), (.68, .57, 3, -3),
+         (.72, .36, 7, -6), (.49, .78, 1, -2)]
+for row, (hand_x, hand_y, dx, dy) in enumerate(poses):
+    x0, y0 = row % 3 * 256, row // 3 * 256
+    cell = source.crop((x0, y0, x0+256, y0+256))
     cell.putalpha(cell.getchannel('A').point(lambda a: 0 if a < 10 else a))
     # Every quad samples the same continuous deformation at shared corners.
     def offset(x, y, angle):
@@ -33,4 +34,4 @@ for row, (original, hand_x, hand_y, dx, dy) in enumerate(poses):
                 mesh.append(((x,y,x+16,y+16),tuple(n for pt in corners for n in offset(*pt,angle))))
         pose = cell.transform(cell.size,Image.Transform.MESH,mesh,Image.Resampling.BICUBIC)
         sheet.paste(pose.resize((size,size),Image.Resampling.LANCZOS),(f*size,row*size))
-sheet.save(root / 'kraton-idles.webp',quality=82,method=6)
+sheet.save(root / 'kraton-attendant-idles.webp',quality=82,method=6)
