@@ -1,14 +1,31 @@
-<div align="center">
+# DIOBLO · Loka Kadhaton
 
-# DIOBLO
-### Loka Kadhaton
-**A dark-fantasy action RPG rooted in Javanese mythology.**
+An isometric dark-fantasy action RPG set beneath a Javanese Kraton. Choose a Satria, Pemburu, Dukun or Pesilat, collect heirlooms and face the spirits guarding the lower courts.
 
-Descend beneath the Kraton. Uncover corrupted heirlooms. Face the spirits that should have stayed buried.
+[Play on RADR](https://radr.nxtdev.xyz/gameradr/dioblo/) · [Choose a character](https://radr.nxtdev.xyz/gameradr/dioblo/?scene=classSelect) · [About the game](docs/ABOUT.md)
 
-[Play the browser build](https://radr.nxtdev.xyz/gameradr/dioblo/) · [About the game](docs/ABOUT.md) · [Development notes](docs/DESIGN.md)
+## Expedition update · 9 December 2026
 
-</div>
+Follow the bronze route through the dungeon, find a Tirta spring, inspect equipment and spell costs in the bag, and practise dodging guardian attacks. The revised combat and reward rules, browser checks and deployment procedure are in the [expedition release notes](docs/EXPEDITION-RELEASE.md).
+
+The current build uses the selected appearance for walking, combat and casting across eight heroes. Each hero has a separate five-stage spell animation. The bronze control medallions, carved stone skill panel and life and spirit orbs share the materials used throughout the Kraton.
+
+![Selection portraits alongside the in-game walking, attack and casting poses](docs/shots/cinematic-motion-roster.jpg)
+
+## Gameplay videos
+
+- [Cinematic heroes and combat HUD · MP4](https://github.com/jrrqd/dioblo/releases/download/dioblo-1.5-media/cinematic-heroes-hud.mp4) shows the four playable classes in motion and the new combat instruments.
+- [Pesilat duels · MP4](https://github.com/jrrqd/dioblo/releases/download/dioblo-1.5-media/pesilat-duels.mp4) follows both Pesilat appearances through fights against Buto Ijo and Rangda. The fourth hit in a successful chain restores Spirit.
+
+## Bermain dalam bahasa Indonesia
+
+Keempat kelas memiliki pilihan karakter pria dan wanita dengan kemampuan yang sama. Pesilat bertarung tanpa senjata. Sambungkan empat pukulan untuk memulihkan Roh, atau gunakan Cermin Batin untuk menangkis dan menyiapkan pukulan terakhir. Pegang perangkat layar sentuh dalam posisi mendatar. Tombol **Peta** ada di kiri atas.
+
+Di **Primbon Roh → 6 Penjaga**, pilih satu kelas dan hadapi Buto Ijo, Sundel Bolong, Rangda, Bujang Ganong, Nyi Roro Kidul, lalu Batara Kala. Darah, Roh, dan obat pulih setelah setiap kemenangan. Sekali gugur, tantangan berakhir. Rekor terbaik per kelas tersimpan selama sesi halaman. Untuk melatih satu pola, buka catatan penjaga dan pilih **Pilih jurus → Latih jurus ini**. [Mainkan tantangan Enam Penjaga](https://radr.nxtdev.xyz/gameradr/dioblo/?rush=1)
+
+Pelita bertambah terang setiap kali kamu mengalahkan musuh. Pada takaran kelima, pelita memulihkan 25% Roh maksimum dan mulai mengisi lagi. Tekan Shift atau ketuk Dash untuk melesat ke arah gerak terakhir, termasuk saat berdiri diam.
+
+[Catatan iterasi](docs/PESILAT-ITERATIONS.md) · [Desain dan pengujian Pesilat](docs/PESILAT-COMBAT.md)
 
 ![DIOBLO — the Kraton at midnight](assets/cinematic/01-kraton.webp)
 *Original cinematic artwork. In-game screenshots appear below.*
@@ -17,36 +34,45 @@ Descend beneath the Kraton. Uncover corrupted heirlooms. Face the spirits that s
 
 DIOBLO is a browser-based, isometric action RPG with procedurally generated dungeons, loot, character builds, and permadeath. Its world draws on Indonesian folklore: haunted corridors, sacred pusaka, ritual offerings, and spirits such as Pocong, Genderuwo, and Penanggalan.
 
+Eight playable appearances share 800 painted poses across travel, battle, casting and evasion. A delayed spell’s casting pose follows its actual release. WebGL and Canvas use the same poses. The combat HUD shows health, Spirit, skill recovery and Pesilat’s four-beat rhythm. [Combat HUD details](docs/COMBAT-HUD.md)
+
 The Kraton is your refuge between descents. Prepare your character, learn skills, seek blessings, and consult Gema's ancient-looking primbon before returning to the darkness.
 
-## Three paths into the dark
+## Four paths into the dark
 
 | Class | Identity |
 |---|---|
 | **Satria** | A warrior who meets danger at close range. |
 | **Pemburu** | A hunter built around ranged combat and movement. |
 | **Dukun** | A practitioner of spirit arts and supernatural abilities. |
+| **Pesilat** | An unarmed martial artist who chains four beats, guards, and calls a sky gong. |
 
 ## Features
 
 - **Procedural exploration:** connected rooms, three-tile-wide corridors, and multiple dungeon biomes.
 - **Action combat:** attacks, dashes, skills, area effects, dynamic lighting, and impact animation.
 - **Character progression:** equipment, loot, learned skills, and build choices.
-- **A living bestiary:** fourteen folklore-inspired creatures, animated previews, and bilingual lore in a weathered primbon interface.
-- **A cinematic opening:** five painted scenes, Indonesian narration, English/Indonesian subtitles, skip, and replay.
+- **A living bestiary:** 26 folklore-inspired creatures, animated previews, and bilingual lore in a weathered primbon interface.
+- **A cinematic opening:** a lone pahlawan answers the pusaka across five painted scenes, with Indonesian narration, English/Indonesian subtitles, skip, and replay.
 - **Indonesian-inspired HUD:** reactive health and spirit vessels with traditional ornamentation.
 - **Accessibility options:** reduced motion, lightweight graphics, sound controls, and English/Indonesian UI.
 - **Local saves:** progress is stored in the browser. Clearing site data removes those saves.
 
 ## Screenshot gallery
 
-Captured from the current playable build with painted character sprites, the ornate HUD, and wider dungeon corridors.
+Open [Primbon Roh](https://radr.nxtdev.xyz/gameradr/dioblo/?primbon=kuntilanak) from the title menu or visit Gema in the Kraton. Choose a class and select **Latih tanding** to practise any of the 26 fights. Practice uses temporary equipment and adjusted health and damage. It never awards loot or changes campaign progress.
 
-| Dungeon exploration | The Kraton hub |
+| Buto Ijo · Belah Gunung | Sundel Bolong · Kebun Kamboja |
 |---|---|
-| ![Dungeon combat screenshot](docs/shots/current/game1.webp) | ![Kraton hub screenshot](docs/shots/current/hub_satria.webp) |
-| **Character selection** | **Spirit arts in the dungeon** |
-| ![Character selection screenshot](docs/shots/current/classselect.png) | ![Dukun dungeon screenshot](docs/shots/current/game8.webp) |
+| ![Buto Ijo](assets/gallery/buto_ijo-fault.webp) | ![Sundel Bolong](assets/gallery/sundel_bolong-blossom.webp) |
+| **Rangda · Mata Murka** | **Bujang Ganong · Tari Surya** |
+| ![Rangda](assets/gallery/rangda-wrath.webp) | ![Bujang Ganong](assets/gallery/bujang_ganong-firewheel.webp) |
+| **Nyi Roro Kidul · Takhta Samudra** | **Batara Kala · Gerhana Abadi** |
+| ![Nyi Roro Kidul](assets/gallery/nyai_roro_kidul-breakers.webp) | ![Batara Kala](assets/gallery/batara_kala-eclipse.webp) |
+
+The campaign adds Makam Jeruk Purut on floors 2–3, Hutan Larangan on 4–5, Kawah Bara on 8–9 and Pura Senja on 15. Defeat Buto Ijo on 5 or Rangda on 15 for a named relic. All six bosses have their own rewards. A full bag sends the relic to the stash.
+
+[Read the folklore and adaptation notes](docs/bestiary.md). Run `npm run test:nusantara` to check the field guide, encounters, practice, rewards and audio.
 
 ## Controls
 
@@ -61,11 +87,11 @@ Captured from the current playable build with painted character sprites, the orn
 | Interact / recover dropped items | F |
 | Menu / close | Esc |
 
-Touch controls are available on supported devices; landscape orientation is recommended.
+Touch gameplay uses landscape orientation. Standard gamepads are also supported.
 
 ## Run locally
 
-Requires Python 3 for the local server. Node.js is used for checks and test tools; the game itself uses browser ES modules and Canvas 2D.
+Requires Python 3 for the local server. Node.js runs the checks and development tools. The game uses browser ES modules, WebGL and a Canvas 2D fallback.
 
 ```sh
 git clone https://github.com/jrrqd/dioblo.git
@@ -82,6 +108,8 @@ node tools/spacious-dungeon-test.mjs
 node tools/headless.mjs
 node tools/localization-vfx-test.mjs
 node tools/intro-test.mjs
+node tools/hero-motion-test.mjs
+node tools/hero-cast-test.mjs
 ```
 
 ## Project structure
@@ -100,3 +128,12 @@ This is an actively developed **noncommercial prototype**, not a finished commer
 Narration was generated with **ElevenLabs**, using the **Pak Imam — Calm** voice and **Eleven v4**, under the Free plan for noncommercial testing. See [narration provenance and restrictions](docs/CINEMATIC-AUDIO.md). Source code is licensed under the [MIT license](LICENSE). The MIT license does not cover files under `assets/`; artwork and audio have separate restrictions described in [assets/LICENSE.md](assets/LICENSE.md).
 
 See [cinematic art](docs/CINEMATIC-ART.md) and [primbon texture provenance](docs/PRIMBON-ART.md).
+
+
+## Guardian development checks
+
+Run `npm run assets` after changing a JavaScript module or the interface stylesheet. This refreshes the import map in `index.html`. Run `npm run verify` to exercise combat, progression, rendering and save isolation. The browser checks require Playwright and Chrome. With `python3 tools/serve.py 8931` running, use `npm run test:browser` for the 24 attacks and responsive challenge. Set `QA_OUT` to a temporary directory to retain frames. To capture six scripted move demonstrations, run `node tools/guardian-reel.cjs` with FFmpeg available. See [audio capture](tools/reel-audio.md) for the simulation clock.
+
+For a continuous six-duel gameplay check, run `node tools/guardian-marathon.cjs` with the local server, Chrome, Playwright and FFmpeg available. The automated Satria uses movement, attacks, a skill and potions. It never changes boss health directly. The result page shows in-game battle time, while the video includes transitions and victory animations.
+
+On touch screens the illustrated skill buttons show the class's five techniques. The blue outer ring indicates recovery. The challenge waits for the current combat art for up to five simulation seconds and starts fetching the next guardian at half health. The compact portrait atlas in `assets/ui/six-guardians.webp` can be regenerated with `node tools/guardian-thumbnails.cjs`.

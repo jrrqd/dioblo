@@ -1,25 +1,32 @@
 import { registerTranslations } from '../i18n.js';
-import { CODEX, AMBIENT } from '../data/lore.js';
+import { CODEX, AMBIENT, CLASS_LORE } from '../data/lore.js';
 import { BLESSING_FLAVOR } from '../data/flavor.js';
 import { SKILL_TEXT } from '../data/skills_text.js';
-const codex = {
- tuyul:'A small, unseen shadow said to lure children from their homes at midnight. Javanese parents tell its story to keep children from wandering after dark. In Kadhaton, only a shrinking shadow and an endless cry remain.',
- pocong:'A corpse bound in a white burial shroud, its head and feet still tied. It moves in long hops that carry the scent of grave soil. In Javanese and Malay tales, its return signals unfinished business among the dead.',
- jenglot:'A tiny creature with strength beyond that of ordinary humans. It drinks blood; what it consumes determines whether those who encounter it receive fortune or ruin.',
- genderuwo:'A shaggy, muscular forest spirit that strides like a great ape. It haunts old trees and abandoned buildings, changes shape, and lures those who stray into the woods. It hurls stones at anyone who comes too close.',
- penanggalan:'A flying head with entrails dangling beneath it, pulsing to the beat of a heart no longer there. In the corridors of Kadhaton, its drifting silhouette heralds a hungry spirit.',
- mamat:'A restless presence from Malay folklore. In Kadhaton it stalks the corridors, slipping between darkness and torchlight as it closes on the living.',
- sintren:'A dancer possessed by a spirit, moving with power no ordinary performer could imitate. Her hair moves by itself and the spirits around her drift above the stage. In Kadhaton the performance never ends, and the dancer never goes home.',
- susuk:'A charm planted beneath the skin, promising beauty or strength at a terrible cost. In Kadhaton, the old sorcery takes on a predatory life of its own.',
- wewe_gombel:'A haunting figure from Javanese folklore, associated with children who disappear after dark. Within Kadhaton, her presence turns every distant cry into a warning.',
- keong_emas:'The golden snail of Javanese folklore carries a story of transformation and hidden identity. Beneath Kadhaton, its gleaming shell is a lure in the darkness.',
- sundel_bolong:'A spirit with a gaping wound in her back. In Javanese tales she is kin to the kuntilanak, with a missing part of her body still living inside the hollow. The stench reaches the corridor before she does.',
- bujang_ganong:'A figure drawn from Javanese performance traditions, transformed here into a supernatural guardian. Grace and ferocity alternate in his movements. In Kadhaton he no longer needs a stage.',
- nyai_roro_kidul:'Queen of the Southern Sea, linked to the legend of Dewi Kadita and the royal courts of Java. Sea-green waters and the fear of being claimed by the Queen surround her stories. In Kadhaton, her dominion reaches far below the shore.',
- batara_kala:'A deity of time and death in Javanese mythology. His presence makes the passing of time an inescapable law. No blade can bargain with him; nothing can hold back time.'
+const entries={
+  'Gelang Embun':'Dew Bracelet','Dentang Keempat':'Fourth Chime',
+  'Jangkauan empat ketukan +18%.':'All four beats gain 18% reach.',
+  'Ketukan keempat memberi +45% kerusakan.':'The fourth beat deals 45% extra damage.',
+  [CLASS_LORE.pesilat.title]:'Thunder Dancer',
+  [CLASS_LORE.pesilat.tagline]:'Three beats from the pavilion. The earth answers with a fourth.',
+  [CLASS_LORE.pesilat.blurb]:'When the palace gong cracked, a Pesilat heard the missing note beneath the floor. They descended empty-handed, following its echo. On the fourth beat, the stones around them began to sing.',
+  [CLASS_LORE.pesilat.origin]:'Each student carried a sound home from the riverside pavilion after night practice. The Pesilat brought home silence. Years later, that silence broke when the gate of Kadhaton opened.',
+  'Tangan kosong, irama empat ketuk':'Unarmed, four-beat rhythm',
+  'Rentak Empat':'Four Beats','Gema Telapak':'Palm Echo','Langkah Kabut':'Mist Step',
+  'Cermin Batin':'Inner Mirror','Pusar Bayu':'Wind Vortex','Gong Langit':'Sky Gong','Napas Laras':'Measured Breath',
+  [SKILL_TEXT.rentak_empat.desc]:'Hold attack to chain four beats. The final beat sweeps all around you.',
+  [SKILL_TEXT.gema_telapak.desc]:'Mark the ground under the nearest visible foe. The echo bursts a moment later.',
+  [SKILL_TEXT.langkah_kabut.desc]:'Rush through a line of foes in a mist. Briefly invulnerable, you hit each foe once.',
+  [SKILL_TEXT.cermin_batin.desc]:'Block one hit within 0.68 seconds. Launch a counterwave, recover 4 Spirit and ready the fourth beat.',
+  [SKILL_TEXT.pusar_bayu.desc]:'Pull in ordinary foes who are free to move. The vortex then bursts at its centre.',
+  [SKILL_TEXT.gong_langit.desc]:'Leave three waves where you stand. Each grows wider and stronger.',
+  [SKILL_TEXT.napas_laras.desc]:'Only hits advance your rhythm. The fourth beat restores 5 Spirit.',
+  'Tanah bergetar. Di balik pepohonan, raksasa hijau datang menagih janji.':'The earth trembles. Beyond the trees, a green giant comes to collect on a promise.',
+  'Satu demi satu pelita padam. Di tengah lingkaran, bayangan topeng itu membuka mata.':'One by one the lamps go dark. At the centre of the circle, the shadow of a mask opens its eyes.',
 };
-const entries={};
-for(const [id,english] of Object.entries(codex)) if(CODEX[id])entries[CODEX[id].lore]=english;
+for(const entry of Object.values(CODEX)) {
+  entries[entry.lore]=entry.english;
+  entries[entry.game]=entry.gameEn;
+}
 const blessings=[
 'Your blood flows like water finding a new course. Your body becomes harder to bring down.',
 'Your shadow has a twin, and the second one never tires.',
@@ -89,16 +96,6 @@ registerTranslations({
  'Uji otomatis: parse, lint, 500 lantai, bot':'Automated checks: parsing, lint, 500 floors, bots',
  'KEMATIAN MENGHAPUS SEGALANYA':'DEATH ERASES EVERYTHING',
 });
-// Translate the existing fictional codex faithfully; these are game narratives.
-registerTranslations({
- [CODEX.mamat.lore]:'An old woman from the afterlife who drinks blood. In Malay stories, Mamat is a blood-drinking mother whose hunger is never satisfied. She appears without a sound and rarely leaves before she is finished.',
- [CODEX.susuk.lore]:'A shaman’s hair used to cast a curse. Its victim does not die at once, but grows weaker and sicker, as though being drained from within. In Kadhaton these strands hang in the corridors and move without wind.',
- [CODEX.keong_emas.lore]:'A golden beetle guarding the treasury of the sun. Its shell gleams like polished gold, and it moves swiftly and precisely, more like an appointed guardian than a wandering insect. Its treasury has not been opened for a very long time.',
- [CODEX.wewe_gombel.lore]:'A female spirit who conceals stolen children within her heavy, hanging body. She sits on a victim’s chest until their breath is gone; the children she takes are never found. In Java she is known as a mother who takes the children of others and never returns them.',
- [CODEX.penanggalan.lore]:'A flying head with entrails dangling beneath it, pulsing to the beat of a heart no longer there. Its story begins with a woman startled while meditating in a vat of vinegar, her head leaping from her body. It drinks the blood of newborn children.',
- [CODEX.bujang_ganong.lore]:'A mighty elder from Javanese shadow theatre, portrayed here as a magical being rather than a demon. His speech and movement alternate between grace and ferocity, his voice echoing through stone corridors. In Kadhaton, he no longer needs a screen.',
-});
-
 registerTranslations({
  'Kematian menghapus segalanya. Level, barang, emas, semuanya.':'Death erases everything. Levels, items, gold. Everything.',
  'Lumbung menyimpan barangmu. Emas tidak. Bawa seperlunya.':'The stash protects items, not gold. Carry only what you need.',
@@ -117,3 +114,14 @@ registerTranslations({
 registerTranslations({'Semua kelas · stat maks':'All classes · max stats','Lv 60 · atribut 60 · jurus 5':'Lv 60 · stats 60 · skills 5','Upgrade lama tetap.':'Existing boosts are kept.'});
 
 registerTranslations({'Arsip Kadhaton':'Kadhaton Archive','Gema — Primbon Roh':'Gema — Spirit Grimoire','Catatan dari balik batas manusia.':'Records from beyond the human realm.','Daftar Roh':'Index of Spirits','← Sebelumnya':'← Previous','Berikutnya →':'Next →'});
+
+registerTranslations({
+  'dijumpai':'encountered', 'Saring catatan':'Filter entries', 'Semua makhluk':'All creatures',
+  'Penjaga lantai':'Bosses', 'Pernah dijumpai':'Encountered', 'Belum dijumpai':'Unseen',
+  'Tingkat':'Tier', 'Pertarungan di Dioblo':'Combat in Dioblo',
+  'Jawa · Melayu':'Java · Malay world', 'Melayu':'Malay world', 'Jawa Timur':'East Java',
+  'Pesisir utara Jawa':'North coast of Java', 'Pesisir selatan Jawa':'South coast of Java',
+  'Pontianak · Kalimantan Barat':'Pontianak · West Kalimantan', 'Jakarta Selatan':'South Jakarta',
+  'Gunung Salak · Jawa Barat':'Mount Salak · West Java', 'Ponorogo · Jawa Timur':'Ponorogo · East Java',
+  'Minangkabau · Sumatra Barat':'Minangkabau · West Sumatra', 'Jawa':'Java',
+});

@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><title>Sound bank test</title><pre id="out">Rendering…</pre>
+<script type="module">
+import {audio} from '../src/audio.js?browser-test=wayang4';
+import {parts,RATE} from '../src/audio/ensemble.js';
+import {arrange} from '../src/audio/score.js';
+import {lords} from '../src/audio/lords.js';
+let seen=0;
+const mode=location.search.slice(1)||'worker';
+if(mode==='fallback') window.Worker=class { constructor(){throw new Error('blocked')} };
+const report=document.querySelector('#out');
+const finish=text=>{report.textContent=text;report.className='done'};
+const start=performance.now();
+const original=audio.install.bind(audio);
+audio.install=(name,pcm)=>{
+  original(name,pcm);
+  if (++seen===parts.length) run().catch(e=>finish(e.stack));
+};
+audio.prewarm();
+audio.prewarm();
+async function run(){
+  const ms=Math.round(performance.now()-start);
+  if(audio.ctx || audio.prints.size!==parts.length) throw Error('premature unlock or incomplete bank');
+  const result={mode,ms,seen};
+  for(const id of Object.keys(lords)){
+    const ctx=new OfflineAudioContext(2,4*RATE,RATE);
+    audio.ctx=ctx;
+    audio.syncPlayback=()=>{}; // No realtime scheduler in offline rendering.
+    audio.master=ctx.createGain();
+    audio.master.connect(ctx.destination);
+    audio.sfxGain=audio.master;
+    for(const [name,pcm] of audio.prints)original(name,pcm);
+    let at=0;
+    for(let step=0;at<3.5;step++){
+      at+=arrange('lord',step,1,(name,rate,vol,pan,delay)=>audio.sample(name,rate,vol,pan,at+delay),'',id,step<8?1:2);
+    }
+    audio.sample(id,1,.21,.6,1);
+    const rendered=await ctx.startRendering();
+    const l=rendered.getChannelData(0),r=rendered.getChannelData(1);
+    let peak=0,sum=0,side=0;
+    for(let i=0;i<l.length;i++){
+      peak=Math.max(peak,Math.abs(l[i]),Math.abs(r[i]));
+      side+=Math.abs(l[i]-r[i]);
+      sum+=l[i]*l[i]+r[i]*r[i];
+    }
+    if(!(side>1 && peak<1 && peak>.05 && sum>1))throw Error('bad signal: '+id+' '+[peak,side,sum]);
+    result[id]=peak.toFixed(3);
+    audio.voices.clear();
+  }
+  finish('PASS '+JSON.stringify(result));
+}
+</script>

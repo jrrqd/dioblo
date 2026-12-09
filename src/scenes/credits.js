@@ -42,7 +42,7 @@ function buildColumn() {
   push('Pak Imam - Calm / Eleven v4', 'body');
   push('Prototipe nonkomersial / non-commercial', 'body');
   push('Musik dan efek disintesis di peramban', 'body');
-  push('Mesin: Canvas 2D, ES modules, tanpa dependensi', 'body');
+  push('Mesin: WebGL dan Canvas 2D, ES modules', 'body');
   push('', 'gap');
 
   push('INSPIRASI MITOLOGI', 'head');

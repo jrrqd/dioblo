@@ -1,0 +1,3 @@
+All 8 gallery portraits, keyboard focus return, 1280x720 passed
+All 8 gallery portraits, keyboard focus return, 667x375 passed
+All 8 gallery portraits, keyboard focus return, 390x844 passed

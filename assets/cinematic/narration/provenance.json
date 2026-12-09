@@ -26,10 +26,18 @@
       "runtimeDuration": 3.970563
     },
     {
-      "file": "04.mp3",
-      "duration": 7.1575,
-      "original": "ElevenLabs_2026-11-25T01_55_57_Pak Imam - Calm_pvc_s50_sim75_v4.mp3",
-      "runtimeDuration": 6.564014
+      "file": "04-pahlawan-imam.mp3",
+      "voice": "Pak Imam - Calm",
+      "provider": "ElevenLabs",
+      "language": "Indonesian",
+      "runtimeDuration": 6.112625,
+      "script": "Seorang pahlawan melangkah sendiri. Dari balik gerbang, pusaka itu memanggil.",
+      "model": "Eleven v4",
+      "generated": "2026-12-09",
+      "original": "ElevenLabs_2026-12-09T04_21_06_Pak Imam - Calm_pvc_s50_sim75_v4.mp3",
+      "stability": 0.5,
+      "similarity": 0.75,
+      "duration": 6.112625
     },
     {
       "file": "05.mp3",
@@ -38,7 +46,7 @@
       "runtimeDuration": 6.556531
     }
   ],
-  "postprocessing": "04: tempo 1.09x; 05: tempo 1.03x; pitch preserved. Original downloads retained in ../masters/narration.",
+  "postprocessing": "04-pahlawan-imam: original download at -19.6 LUFS. 05: tempo 1.03x; pitch preserved.",
   "pronunciation_reviewed": false,
   "credits_used": 351
 }

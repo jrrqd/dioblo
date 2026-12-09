@@ -1,0 +1,37 @@
+#heroes { scroll-margin:1rem }
+.portrait-open { display:block; position:relative; background:#1a1712 }
+.portrait-open img { width:100%; height:100%; object-fit:cover }
+.portrait-open.is-paired img { object-position:center center }
+.portrait-open span { position:absolute; bottom:.7rem; right:.7rem; background:#16130eeb; color:#f4dfb8; border:1px solid #8a734e; padding:.3rem .55rem; font:12px system-ui }
+.portrait-open b { margin-left:.2rem }
+#portrait-dialog { padding:0; color:var(--ink); border:1px solid #94784e; background:#17140f; max-width:94vw; max-height:94dvh; overflow:auto; overscroll-behavior:contain }
+#portrait-dialog::backdrop { background:#090806e8 }
+body:has(#portrait-dialog[open]) { overflow:hidden }
+.portrait-frame { position:relative; display:flex; align-items:stretch }
+.portrait-stage { height:min(86dvh,850px); max-width:65vw; aspect-ratio:1/2; background:#14120f; display:grid; place-items:center }
+.portrait-crop { overflow:hidden; aspect-ratio:1/2; width:100%; max-height:100%; position:relative }
+.portrait-crop img { display:block; width:100%; height:100%; object-fit:contain; border:0 }
+.portrait-crop.is-paired img { width:200%; max-width:none; object-fit:fill }
+.portrait-crop.is-female.is-paired img { transform:translateX(-50%) }
+.portrait-controls { align-self:center; width:clamp(185px,24vw,290px); padding:2.75rem 1.25rem 1.1rem }
+.portrait-controls h2 { margin:.2rem 0 1.4rem }
+.portrait-controls fieldset { border:0; padding:0; margin:0 0 1.3rem; display:flex; flex-wrap:wrap; gap:.5rem }
+.portrait-controls legend { margin-bottom:.3rem; color:var(--muted); font:13px system-ui }
+.portrait-controls label,.portrait-nav button,.portrait-close { color:#ecdab8; background:#231e16; border:1px solid #796546; font:14px system-ui; cursor:pointer }
+.portrait-controls label { padding:.5rem .4rem }
+.portrait-controls label:has(input:checked) { border-color:#e0ba73 }
+.portrait-controls input { accent-color:#d1ad65 }
+.portrait-nav { display:flex; flex-wrap:wrap; gap:.4rem }
+.portrait-nav button { min-height:42px; padding:.35rem .65rem }
+.portrait-close { position:absolute; top:.5rem; right:.5rem; width:44px; height:44px; font-size:24px }
+#portrait-dialog :focus-visible { outline:2px solid #f6dba4; outline-offset:2px }
+#portrait-status { margin:.7rem 0 0; font:13px system-ui; color:var(--muted) }
+@media (max-aspect-ratio:4/5) {
+ .portrait-frame { flex-direction:column; align-items:center }
+ .portrait-stage { height:min(65dvh,130vw); max-width:none }
+ .portrait-controls { width:100%; min-width:65vw; padding:.55rem 1rem .75rem }
+ .portrait-controls h2 { font-size:1.45rem; margin:.1rem 0 .4rem }
+ .portrait-controls fieldset { margin-bottom:.5rem }
+ .portrait-controls legend { float:left; margin:.55rem .4rem 0 0 }
+ .portrait-close { background:#16130ee8 }
+}

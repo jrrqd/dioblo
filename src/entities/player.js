@@ -1,3 +1,5 @@
+import { advanceHeroCast, beginHeroCast, releaseHeroCast } from '../hero-motion.js';
+import { startBeat, updateSilat, guardHit, resetSilat, visibleSilatTarget } from '../pesilat.js';
 import { upgradeValue } from '../run-upgrades.js';
 // DIOBLO — Loka Kadhaton · the player.
 
@@ -20,9 +22,14 @@ export class Player {
     this.faceY = 0;
     this.anim = 'idle';
     this.frame = 0;
+    this.heroCast = null;
+    this.stride=0;
     this.animT = 0;
 
     this.attackCd = 0;
+    this.attackBuffer = 0;
+    this.dashBuffer = 0;
+    this.perfectWindow = 0;
     this.combo = 0;
     this.comboT = 0;
     this.iframes = 0;
@@ -32,9 +39,12 @@ export class Player {
     this.dead = false;
 
     this.skillCds = {};
+    this.skillDurations = {};
     this.effects = [];
     this.regenT = 0;
 
+    this.isPesilat=char.cls==='pesilat';
+    if(this.isPesilat)resetSilat(this);
     this.refreshStats(true);
   }
 
@@ -61,13 +71,13 @@ export class Player {
   // alone.
   aimDir(input) {
     const now = performance.now();
-    if (input.mouse.inside && now - (this.game.lastMouseMove || 0) < 1500) {
+    if (!input.gamepadActive && input.mouse.inside && now - this.game.lastMouseMove < 1500) {
       const wp = this.game.cam.unproject(input.mouse.x, input.mouse.y);
       const dx = wp.tx - this.x, dy = wp.ty - this.y;
       const len = Math.hypot(dx, dy);
       if (len > 0.3) return { x: dx / len, y: dy / len };
     }
-    const e = this.game.nearestEnemy(this.x, this.y, 4.5);
+    const e = this.isPesilat ? visibleSilatTarget(this,4.5) : this.game.nearestEnemy(this.x, this.y, 4.5);
     if (e) {
       const dx = e.x - this.x, dy = e.y - this.y;
       const len = Math.hypot(dx, dy) || 1;
@@ -79,13 +89,18 @@ export class Player {
   update(input, dt) {
     if (this.dead) { this.anim = 'dead'; return; }
 
+    if(this.heroCast)advanceHeroCast(this,dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
+    // A tap just before recovery still counts. Holding retains the usual repeat cadence.
+    this.attackBuffer = input.pressed('attack') ? .105 : Math.max(0, this.attackBuffer - dt);
+    this.dashBuffer = input.pressed('dash') ? .095 : Math.max(0, this.dashBuffer - dt);
+    this.perfectWindow = Math.max(0, this.perfectWindow - dt);
     this.comboT = Math.max(0, this.comboT - dt);
     if (this.comboT === 0) this.combo = 0;
     this.iframes = Math.max(0, this.iframes - dt * 60);
     this.dashCd = Math.max(0, this.dashCd - dt * 60);
     this.hurtT = Math.max(0, this.hurtT - dt * 60);
-    if (this.dashT > 0) this.dashT -= dt * 60;
+    this.dashT = Math.max(0, this.dashT - dt * 60);
 
     for (const k in this.skillCds) this.skillCds[k] = Math.max(0, this.skillCds[k] - dt);
     for (let i = this.effects.length - 1; i >= 0; i--) {
@@ -99,10 +114,10 @@ export class Player {
       this.mana = Math.min(this.stats.maxMana, this.mana + Math.max(0.6, this.stats.maxMana * 0.012));
     }
 
+    if(this.isPesilat)updateSilat(this,dt);
     const mv = input.moveVector();
     this.char.tutorial ||= {};
     if (mv.x || mv.y) this.char.tutorial.move = true;
-    const speed = this.stats.moveSpeed * MOVE.speed * (this.dashT > 0 ? 2.6 : 1);
     let wx = 0, wy = 0;
     if (mv.x || mv.y) {
       const k = mv.x, m = mv.y;
@@ -110,41 +125,71 @@ export class Player {
       wy = (m - k) / 2;
       const len = Math.hypot(wx, wy) || 1;
       wx /= len; wy /= len;
-      this.faceX = wx; this.faceY = wy;
+      if (!this.pendingAttack && !this.dashT) {
+        this.faceX = wx; this.faceY = wy;
+      }
     }
 
-    this.game.moveEntity(this, wx * speed * dt, wy * speed * dt);
-
-    if (input.pressed('dash') && this.dashCd === 0) {
+    if (this.dashBuffer > 0 && this.dashCd === 0) {
+      this.dashBuffer = 0;
+      this.perfectWindow = this.iframes === 0 ? .1 : 0;
+      this.game.audio.play('dash');
+      if (wx || wy) {
+        this.faceX = wx; this.faceY = wy;
+      }
       this.char.tutorial.dash = true;
       this.dashCd = MOVE.dashCooldown;
       this.dashT = MOVE.dashFrames;
+      this.game.combatVfx?.emit('wake',this.x,this.y,{angle:Math.atan2(this.faceY,this.faceX),radius:this.stats.moveSpeed * MOVE.dashSpeed * MOVE.dashFrames / 60,color:'#8bddd6',life:.36});
+      this.dashX = this.faceX;
+      this.dashY = this.faceY;
       this.iframes = Math.max(this.iframes, MOVE.dashFrames * 0.6);
       this.game.fx.dust(this.game.sx(this.x), this.game.sy(this.y), 6);
     }
 
-    if ((input.isDown('attack') || input.pressed('attack')) && this.attackCd === 0) {
+    let speed = this.stats.moveSpeed * MOVE.speed * (mv.strength ?? 1);
+    if (this.dashT > 0) {
+      wx = this.dashX;
+      wy = this.dashY;
+      speed = this.stats.moveSpeed * MOVE.dashSpeed;
+    }
+    const oldX=this.x,oldY=this.y;
+    this.game.moveEntity(this, wx * speed * dt, wy * speed * dt);
+    const distance=Math.hypot(this.x-oldX,this.y-oldY);
+    if(!this.dashT)this.stride=(this.stride+distance*2.85)%4;
+
+    if ((input.isDown('attack') || this.attackBuffer > 0) && this.attackCd === 0 && !this.pendingAttack) {
+      this.attackBuffer = 0;
       this.char.tutorial.attack = true;
       this.attackCd = this.primary.cd / Math.max(0.3, this.stats.atkSpeed);
       this.anim = 'attack';
       this.animT = 0;
       const aim = this.aimDir(input);
       this.faceX = aim.x; this.faceY = aim.y;
-      this.pendingAttack = { aim, t: 0.10 };
-      this.combo = (this.combo + 1) % (this.primary.combo || 1);
-      this.comboT = 0.9;
+      this.swingFace=aim;
+      if(this.isPesilat)startBeat(this,aim);
+      else {
+        this.pendingAttack = { aim, t: 0.10 };
+        if(this.primary.type==='spell')beginHeroCast(this,'panggil',this.pendingAttack.t,aim);
+        this.combo = (this.combo + 1) % (this.primary.combo || 1);
+        this.comboT = 0.9;
+      }
     }
 
     if (this.pendingAttack) {
       this.pendingAttack.t -= dt;
-      if (this.pendingAttack.t <= 0) { this.game.playerAttack(this, this.pendingAttack.aim); this.pendingAttack = null; }
+      if (this.pendingAttack.t <= 0) {
+        this.game.playerAttack(this,this.pendingAttack.aim);
+        if(this.primary.type==='spell')releaseHeroCast(this,'panggil');
+        this.pendingAttack=null;
+      }
     }
 
     for (let i = 0; i < 5; i++) {
       if (input.pressed('skill' + (i + 1))) this.useSkill(i);
     }
 
-    const moving = (wx || wy) && this.dashT <= 0;
+    const moving = distance>.0001 && this.dashT <= 0;
     if (this.anim === 'attack' || this.anim === 'cast') {
       if (this.animT > COMBAT.attackAnimFrames) this.anim = moving ? 'walk' : 'idle';
     } else {
@@ -177,8 +222,7 @@ export class Player {
     }
     if (this.skillCds[skillId] > 0) return false;
 
-    const cd = def.cd * (1 - this.stats.cdr / 100) * (1 - (rank - 1) * 0.08);
-    const cost = (def.mana || 0) * (1 - this.stats.manaCost / 100) * Math.max(0.4, 1-upgradeValue(this.char,'thrift'));
+    const {cd,cost} = this.skillTerms(def,rank);
     if (this.mana < cost) {
       this.game.audio.play('error');
       this.game.say('Rohmu tidak cukup.', '#e04a30');
@@ -187,13 +231,37 @@ export class Player {
     (this.char.tutorial ||= {}).skill = true;
     this.mana -= cost;
     this.skillCds[skillId] = cd;
+    this.skillDurations[skillId] = cd;
     this.anim='cast'; this.animT=0;
     this.game.useSkill(this, def, rank);
+    // Immediate skills have already emitted their effect. Marked Pesilat
+    // skills expose their first pending pulse with its real remaining time.
+    const release=this.isPesilat && this.silatQueue.find(effect=>effect.move===skillId);
+    beginHeroCast(this,skillId,release?.t||0);
     return true;
   }
 
+  skillTerms(def,rank) {
+    const cd = def.cd * (1 - this.stats.cdr / 100) * (1 - (rank - 1) * 0.08);
+    const cost = (def.mana || 0) * (1 - this.stats.manaCost / 100) * Math.max(0.4, 1-upgradeValue(this.char,'thrift'));
+    return {cd,cost};
+  }
+
   hurt(amount, srcX, srcY, sourceName = 'Makhluk Kadhaton') {
-    if (this.dead || this.iframes > 0) return false;
+    if (this.dead) return false;
+    if (this.iframes > 0) {
+      if (this.perfectWindow > 0) {
+        this.perfectWindow = 0;
+        this.game.perfectDodgeT = .62;
+        this.game.combatVfx.emit('ring', this.x, this.y, {radius: 1.45, color: '#96faf3', life: .42});
+        this.game.audio.play('perfect');
+      }
+      return false;
+    }
+    if(this.isPesilat && this.silatGuard>0) {
+      guardHit(this);
+      return false;
+    }
     const mitigation = 100 / (100 + this.stats.armor);
     const taken = Math.max(1, Math.round(amount * mitigation * (1 - this.stats.resAll / 100)));
     this.game.lastDamageSource = sourceName;
@@ -212,7 +280,7 @@ export class Player {
       this.game.moveEntity(this, (dx / len) * 0.35, (dy / len) * 0.35);
     }
     if (this.hp <= 0) { this.hp = 0; this.dead = true; }
-    return true;
+    return taken;
   }
 
   heal(n) { this.hp = Math.min(this.stats.maxHp, this.hp + n); }
@@ -233,7 +301,7 @@ export class Player {
     const artFaces = FACES[cls.art] || 'right';
     const wantLeft = this.faceX < -0.05;
     const flip = artFaces === 'right' ? wantLeft : !wantLeft;
-    drawCell(ctx, cls.art, this.dead?'dead':this.hurtT>0?'hurt':this.dashT>0?'dash':this.anim, this.frame, p.x, p.y, flip, {x:this.faceX,y:this.faceY});
+    drawCell(ctx, cls.art, this.dead?'dead':this.hurtT>0?'hurt':this.dashT>0?'dash':this.anim, this.frame, p.x, p.y, flip, {x:this.faceX,y:this.faceY},this);
     ctx.globalAlpha = 1;
   }
 }

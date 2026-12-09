@@ -1,3 +1,4 @@
+import { drawReward } from '../reward-art.js';
 // DIOBLO — Loka Kadhaton · dropped loot, gold and experience shards.
 
 import { RARITY_COLOR, PAL } from '../config.js';
@@ -34,6 +35,7 @@ export class Pickup {
     this.game = game;
     this.x = o.x; this.y = o.y;
     this._p = { x: 0, y: 0 };
+    this.fresh=!!o.fresh;
     this.kind = o.kind || 'gold';
     this.value = o.value || 0;
     this.item = o.item || null;
@@ -41,6 +43,7 @@ export class Pickup {
     this.dead = false;
     this.magnet = false;
     this.manualPickup = !!o.manualPickup;
+    this.blockedBagSize = null;
     const color = this.kind === 'item' && this.item
       ? (RARITY_COLOR[this.item.rarity] || '#d8d4c8')
       : this.kind === 'xp' ? '#7fe8f2' : this.kind === 'potion' ? '#e04a30' : '#e0b93c';
@@ -57,7 +60,14 @@ export class Pickup {
   update(dt) {
     this.t += dt;
     const p = this.game.player;
-    if (!p || p.dead || this.manualPickup) return;
+    if (!p || p.dead || this.manualPickup || this.dead) return;
+    // A full bag is a state change, not a timer. Leave the item on the
+    // ground until capacity is available, then resume normal proximity pickup.
+    if (this.blockedBagSize !== null) {
+      this.magnet = false;
+      if (this.game.char.inv.length >= this.blockedBagSize) return;
+      this.blockedBagSize = null;
+    }
     const dx = p.x - this.x, dy = p.y - this.y;
     const dist = Math.hypot(dx, dy);
 
@@ -70,10 +80,12 @@ export class Pickup {
         this.x += (dx / dist) * step;
         this.y += (dy / dist) * step;
       }
-      if (dist < 0.35) {
-        if (this.retryAt && this.t < this.retryAt) return;
+      if (dist - step < 0.35) {
         this.dead = this.game.collect(this) !== false;
-        if (!this.dead) { this.magnet = false; this.retryAt = this.t + 1; }
+        if (!this.dead) {
+          this.magnet = false;
+          this.blockedBagSize = this.game.char.inv.length;
+        }
       }
     }
   }
@@ -83,9 +95,11 @@ export class Pickup {
     // it is given somewhere to write, and a fight has dozens of entities
     // drawing every frame.
     const p = cam.project(this.x, this.y, this._p);
-    const bob = Math.round(Math.sin(this.t * 4) * 1.5);
+    if(drawReward(ctx,this,p,this.game.app.data.settings.reducedMotion))return;
+    const steady = this.game.app.data.settings.reducedMotion;
+    const bob = steady ? 0 : Math.round(Math.sin(this.t * 4) * 1.5);
     if (this.kind === 'item') {
-      ctx.globalAlpha = 0.35 + Math.sin(this.t * 3) * 0.12;
+      ctx.globalAlpha = steady ? 0.35 : 0.35 + Math.sin(this.t * 3) * 0.12;
       ctx.fillStyle = this.color;
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, 7, 3, 0, 0, Math.PI * 2);

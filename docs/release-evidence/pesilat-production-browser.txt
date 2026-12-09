@@ -1,0 +1,12 @@
+
+> dioblo-loka-kadhaton@1.5.0 test:browser
+> node tools/guardian-browser.cjs && node tools/guardian-run-browser.cjs && node tools/landscape-browser.cjs && node tools/pesilat-release.cjs
+
+WebGL: 24 moves, 72 rendered stages, no save mutations or asset failures
+Canvas: 24 moves, 72 rendered stages, no save mutations or asset failures
+Reduced: 24 moves, 72 rendered stages, no save mutations or asset failures
+Six Guardians 16 layouts, touch launch, exit and campaign storage []
+Boss paused and resumed 54 58 196 0.7766666666666663
+One Peta button opens and closes the campaign map on touch
+Portrait launch, rejected native lock, escape, repeat rotation, intro and narrow desktop passed
+Eight hub and dungeon appearances, six guardian handovers, legacy migration, safe gallery and capture-mode save isolation passed.

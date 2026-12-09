@@ -267,6 +267,22 @@ function satria(g, f, p) {
   drawLegs(g, cx, y0 - 4, { legW: 3, legH: 4, leg: p.leg ? PAL.s : PAL.S, legDark: PAL.S, foot: PAL.N, stride: p.stride });
 }
 
+// Palette-matched low-bandwidth fallback while the painted atlas loads.
+function pesilat(g,f,p){
+  const cx=10+(p.lunge||0)-(p.recoil||0),y=27+p.bob;
+  const cloth='#20282b',edge='#525853',gold='#c79d4a',teal='#319b94',skin='#ad714b';
+  const stride=(f%4===1?1:f%4===3?-1:0);
+  px(g,cx-4-stride,y-7,3,7,cloth);px(g,cx+1+stride,y-6,3,6,edge);
+  S(g,cx-4,y-17,8,11,cloth,edge,'#121b20');
+  px(g,cx-4,y-10,8,2,teal);px(g,cx+2,y-9,2,5,teal);
+  px(g,cx-1,y-16,1,5,gold);
+  drawHead(g,cx,y-23,{hw:6,hh:6,skin,skinLight:'#cf9268',skinDark:'#785039'});
+  px(g,cx-3,y-24,6,3,cloth);px(g,cx-3,y-22,6,1,teal);
+  const reach=Math.max(0,p.arm||0);
+  px(g,cx-6,y-16,3,5,cloth);px(g,cx-6,y-16,2,2,skin);
+  px(g,cx+3,y-16,3+reach,3,edge);px(g,cx+5+reach,y-18-(p.armLift||0),2,4,skin);
+}
+
 function pemburu(g, f, p) {
   const cx = 10 + (p.lunge || 0) - (p.recoil || 0);
   const H = 28;
@@ -713,7 +729,7 @@ for (const id of Object.keys(NPC_FIGURES)) {
 // ── registry ───────────────────────────────────────────────────────────────
 
 const RECIPES = Object.assign({
-  satria, pemburu, dukun,
+  satria, pemburu, dukun, pesilat,
   tuyul, pocong, jenglot, genderuwo, penanggalan, mamat,
   sintren, susuk, wewe_gombel: weweGombel, keong_emas: keongEmas,
   sundel_bolong: sundelBolong, bujang_ganong: bujangGanong, nyai_roro_kidul: nyaiRoroKidul, batara_kala: bataraKala,
@@ -723,7 +739,7 @@ const RECIPES = Object.assign({
 // a direction its art does not natively show. Hard-coding the flip at the call
 // site is how a cast ends up with half of them walking backwards.
 export const FACES = {
-  satria: 'right', pemburu: 'right', dukun: 'right',
+  satria: 'right', pemburu: 'right', dukun: 'right', pesilat: 'right',
   tuyul: 'front', pocong: 'front', jenglot: 'front', genderuwo: 'front',
   penanggalan: 'front', mamat: 'front', sintren: 'front', susuk: 'front',
   wewe_gombel: 'front', keong_emas: 'front',
@@ -734,7 +750,7 @@ export const FACES = {
 };
 
 export const SPRITE_SIZE = {
-  satria: [20, 28], pemburu: [20, 28], dukun: [20, 28],
+  satria: [20, 28], pemburu: [20, 28], dukun: [20, 28], pesilat: [20, 28],
   tuyul: [14, 16], pocong: [18, 24], jenglot: [14, 16], genderuwo: [24, 30],
   penanggalan: [16, 22], mamat: [18, 26], sintren: [18, 28], susuk: [18, 26],
   wewe_gombel: [20, 28], keong_emas: [20, 18],
@@ -810,8 +826,8 @@ export function getCell(id, state = 'idle', frame = 0) {
 }
 
 // Draws one animation cell with its bottom-centre on the given screen point.
-export function drawCell(ctx, id, state, frame, sx, sy, flip = false, face = null) {
-  if (drawPainted(ctx, id, state, frame, sx, sy, flip, face)) return;
+export function drawCell(ctx, id, state, frame, sx, sy, flip = false, face = null, actor = null) {
+  if (drawPainted(ctx, id, state, frame, sx, sy, flip, face, null, actor)) return;
   const sheet = getSheet(id);
   const col = ((frame % FRAMES) + FRAMES) % FRAMES;
   const row = stateIndex(state);

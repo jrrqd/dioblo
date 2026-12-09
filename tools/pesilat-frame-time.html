@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pesilat • Landscape timing</title>
+<style>
+body {margin:12px;background:#171519;color:#eddab5;font:14px system-ui}
+iframe {border:0;display:block}
+pre {white-space:pre-wrap; font:13px/1.45 monospace; max-width:830px}
+</style>
+<iframe id="game" width="844" height="390"></iframe>
+<pre id="log">Starting a temporary shot with no campaign writes…</pre>
+<script>
+const frame=document.getElementById('game');
+const params=new URLSearchParams(location.search);
+if(params.has('compact')) { frame.width=667;frame.height=375; }
+const out=document.getElementById('log');
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin || event.source!==frame.contentWindow || !event.data.pesilat)return;
+  out.textContent=event.data.pesilat;
+  out.className='done';
+});
+frame.addEventListener('load',()=>{
+  const doc=frame.contentDocument;
+  function start(){
+    const tag=doc.createElement('script');
+    tag.type='module';
+    tag.src=new URL('./pesilat-frame-time.mjs',location.href).href;
+    doc.body.append(tag);
+  }
+  if(doc.getElementById('shot-report'))return start();
+  const obs=new MutationObserver(()=>{
+    if(doc.getElementById('shot-report')){obs.disconnect(); start();}
+  });
+  obs.observe(doc.body,{childList:true});
+});
+frame.src='../?shot=1&scene=game&class=pesilat&skills=2&frames=2&depth=1&seed=3275';
+</script>

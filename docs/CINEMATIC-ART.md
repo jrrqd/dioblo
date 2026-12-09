@@ -1,8 +1,8 @@
 # Cinematic artwork
 
-Generated original painted backgrounds for DIOBLO, 25 November 2026. Runtime WebPs: `assets/cinematic/01-kraton.webp` through `05-gate.webp`. Original PNG masters: `assets/cinematic/masters/` (exclude from deployment).
+Original DIOBLO paintings from 25 November 2026, with the fourth shot replaced on 9 December 2026. Runtime WebPs: `assets/cinematic/01-kraton.webp` through `05-gate.webp`. Original PNG masters: `assets/cinematic/masters/` (exclude from deployment).
 
-Shared direction: wide 16:9 painted oil concept art; grim Indonesian dark fantasy; charcoal, aged bronze, muddy olive, ember red and cold indigo; volumetric atmosphere; central 80% safe for slow camera crop; no text, UI, logos, borders or watermark. Runtime compression: WebP quality 82.
+Shared direction: wide 16:9 painted oil concept art; grim Indonesian dark fantasy; charcoal, aged bronze, muddy olive, ember red and cold indigo; volumetric atmosphere; central 80% safe for slow camera crop; no text, UI, logos, borders or watermark. Runtime compression: WebP quality 82 for the original shots and 89 for the new hero painting.
 
 ## 01-kraton
 
@@ -16,9 +16,11 @@ An ominous sacred Indonesian keris on a weathered black stone altar with batik c
 
 A threatening wide underground Javanese stone temple corridor. Three distinct Indonesian spirits awaken in shadow: a pale white burial-shroud Pocong tied at crown and feet on left; a massive shaggy ape-like Genderuwo shape deeper center; a floating pale female Penanggalan head with hanging red supernatural tendrils at right. Atmospheric horror, restrained non-graphic, silhouettes partly concealed by dust and incense mist, a dim blue spectral glow. No heroes.
 
-## 04-heroes
+## 04-pahlawan
 
-Three Indonesian dark-fantasy heroes viewed from behind in a wide shot approaching a monumental carved stone descent gate under a Javanese Kraton. Left Satria warrior in worn dark steel armor and muted indigo batik, carrying a wavy keris; middle Pemburu hunter in dark olive leather, a bow and blowpipe on back; right elderly Dukun spirit binder in charcoal earthy ritual robes and cloth headwrap, carrying an old talisman and small bronze bell. Grounded realistic proportions, no European knights. Warm ember sidelighting. Heroes occupy lower middle, gate towers ahead.
+A lone traveler in an indigo shoulder cloth stands before a carved kala doorway beneath the Kraton. Amber light picks out the wet steps. The traveler carries no visible class-specific weapon.
+
+The Indonesian line is “Seorang pahlawan melangkah sendiri. Dari balik gerbang, pusaka itu memanggil.” The new recording uses Pak Imam - Calm and runs 6.11 seconds within the seven-second shot.
 
 ## 05-gate
 

@@ -27,7 +27,7 @@ export class Intro {
     if(this.dom)this.mount();
     this.onVisibility=()=>{
       this.lastNow=null;
-      if(document.hidden){this.pauseVoice();this.stopScore();}
+      if(document.hidden||this.app.orientationPaused){this.pauseVoice();this.stopScore();}
       else if(this.phase==='playing'){this.playVoice();}
     };
     document.addEventListener('visibilitychange',this.onVisibility);
@@ -35,7 +35,7 @@ export class Intro {
   }
 
   mount() {
-    if(!document.getElementById('intro-styles')){const link=document.createElement('link');link.id='intro-styles';link.rel='stylesheet';link.href=new URL('../../intro.css',import.meta.url).href;document.head.appendChild(link);}
+    if(!document.getElementById('intro-styles')){const link=document.createElement('link');link.id='intro-styles';link.rel='stylesheet';link.href=new URL('../../intro.css?v=kraton-kayon-1',import.meta.url).href;document.head.appendChild(link);}
     this.root=document.createElement('section');this.root.className='cinematic-overlay';this.root.setAttribute('aria-label','DIOBLO cinematic');
     this.skipButton=this.button(()=>this.finish(false));this.skipButton.className='cinematic-skip';
     this.gate=document.createElement('div');this.gate.className='cinematic-gate';
@@ -110,7 +110,7 @@ export class Intro {
     this.voices=[];this.voiceSources=[];this.voiceDurations=[];this.playback=null;this.playbackShot=-1;
   }
   playVoice() {
-    if(this.disposed||this.phase!=='playing'||document.hidden||this.app.data.settings.muted)return;
+    if(this.disposed||this.phase!=='playing'||document.hidden||this.app.orientationPaused||this.app.data.settings.muted)return;
     if(!this.voices[this.shot])return;
     // Reuse the first user-gesture-started media element. Safari grants
     // playback to an element, not to every separately preloaded clip.

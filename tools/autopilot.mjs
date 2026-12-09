@@ -1,6 +1,6 @@
 // DIOBLO — Loka Kadhaton · autopilot.
 //
-//   node tools/autopilot.mjs [attempts]
+//   node tools/autopilot.mjs [attempts] [class]
 //
 // A bot that actually plays the dungeon: paths to the nearest creature,
 // attacks it, loots, and descends the stairs. It proves the floor is
@@ -25,6 +25,8 @@ const { makeCharacter } = await import(path.join(root, 'src/classes.js'));
 const { CLASSES } = await import(path.join(root, 'src/classes.js'));
 const { stepToward } = await import(path.join(root, 'src/pathing.js'));
 
+const CLASS_ID=process.argv[3]||'satria';
+if(!Object.hasOwn(CLASSES,CLASS_ID))throw new Error('Unknown class: '+CLASS_ID);
 const ATTEMPTS = Number(process.argv[2] || 3);
 const FRAMES_PER_ATTEMPT = 7200;   // two minutes of game time
 
@@ -66,11 +68,11 @@ function stepTowardTarget(g, tx, ty) {
 }
 
 function play(attempt) {
-  app.character = makeCharacter('satria', 'Bot' + attempt);
+  app.character = makeCharacter(CLASS_ID, 'Bot' + attempt);
   app.goNow('game', { depth: 1 });
   const g = app.scene;
   const cls = CLASSES[app.character.cls];
-  const reach = cls.base.reach + 0.3;
+  const reach = cls.base.reach + (CLASS_ID==='satria'?.3:0);
 
   let deepest = 0;
   let lastPos = { x: g.player.x, y: g.player.y };
@@ -152,7 +154,7 @@ function play(attempt) {
     }
   }
 
-  const ch = app.character;
+  const ch = g.char; // The active slot is cleared on death.
   const result = {
     attempt,
     frames,

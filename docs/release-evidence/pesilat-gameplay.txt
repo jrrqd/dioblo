@@ -1,0 +1,191 @@
+
+> dioblo-loka-kadhaton@1.5.0 verify
+> node tools/check.mjs && npm run test:pesilat && npm run test:nusantara && npm run test:guardians && node tools/upgrade-test.mjs && node tools/verify_gen.mjs 400 && node tools/headless.mjs && node tools/clicks.mjs && node tools/autopilot.mjs 3 && node tools/render_check.mjs
+
+DIOBLO check — 147 source files
+  parse: 147/147 ok
+  stray characters: 0
+  data contract: checked 10 modules
+  sprite registry: checked
+
+ALL CHECKS PASSED
+
+> dioblo-loka-kadhaton@1.5.0 test:pesilat
+> node tools/pesilat-selection-test.mjs && node tools/pesilat-combat-test.mjs && node tools/pesilat-campaign-test.mjs && node tools/pesilat-hud-test.mjs && node tools/pesilat-sound-test.mjs
+
+Selection passed. Eight heroes, regular/max stats, gamepad shortcuts and focus, replacement protection, legacy saves and plate invalidation.
+30-second Spirit budget: [
+  { connect: false, casts: 3, reserve: 7 },
+  { connect: true, casts: 13, reserve: 52 }
+]
+Pesilat passed: four beats on frames [ 5, 21, 37, 59 ] five skills, counter timing, cover, 720 wearable drops, upgrades, bilingual lore, floor reset and run summary.
+{"seed":707,"style":"travel","gender":"male","depth":4,"level":6,"kills":37,"hp":124,"mana":88,"gold":628,"items":5,"damage":130,"rows":[{"floor":1,"time":17.1,"kills":12,"level":3,"gold":78,"items":0,"hits":6,"casts":6,"healthPotions":0,"spiritPotions":0,"lowestHp":88},{"floor":2,"time":25,"kills":12,"level":5,"gold":329,"items":3,"hits":5,"casts":8,"healthPotions":0,"spiritPotions":0,"lowestHp":111},{"floor":3,"time":25.1,"kills":13,"level":6,"gold":101,"items":2,"hits":10,"casts":8,"healthPotions":0,"spiritPotions":0,"lowestHp":88}]}
+{"seed":707,"style":"hunt","gender":"female","depth":4,"level":7,"kills":40,"hp":154,"mana":92,"gold":448,"items":5,"damage":214,"rows":[{"floor":1,"time":17.7,"kills":12,"level":3,"gold":90,"items":3,"hits":6,"casts":6,"healthPotions":0,"spiritPotions":0,"lowestHp":85},{"floor":2,"time":33.2,"kills":15,"level":5,"gold":138,"items":2,"hits":12,"casts":12,"healthPotions":0,"spiritPotions":0,"lowestHp":86},{"floor":3,"time":24.9,"kills":13,"level":7,"gold":100,"items":0,"hits":12,"casts":9,"healthPotions":0,"spiritPotions":0,"lowestHp":81}]}
+{"seed":184,"style":"travel","gender":"male","depth":4,"level":5,"kills":29,"hp":113,"mana":76,"gold":457,"items":6,"damage":114,"rows":[{"floor":1,"time":15.4,"kills":10,"level":2,"gold":71,"items":2,"hits":4,"casts":6,"healthPotions":0,"spiritPotions":0,"lowestHp":86},{"floor":2,"time":27.5,"kills":11,"level":4,"gold":214,"items":3,"hits":9,"casts":9,"healthPotions":0,"spiritPotions":0,"lowestHp":95},{"floor":3,"time":14.6,"kills":8,"level":5,"gold":52,"items":1,"hits":5,"casts":5,"healthPotions":0,"spiritPotions":0,"lowestHp":89}]}
+{"seed":184,"style":"hunt","gender":"female","depth":4,"level":7,"kills":51,"hp":125,"mana":94,"gold":494,"items":8,"damage":196,"rows":[{"floor":1,"time":25.9,"kills":18,"level":4,"gold":109,"items":4,"hits":11,"casts":10,"healthPotions":0,"spiritPotions":0,"lowestHp":80},{"floor":2,"time":31.7,"kills":15,"level":5,"gold":112,"items":3,"hits":8,"casts":11,"healthPotions":0,"spiritPotions":0,"lowestHp":96},{"floor":3,"time":36,"kills":18,"level":7,"gold":153,"items":1,"hits":10,"casts":14,"healthPotions":0,"spiritPotions":0,"lowestHp":105}]}
+{"seed":1594,"style":"travel","gender":"male","depth":4,"level":5,"kills":30,"hp":139,"mana":73.9,"gold":296,"items":8,"damage":79,"rows":[{"floor":1,"time":18.3,"kills":15,"level":3,"gold":90,"items":1,"hits":8,"casts":7,"healthPotions":0,"spiritPotions":0,"lowestHp":88},{"floor":2,"time":26.7,"kills":13,"level":5,"gold":84,"items":6,"hits":5,"casts":10,"healthPotions":0,"spiritPotions":0,"lowestHp":86},{"floor":3,"time":7.8,"kills":2,"level":5,"gold":2,"items":1,"hits":0,"casts":2,"healthPotions":0,"spiritPotions":0,"lowestHp":139}]}
+{"seed":1594,"style":"hunt","gender":"female","depth":4,"level":7,"kills":46,"hp":159,"mana":94,"gold":404,"items":7,"damage":147,"rows":[{"floor":1,"time":24,"kills":18,"level":3,"gold":111,"items":3,"hits":8,"casts":8,"healthPotions":0,"spiritPotions":0,"lowestHp":80},{"floor":2,"time":38.3,"kills":20,"level":6,"gold":132,"items":3,"hits":13,"casts":15,"healthPotions":0,"spiritPotions":0,"lowestHp":90},{"floor":3,"time":17,"kills":8,"level":7,"gold":41,"items":1,"hits":4,"casts":6,"healthPotions":0,"spiritPotions":0,"lowestHp":118}]}
+{"seed":14,"style":"travel","gender":"male","depth":4,"level":6,"kills":37,"hp":122,"mana":87.1,"gold":361,"items":4,"damage":163,"rows":[{"floor":1,"time":23.9,"kills":16,"level":3,"gold":91,"items":3,"hits":7,"casts":9,"healthPotions":0,"spiritPotions":0,"lowestHp":82},{"floor":2,"time":34.8,"kills":17,"level":6,"gold":124,"items":1,"hits":14,"casts":13,"healthPotions":0,"spiritPotions":0,"lowestHp":90},{"floor":3,"time":10.4,"kills":4,"level":6,"gold":26,"items":0,"hits":3,"casts":3,"healthPotions":0,"spiritPotions":0,"lowestHp":122}]}
+{"seed":14,"style":"hunt","gender":"female","depth":4,"level":7,"kills":47,"hp":151,"mana":88.1,"gold":450,"items":7,"damage":155,"rows":[{"floor":1,"time":22.3,"kills":16,"level":3,"gold":101,"items":2,"hits":9,"casts":9,"healthPotions":0,"spiritPotions":0,"lowestHp":82},{"floor":2,"time":34.3,"kills":19,"level":6,"gold":138,"items":2,"hits":9,"casts":12,"healthPotions":0,"spiritPotions":0,"lowestHp":97},{"floor":3,"time":28.2,"kills":12,"level":7,"gold":91,"items":3,"hits":8,"casts":9,"healthPotions":0,"spiritPotions":0,"lowestHp":107}]}
+8 fresh campaigns crossed three generated floors with normal stats, loot and save persistence.
+Rhythm HUD: five distinct labels and shapes, two languages, two layouts, two text sizes, identical paint at rest.
+15 Pesilat VFX states, 450 draw passes, 11 mapped cues, shield tracking, static reduced motion and orientation pause passed.
+
+> dioblo-loka-kadhaton@1.5.0 test:nusantara
+> node tools/field-guide-test.mjs && node tools/encounter-test.mjs && node tools/practice-test.mjs && node tools/boss-relic-test.mjs && node tools/wilds-test.mjs
+
+26 illustrated bilingual records, all scheduled habitats, 48 expansion frames and 26 voices checked.
+Legacy migration, ranged discovery, first victory and post-death seal verified.
+Twelve encounters passed: aggro persistence, dodge windows, phase changes, swept charges, walls, roots, knockback, drain and locked aim.
+Practice passed: all 78 class/monster matchups, real windups, combat, win, loss, exit, no campaign mutation or save writes.
+All 6 boss relics passed: ordinary loot, bilingual notices, save/load, inventory equip, stat changes and full-bag stash fallback.
+36 sounds rendered in 3710800 bytes
+26 call throttles, mute, 9 habitats, voice cap valid
+24 anticipation cues, 6 transitions, score teardown and mix settings valid
+
+> dioblo-loka-kadhaton@1.5.0 test:guardians
+> node tools/audio-controls-test.mjs && node tools/cast-audio-test.mjs && node tools/boss-fight-test.mjs && node tools/boss-presentation-test.mjs && node tools/boss-playtest.mjs && node tools/creature-pack-test.mjs && node tools/creature-tactics-test.mjs && node tools/creature-playtest.mjs && node tools/creature-routes.mjs && node tools/spacious-dungeon-test.mjs && node tools/motion-test.mjs && node tools/hero-motion-test.mjs && node tools/guardian-polish-test.mjs
+
+Both mix channels passed title keyboard, direct volume tap, controller and saved values.
+Live encounter hooks: 26 creature IDs, 24 timed windups, 6 boss introductions and victories
+Boss contracts passed: 24 moves, 11520 warning samples, 560 walkable escapes, all phase and victory transitions.
+Boss presentation passed for six duels, all 24 move hints, phase thresholds, reduced motion, two languages and both victory paths.
+┌─────────┬───────────────────┬───────────┬────────────┬────────┬──────────┬─────────┬──────┬────────┐
+│ (index) │ id                │ cls       │ mode       │ result │ duration │ attacks │ hits │ damage │
+├─────────┼───────────────────┼───────────┼────────────┼────────┼──────────┼─────────┼──────┼────────┤
+│ 0       │ 'buto_ijo'        │ 'satria'  │ 'practice' │ 'won'  │ 12       │ 4       │ 0    │ 0      │
+│ 1       │ 'buto_ijo'        │ 'pemburu' │ 'practice' │ 'won'  │ 11.8     │ 4       │ 0    │ 0      │
+│ 2       │ 'buto_ijo'        │ 'dukun'   │ 'practice' │ 'won'  │ 11.5     │ 4       │ 0    │ 0      │
+│ 3       │ 'buto_ijo'        │ 'pesilat' │ 'practice' │ 'won'  │ 9.5      │ 3       │ 0    │ 0      │
+│ 4       │ 'sundel_bolong'   │ 'satria'  │ 'practice' │ 'won'  │ 12       │ 4       │ 0    │ 0      │
+│ 5       │ 'sundel_bolong'   │ 'pemburu' │ 'practice' │ 'won'  │ 14.9     │ 5       │ 0    │ 0      │
+│ 6       │ 'sundel_bolong'   │ 'dukun'   │ 'practice' │ 'won'  │ 13.1     │ 5       │ 0    │ 0      │
+│ 7       │ 'sundel_bolong'   │ 'pesilat' │ 'practice' │ 'won'  │ 10.6     │ 4       │ 0    │ 0      │
+│ 8       │ 'bujang_ganong'   │ 'satria'  │ 'practice' │ 'won'  │ 11.4     │ 4       │ 0    │ 0      │
+│ 9       │ 'bujang_ganong'   │ 'pemburu' │ 'practice' │ 'won'  │ 14.8     │ 5       │ 0    │ 0      │
+│ 10      │ 'bujang_ganong'   │ 'dukun'   │ 'practice' │ 'won'  │ 18.4     │ 7       │ 0    │ 0      │
+│ 11      │ 'bujang_ganong'   │ 'pesilat' │ 'practice' │ 'won'  │ 11       │ 4       │ 0    │ 0      │
+│ 12      │ 'rangda'          │ 'satria'  │ 'practice' │ 'won'  │ 9.8      │ 3       │ 0    │ 0      │
+│ 13      │ 'rangda'          │ 'pemburu' │ 'practice' │ 'won'  │ 14.1     │ 5       │ 0    │ 0      │
+│ 14      │ 'rangda'          │ 'dukun'   │ 'practice' │ 'won'  │ 17.9     │ 6       │ 0    │ 0      │
+│ 15      │ 'rangda'          │ 'pesilat' │ 'practice' │ 'won'  │ 10.4     │ 4       │ 0    │ 0      │
+│ 16      │ 'nyai_roro_kidul' │ 'satria'  │ 'practice' │ 'won'  │ 13.7     │ 5       │ 0    │ 0      │
+│ 17      │ 'nyai_roro_kidul' │ 'pemburu' │ 'practice' │ 'won'  │ 16.3     │ 6       │ 0    │ 0      │
+│ 18      │ 'nyai_roro_kidul' │ 'dukun'   │ 'practice' │ 'won'  │ 19.3     │ 7       │ 0    │ 0      │
+│ 19      │ 'nyai_roro_kidul' │ 'pesilat' │ 'practice' │ 'won'  │ 12.2     │ 4       │ 0    │ 0      │
+│ 20      │ 'batara_kala'     │ 'satria'  │ 'practice' │ 'won'  │ 12.6     │ 4       │ 0    │ 0      │
+│ 21      │ 'batara_kala'     │ 'pemburu' │ 'practice' │ 'won'  │ 17.7     │ 6       │ 0    │ 0      │
+│ 22      │ 'batara_kala'     │ 'dukun'   │ 'practice' │ 'won'  │ 19       │ 6       │ 0    │ 0      │
+│ 23      │ 'batara_kala'     │ 'pesilat' │ 'practice' │ 'won'  │ 13.9     │ 4       │ 0    │ 0      │
+│ 24      │ 'buto_ijo'        │ 'satria'  │ 'campaign' │ 'won'  │ 18.8     │ 7       │ 0    │ 0      │
+│ 25      │ 'buto_ijo'        │ 'pemburu' │ 'campaign' │ 'won'  │ 11.6     │ 4       │ 0    │ 0      │
+│ 26      │ 'buto_ijo'        │ 'dukun'   │ 'campaign' │ 'won'  │ 12.2     │ 4       │ 0    │ 0      │
+│ 27      │ 'buto_ijo'        │ 'pesilat' │ 'campaign' │ 'won'  │ 14.7     │ 5       │ 0    │ 0      │
+│ 28      │ 'sundel_bolong'   │ 'satria'  │ 'campaign' │ 'won'  │ 29.6     │ 11      │ 0    │ 0      │
+│ 29      │ 'sundel_bolong'   │ 'pemburu' │ 'campaign' │ 'won'  │ 19.1     │ 7       │ 0    │ 0      │
+│ 30      │ 'sundel_bolong'   │ 'dukun'   │ 'campaign' │ 'won'  │ 19.1     │ 7       │ 0    │ 0      │
+│ 31      │ 'sundel_bolong'   │ 'pesilat' │ 'campaign' │ 'won'  │ 21.7     │ 8       │ 0    │ 0      │
+│ 32      │ 'bujang_ganong'   │ 'satria'  │ 'campaign' │ 'won'  │ 42.6     │ 16      │ 0    │ 0      │
+│ 33      │ 'bujang_ganong'   │ 'pemburu' │ 'campaign' │ 'won'  │ 29.7     │ 11      │ 0    │ 0      │
+│ 34      │ 'bujang_ganong'   │ 'dukun'   │ 'campaign' │ 'won'  │ 38.3     │ 14      │ 0    │ 0      │
+│ 35      │ 'bujang_ganong'   │ 'pesilat' │ 'campaign' │ 'won'  │ 28.2     │ 11      │ 0    │ 0      │
+│ 36      │ 'rangda'          │ 'satria'  │ 'campaign' │ 'won'  │ 37       │ 13      │ 0    │ 0      │
+│ 37      │ 'rangda'          │ 'pemburu' │ 'campaign' │ 'won'  │ 25.6     │ 9       │ 0    │ 0      │
+│ 38      │ 'rangda'          │ 'dukun'   │ 'campaign' │ 'won'  │ 31       │ 11      │ 0    │ 0      │
+│ 39      │ 'rangda'          │ 'pesilat' │ 'campaign' │ 'won'  │ 25.6     │ 9       │ 0    │ 0      │
+│ 40      │ 'nyai_roro_kidul' │ 'satria'  │ 'campaign' │ 'won'  │ 57.9     │ 21      │ 0    │ 0      │
+│ 41      │ 'nyai_roro_kidul' │ 'pemburu' │ 'campaign' │ 'won'  │ 40.8     │ 15      │ 0    │ 0      │
+│ 42      │ 'nyai_roro_kidul' │ 'dukun'   │ 'campaign' │ 'won'  │ 45.8     │ 16      │ 0    │ 0      │
+│ 43      │ 'nyai_roro_kidul' │ 'pesilat' │ 'campaign' │ 'won'  │ 38.7     │ 14      │ 0    │ 0      │
+│ 44      │ 'batara_kala'     │ 'satria'  │ 'campaign' │ 'won'  │ 93       │ 33      │ 0    │ 0      │
+│ 45      │ 'batara_kala'     │ 'pemburu' │ 'campaign' │ 'won'  │ 58.2     │ 20      │ 0    │ 0      │
+│ 46      │ 'batara_kala'     │ 'dukun'   │ 'campaign' │ 'won'  │ 67.6     │ 24      │ 1    │ 30     │
+│ 47      │ 'batara_kala'     │ 'pesilat' │ 'campaign' │ 'won'  │ 55       │ 19      │ 0    │ 0      │
+└─────────┴───────────────────┴───────────┴────────────┴────────┴──────────┴─────────┴──────┴────────┘
+48 live combat victories and 6 idle defeats. Timings model skilled input and are not a human difficulty rating.
+Six Guardians satria 1:13.3
+Six Guardians pemburu 1:29.4
+Six Guardians dukun 1:38.2
+Six Guardians pesilat 1:08.3
+{"label":"melee","n":12,"casts":47,"attackers":11,"peak":3,"burst":1,"overlaps":0.01,"worst":1,"closest":0.44,"ms":30.3}
+{"label":"mixed","n":12,"casts":43,"attackers":12,"peak":3,"burst":1,"overlaps":0.21,"worst":3,"closest":0.09,"ms":18.2}
+{"label":"casters","n":12,"casts":53,"attackers":12,"peak":3,"burst":1,"overlaps":0,"worst":0,"closest":0.7,"ms":15.2}
+{"label":"encircled","n":14,"casts":53,"attackers":13,"peak":3,"burst":1,"overlaps":0.02,"worst":1,"closest":0.45,"ms":17.5}
+{"label":"doorway","n":8,"casts":24,"attackers":7,"peak":2,"burst":1,"overlaps":0,"worst":0,"closest":0.5,"ms":13.5}
+Corner paths: 24/24
+360 generated floors: peak population 153, peak chamber 15.
+20 ordinary profiles: reactions, cover, flanking, movement, draining, grabs, volleys, interrupts and live decoy targeting passed.
+satria duels: 20/20 won, 33 windups, longest 6.35 s
+pemburu duels: 20/20 won, 34 windups, longest 7.77 s
+dukun duels: 20/20 won, 35 windups, longest 7.9 s
+pesilat duels: 20/20 won, 31 windups, longest 5.95 s
+satria tuyul pack { seconds: 6.35, casts: 8, hurt: 1, win: true }
+satria genderuwo pack { seconds: 23.92, casts: 31, hurt: 8, win: true }
+satria cindaku pack { seconds: 19.95, casts: 29, hurt: 4, win: true }
+pemburu tuyul pack { seconds: 4.88, casts: 4, hurt: 0, win: true }
+pemburu genderuwo pack { seconds: 22.43, casts: 23, hurt: 7, win: true }
+pemburu cindaku pack { seconds: 14.45, casts: 20, hurt: 1, win: true }
+dukun tuyul pack { seconds: 7.42, casts: 7, hurt: 0, win: true }
+dukun genderuwo pack { seconds: 22.85, casts: 23, hurt: 4, win: true }
+dukun cindaku pack { seconds: 17.9, casts: 25, hurt: 3, win: true }
+pesilat tuyul pack { seconds: 7.13, casts: 9, hurt: 0, win: true }
+pesilat genderuwo pack { seconds: 16.82, casts: 18, hurt: 6, win: true }
+pesilat cindaku pack { seconds: 15.53, casts: 21, hurt: 5, win: true }
+80 practice duels and 12 mixed formations cleared via player controls.
+{ routed: 576, late: 0, missed: 0, maxTicks: 481 }
+400 floors: all rooms connected by three-tile-wide routes; generation deterministic.
+512 source rectangles, 26 walk cycles and 24 move drills with three live releases each passed.
+600 hero poses, eight directions, attack timing, camera and pointer round trip passed.
+24 reactive fire envelopes, six campaign victories, walkable drops, gold totals, relic icons and floor resets passed.
+Upgrade regression tests passed: full inventory, recovery, drop, choices, save, hold attack, pointer ownership, death.
+DIOBLO dungeon verifier — 400 floors
+  generated 400 floors in 138ms (2899/s)
+  avg rooms 10.7, monsters 96.8, items 12.8
+
+ALL FLOORS VALID
+DIOBLO headless smoke test
+  title: 120 frames ok
+  classSelect: 60 frames ok
+  credits: 60 frames ok
+  hub: 60 frames ok
+  game depth 1: 600 frames ok
+  game depth 2: 240 frames ok
+  game depth 3: 240 frames ok
+  game depth 4: 240 frames ok
+  game depth 5: 240 frames ok
+  game pemburu: 300 frames ok
+  game dukun: 300 frames ok
+  game satria: 300 frames ok
+
+ALL CHECKS PASSED
+DIOBLO hub click test
+  ok: TURUN on Pintu Jelajah is clickable and descends
+  ok: the floor buttons are clickable and the picked floor is the one entered
+  ok: every floor button is hit-testable
+  ok: the Kiai shop is clickable
+  ok: the blessing buttons are clickable
+  ok: the Kitab skill rows are clickable
+  ok: the Lumbung stash slots are clickable
+  ok: the dungeon HUD skill slots are clickable and cast the skill
+  ok: an unlearned skill refuses and says so
+  ok: the big map swallows clicks aimed at the skill row
+  ok: every panel registers its buttons ({"kiai":10,"lumbung":1,"kitab":7,"pintujelajah":6,"gema":3})
+
+ALL CLICKS LANDED
+DIOBLO autopilot — 3 attempt(s)
+  attempt 1: depth 5, 2 kills, 330 gold, level 1, died
+  attempt 2: depth 5, 2 kills, 123 gold, level 1, died
+  attempt 3: depth 5, 3 kills, 136 gold, level 1, died
+
+AUTOPILOT OK — best depth 5, 7 kills across 3 attempt(s)
+DIOBLO render content check
+  180 simulation frames per scene, real headless Chrome
+
+  ok loading: lit=92987, spread=8/8, colours=237
+  ok title: lit=123136, spread=8/8, colours=299
+  ok classSelect: lit=159249, spread=8/8, colours=481
+  ok hub: lit=146538, spread=8/8, colours=287
+  ok game: lit=181050, spread=8/8, colours=575
+  ok credits: lit=20551, spread=8/8, colours=77
+
+ALL SCENES RENDER CONTENT

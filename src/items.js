@@ -7,7 +7,8 @@
 import { BASE_ITEMS, AFFIXES, PAMOR, SET_ITEMS, RARITY, CONSUMABLES, SLOTS } from './data/items.js';
 import { BLESSINGS } from './data/blessings.js';
 import { CLASSES } from './classes.js';
-import { clamp, rand, randInt } from './config.js';
+import { nextUid } from './plain-item.js';
+import { clamp } from './config.js';
 
 // Stats that scale with item level as a flat amount.
 const FLAT_STATS = new Set([
@@ -30,8 +31,7 @@ const ZERO_STATS = () => ({
   goldBonus: 0,
 });
 
-let uidCounter = 1;
-export function nextUid() { return 'i' + (uidCounter++) + '-' + Date.now().toString(36); }
+export { nextUid };
 
 export function baseById(id) { return BASE_ITEMS[id] || null; }
 export function rarityOf(id) { return RARITY[id] || RARITY.putih; }
@@ -108,7 +108,7 @@ export function rollItem(baseId, ilvl, rng = Math.random, forcedRarity = null) {
   if (isKeris && PAMOR.length) {
     const chance = rarityId === 'putih' ? 0.15 : rarityId === 'biru' ? 0.4 : 0.85;
     if (rng() < chance) {
-      const p = PAMOR[randInt(0, PAMOR.length - 1)];
+      const p = PAMOR[Math.floor(rng() * PAMOR.length)];
       pamor = { id: p.id, name: p.name, stat: p.stat, value: p.min + Math.floor(rng() * (p.max - p.min + 1)) };
     }
   }
@@ -131,27 +131,47 @@ export function rollItem(baseId, ilvl, rng = Math.random, forcedRarity = null) {
   };
 }
 
-// A random drop appropriate to the current depth.
-export function generateDrop(ilvl, rng = Math.random, cls = null) {
-  const weapons = Object.entries(BASE_ITEMS)
-    .filter(([, b]) => b.slot === 'weapon')
-    .map(([k]) => k);
-  const armour = Object.entries(BASE_ITEMS)
-    .filter(([, b]) => ['chest', 'legs', 'helm', 'offhand', 'amulet', 'ring'].includes(b.slot))
-    .map(([k]) => k);
+// Introduce base pieces at their authored floor. Rarity and affixes are
+// rolled independently, so even the first keris can have a distinctive pamor.
+const dropBases = Object.keys(BASE_ITEMS).filter(id => SLOTS.includes(BASE_ITEMS[id].slot));
+const tiers = [...new Set(dropBases.map(id => BASE_ITEMS[id].levelReq))].sort((a,b) => b-a);
+const dropTables = tiers.map(level => {
+  const eligible = dropBases.filter(id => BASE_ITEMS[id].levelReq <= level);
+  const weapons = eligible.filter(id => BASE_ITEMS[id].slot === 'weapon');
+  const armor = eligible.filter(id => BASE_ITEMS[id].slot !== 'weapon');
+  const poolFor = (cls, pool) => pool.filter(id => canEquip({cls}, {base:id}));
+  const personal = Object.fromEntries(Object.keys(CLASSES).map(cls =>
+    [cls, {weapons:poolFor(cls,weapons), armor:poolFor(cls,armor)}]));
+  return {level, weapons, armor, personal};
+});
 
-  // A drop is more likely to be a weapon than a piece of armour, and slightly
-  // more likely to be usable by the character's own class.
-  let pool = rng() < 0.42 ? weapons : armour;
-  if (cls) {
-    const usable = pool.filter((id) => {
-      const c = BASE_ITEMS[id].cls;
-      return !c.length || c.includes(cls);
-    });
-    if (usable.length && rng() < 0.7) pool = usable;
+function dropTable(ilvl) {
+  return dropTables.find(tier => tier.level <= Math.max(1, ilvl));
+}
+
+export function generateDrop(ilvl, rng = Math.random, cls = null) {
+  const table = dropTable(ilvl);
+  const personal = table.personal[cls];
+  let pool;
+  if (cls === 'pesilat') {
+    pool = personal.armor;
+  } else {
+    const group = rng() < .42 ? 'weapons' : 'armor';
+    pool = personal && rng() < .7 ? personal[group] : table[group];
   }
-  const baseId = pool[randInt(0, pool.length - 1)];
-  return rollItem(baseId, ilvl, rng);
+  return rollItem(pool[Math.floor(rng() * pool.length)], ilvl, rng);
+}
+
+// A treasure room should offer a piece the current hero can equip. Fill
+// empty slots first; a fully dressed hero still finds wearable alternatives.
+export function generateChestDrop(ilvl, char, rng = Math.random) {
+  const personal = dropTable(ilvl).personal[char.cls];
+  const wearable = [...personal.weapons,...personal.armor];
+  const missing = wearable.filter(base => !char.equipped?.[BASE_ITEMS[base].slot]);
+  const pool = missing.length ? missing : wearable;
+  const base = pool[Math.floor(rng()*pool.length)];
+  const rolled = pickRarity(ilvl,rng);
+  return rollItem(base,ilvl,rng,rolled==='putih'?'biru':rolled);
 }
 
 // ── naming and stats ───────────────────────────────────────────────────────
@@ -184,11 +204,18 @@ export function itemStats(item) {
 // Set bonuses for the pieces a character is wearing.
 export function setBonuses(equipped) {
   const out = [];
-  const worn = Object.values(equipped).filter(Boolean);
-  for (const [sid, s] of Object.entries(SET_ITEMS)) {
-    const have = worn.filter((it) => it.setId === sid).length;
-    if (have >= 2 && s.bonus2) out.push({ set: sid, name: s.name, count: have, bonus: s.bonus2 });
-    if (have >= 3 && s.bonus3) out.push({ set: sid, name: s.name, count: have, bonus: s.bonus3 });
+  // Read base IDs so older saved items and starter-shaped equipment work.
+  // An item must actually be worn in its proper slot to count.
+  const worn = new Set();
+  for (const [slot,item] of Object.entries(equipped)) {
+    if (item && BASE_ITEMS[item.base]?.slot === slot) worn.add(item.base);
+  }
+  for (const [id,set] of Object.entries(SET_ITEMS)) {
+    const count = set.pieces.filter(base => worn.has(base)).length;
+    if (count < 2) continue;
+    const tier = Math.min(3,count);
+    out.push({set:id,name:set.name,count,bonus:set['bonus'+tier],
+      bonusEn:set['bonus'+tier+'En'],mods:set.tiers[tier]});
   }
   return out;
 }
@@ -197,6 +224,7 @@ export function canEquip(char, item) {
   if (!char || !item) return false;
   const base = BASE_ITEMS[item.base];
   if (!base) return false;
+  if (char.cls==='pesilat' && (base.slot==='weapon'||base.slot==='offhand')) return false;
   if (base.cls && base.cls.length && !base.cls.includes(char.cls)) return false;
   return true;
 }
@@ -231,21 +259,29 @@ export function charStats(char) {
   for (const slot of SLOTS) {
     const it = equipped[slot];
     if (!it) continue;
+    if (char.cls==='pesilat' && (slot==='weapon'||slot==='offhand')) continue;
+    out.armor += BASE_ITEMS[it.base]?.armor || 0;
     if (slot === 'weapon') weapon = it;
     const s = itemStats(it);
     for (const k in s) out[k] += s[k];
   }
-  if (weapon) {
-    const wb = BASE_ITEMS[weapon.base];
-    if (wb && wb.dmg) {
-      out.dmgMin = wb.dmg[0];
-      out.dmgMax = wb.dmg[1];
-    }
-    if (wb && wb.atkSpeed) out.atkSpeedPct = (out.atkSpeedPct || 0) + (wb.atkSpeed - 1) * 100;
-  } else {
-    out.dmgMin = cls.base.dmg[0];
-    out.dmgMax = cls.base.dmg[1];
+  const weaponBase = BASE_ITEMS[weapon?.base];
+  [out.dmgMin,out.dmgMax] = weaponBase?.dmg || cls.base.dmg;
+  const setEquipment = char.cls==='pesilat' ? {...equipped,weapon:null,offhand:null} : equipped;
+  const bonuses = setBonuses(setEquipment);
+  for (const {mods} of bonuses) {
+    for (const [key,value] of Object.entries(mods)) out[key] += value;
   }
+
+  // Unarmed damage grows with training in place of a weapon's base roll.
+  if (char.cls==='pesilat') {
+    const training=(lv-1)*g.dmg;
+    out.dmgMin+=training;
+    out.dmgMax+=training;
+  }
+
+  out.dmgMin += out.dmgFlat;
+  out.dmgMax += out.dmgFlat;
 
   // Blessings
   for (const bid of char.blessings || []) {
@@ -272,7 +308,7 @@ export function charStats(char) {
     dmgMax: out.dmgMax || cls.base.dmg[1],
     critChance: clamp(out.critChance, 0, 85),
     critDamage: out.critDamage,
-    atkSpeed: 1 + out.atkSpeed / 100,
+    atkSpeed: (weaponBase?.atkSpeed || 1) * (1 + out.atkSpeed / 100),
     moveSpeed: clamp(cls.base.speed * (1 + out.moveSpeed / 100), 0.4, 2.2),
     lifeOnHit: out.lifeOnHit,
     lifeOnKill: out.lifeOnKill,
@@ -291,7 +327,7 @@ export function charStats(char) {
     projAdd: out.projAdd,
     aoePct: out.aoePct,
     radius: out.radius,
-    setBonuses: setBonuses(equipped),
+    setBonuses: bonuses,
   };
 }
 

@@ -1,127 +1,150 @@
-/*
- * SUMBER MITOLOGI
- *
- * Seluruh makhluk dan tokoh dalam Loka Kadhaton diambil dari tradisi lisan
- * yang hidup di Nusantara. Tidak ada satu pun yang dikarang. Nama, wilayah,
- * dan sifat di bawah mengikuti sumber yang sudah diverifikasi.
- *
- * Tuyul - Jawa
- * Pocong - Jawa & Melayu
- * Jenglot - Jawa
- * Genderuwo - Jawa
- * Penanggalan - Melayu & Indonesia
- * Mamat - Melayu
- * Sintren - Jawa
- * Susuk - Melayu & Indonesia
- * Wewe Gombel - Jawa
- * Keong Emas - Jawa
- * Sundel Bolong - Jawa
- * Bujang Ganong - Jawa (wayang kulit)
- * Nyai Roro Kidul - Sunda & Jawa
- * Batara Kala - Jawa
- *
- * Alat dan ilmu yang dipakai tokoh dalam game ini juga merujuk pada tradisi
- * nyata: empu dan pandai besi, pencak silat, wayang kulit, sumpit dan panah
- * perburuan, serta cara berdukun yang diwariskan turun-temurun di Indonesia.
- */
-
-/**
- * Entri codex / bestiari, dikunci berdasarkan id monster.
- * name   : nama yang ditampilkan di codex
- * region : asal tradisi
- * lore   : 2-4 kalimat narasi
- */
+// Regional motifs and fictional encounters have separate fields. See docs/bestiary.md.
+function record(name, region, lore, english, game, gameEn) {
+  return { name, region, lore, english, game, gameEn };
+}
 export const CODEX = {
-  tuyul: {
-    name: 'Tuyul',
-    region: 'Jawa',
-    lore:
-      'Bayangan kecil yang tak terlihat, yang suka menarik anak-anak dari rumah mereka di tengah malam. Para orang tua Jawa bergurau tentangnya, agar anak-anak jangan pernah berjalan sendiri setelah gelap. Yang tersisa di Kadhaton hanyalah bayangannya yang makin mengecil, dan tangisan anak yang tak pernah selesai.',
-  },
-  pocong: {
-    name: 'Pocong',
-    region: 'Jawa & Melayu',
-    lore:
-      'Jenazah yang dibungkus kain kafan putih, dengan ikatan di kepala dan kaki yang tidak pernah dibuka ketika ia dikebumikan. Karena itu ia bergerak dengan melompat, satu lompatan panjang yang membawa bau tanah kubur. Di Jawa dan Melayu, kemunculannya adalah kabar bahwa urusan orang yang sudah mati belum selesai.',
-  },
-  jenglot: {
-    name: 'Jenglot',
-    region: 'Jawa',
-    lore:
-      'Makhluk mungil sekecil anak kecil, dengan kekuatan yang tak dimiliki manusia biasa. Ia mengisap darah, dan apa yang dimakannya menentukan apakah ia membawa untung atau malang bagi orang yang ditemuinya.',
-  },
-  genderuwo: {
-    name: 'Genderuwo',
-    region: 'Jawa',
-    lore:
-      'Roh hutan yang berbulu, berotot, dan melangkah seperti kera besar. Ia menduduki pohon tua dan bangunan yang sudah ditinggalkan, suka berubah bentuk, serta memancing orang yang salah masuk ke rimba. Batu dari tangannya ia lempar ke arah siapa pun yang terlalu dekat.',
-  },
-  penanggalan: {
-    name: 'Penanggalan',
-    region: 'Melayu & Indonesia',
-    lore:
-      'Kepala yang terbang dengan usus yang menjuntai bebas di bawahnya, berdenyut mengikuti denyut jantung yang sudah tak ada. Ceritanya bermula dari seorang perempuan yang terkejut di tengah bermeditasi di dalam tong cuka, dan kepalanya terlompat dari tubuhnya. Ia mengisap darah bayi yang baru lahir.',
-  },
-  mamat: {
-    name: 'Mamat',
-    region: 'Melayu',
-    lore:
-      'Wanita tua dari alam baka yang minum darah. Di Melayu, Mamat dikenal sebagai ibu yang menghisap darah dan tidak pernah merasa cukup. Ia muncul tanpa suara, dan biasanya tidak pergi sebelum selesai.',
-  },
-  sintren: {
-    name: 'Sintren',
-    region: 'Jawa',
-    lore:
-      'Penari yang sedang kerasukan roh, dengan kekuatan sungguhan yang tidak bisa ditiru penari biasa. Tari-tarinya bergerak sendiri, dan roh-roh yang menopang pertunjukannya melayang di sekitar panggung. Di Kadhaton, pertunjukan ini tidak pernah selesai, dan penarinya tidak pernah pulang.',
-  },
-  susuk: {
-    name: 'Susuk',
-    region: 'Melayu & Indonesia',
-    lore:
-      'Rambut seorang dukun yang dipakai sebagai alat kutuk. Yang kena kutukan tidak langsung mati, melainkan makin lemah dan makin sakit, seperti ada yang mengisapnya dari dalam. Di Kadhaton, rambut-rambut itu menggantung di lorong dan bergerak tanpa angin.',
-  },
-  wewe_gombel: {
-    name: 'Wewe Gombel',
-    region: 'Jawa',
-    lore:
-      'Hantu perempuan yang menyembunyikan anak-anak yang ia curi di dalam tubuhnya yang menggantung berat. Ia duduk di dada korbannya sampai napas orang itu habis, dan anak yang diculiknya tidak pernah ditemukan kembali. Di Jawa, ia dikenal sebagai ibu yang mengambil anak orang lain dan tidak pernah mengembalikannya.',
-  },
-  keong_emas: {
-    name: 'Keong Emas',
-    region: 'Jawa',
-    lore:
-      'Kumbang emas yang menjaga perbendaharaan matahari. Cangkangnya berkilau seperti lempeng emas yang dipoles, dan gerakannya cepat serta tepat, lebih seperti penjaga yang ditugaskan daripada serangga yang kebetulan ada. Perbendaharaan yang dijaganya sudah lama tidak dibuka lagi.',
-  },
-  sundel_bolong: {
-    name: 'Sundel Bolong',
-    region: 'Jawa',
-    lore:
-      'Varian kuntilanak dengan lubang besar di punggung yang memperlihatkan ususnya. Di Jawa, sundel bolong dikenal sebagai kuntilanak yang kehilangan bagian tubuhnya, dan bagian itu masih hidup di dalam rongga tersebut. Bau busuk dari rongga itu lebih dulu sampai ke lorong daripada ia sendiri.',
-  },
-  bujang_ganong: {
-    name: 'Bujang Ganong',
-    region: 'Jawa (wayang kulit)',
-    lore:
-      'Tokoh kakek perkasa dalam wayang kulit Jawa, dan di panggung bayangan ia adalah makhluk magis, bukan setan. Gaya bicara dan langkahnya bergantian antara keanggunan dan keganasan, dan suaranya menggema di lorong yang batu. Di Kadhaton, ia tidak lagi butuh layar.',
-  },
-  nyai_roro_kidul: {
-    name: 'Nyai Roro Kidul',
-    region: 'Sunda & Jawa',
-    lore:
-      'Ratu Laut Selatan. Legenda tentangnya bermula dari Dewi Kadita, putri kerajaan Sunda Pajajaran yang terusir dan terkutuk, lalu melompat ke laut selatan dan tidak pernah mati lagi. Ia digambarkan sebagai manusia berkaki ikan atau bersisik ular, dan warnanya hijau laut, karena itulah para pelancong tidak pernah kenakan hijau di pantai selatan, takut diambil menjadi milik Ratu; ia juga mengambil jiwa siapa pun yang ia sukai. Ia pula pelindung roh dan penjaga para raja Yogyakarta dan Surakarta, dan tari Bedhaya Ketawang lahir dari perkawinannya dengan Senopati.',
-  },
-  batara_kala: {
-    name: 'Batara Kala',
-    region: 'Jawa',
-    lore:
-      'Dewa kematian dan waktu dalam mitologi Jawa, yang pada akhir zaman akan menelan dunia ini. Wujudnya sendiri sudah menjadi aturan bahwa waktu terus berjalan dan tidak bisa ditawar. Yang mengalah kepadanya bukan pedang, melainkan tidak ada yang bisa menahan waktu.',
-  },
+  tuyul: record('Tuyul', 'Jawa',
+    'Uang di dalam lemari berkurang, tetapi kuncinya masih di saku. Dalam cerita Jawa, pencuri sekecil anak itu disebut tuyul.',
+    'Coins vanish from a locked cupboard while the key is still in your pocket. Javanese tales give the child-sized thief a name, tuyul.',
+    'Ia cepat dan harus mendekat. Sisakan ruang untuk mundur saat kawanan mengepung.',
+    'It moves quickly but must get close. Leave yourself a way out when the pack closes in.'),
+  jenglot: record('Jenglot', 'Jawa',
+    'Dalam kisah modern, sosok kering sebesar telapak tangan ini konon tetap memanjangkan rambut dan kukunya.',
+    'In modern tales this palm-sized, shrivelled figure is said to keep growing hair and nails.',
+    'Serangannya singkat dan bertubi-tubi. Mundur setelah satu pukulan.',
+    'It strikes in quick succession. Land a hit and step away.'),
+  pocong: record('Pocong', 'Jawa · Melayu',
+    'Simpul kafan masih terikat di ujung kepala dan kaki. Begitulah kisah pocong menjelaskan lompatannya yang kaku.',
+    'Knots still bind the burial shroud at head and foot. Tales of the pocong use those knots to explain its stiff hops.',
+    'Geraknya lambat dan cukup tahan racun. Tarik ia menjauh dari kawanan.',
+    'It moves slowly and resists poison. Draw it away from the pack.'),
+  genderuwo: record('Genderuwo', 'Jawa',
+    'Di bawah pohon tua, orang mendengar suara kerabat memanggil. Dalam sejumlah cerita Jawa, genderuwo pandai meniru manusia.',
+    'A familiar voice calls from beneath an old tree. Some Javanese tales give the shaggy genderuwo a gift for imitating people.',
+    'Pukulannya berat. Gunakan jeda saat ia mengangkat tangan untuk menghindar.',
+    'Its blows land hard. Use the pause as it raises its arms to slip away.'),
+  penanggalan: record('Penanggalan', 'Melayu',
+    'Dalam cerita Melayu, kepala seorang perempuan lepas pada malam hari. Ia terbang dengan isi perut menjuntai, lalu mencari tubuhnya sebelum fajar.',
+    'In Malay stories a woman’s head detaches at night. It flies with its entrails trailing, seeking its body again before dawn.',
+    'Ia mengitari lawan untuk mengisap nyawa. Jaga kedua sisimu.',
+    'It circles you to drain life. Watch both flanks.'),
+  mamat: record('Mamat', 'Loka Kadhaton',
+    'Penjaga sumur mengenali suara nenek itu dari tembangnya. Pada bait terakhir, semua pelita di tangga padam. Mamat adalah tokoh rekaan Dioblo.',
+    'The well keeper knows the old woman by her song. On the last verse every lamp on the stairs goes out. Mamat is an original Dioblo character.',
+    'Mantranya menjangkau lorong panjang. Bergerak menyamping saat ia merapal.',
+    'Her spell reaches down long corridors. Move sideways as she casts.'),
+  sintren: record('Sintren', 'Pesisir utara Jawa',
+    'Dalam pertunjukan Sintren di pesisir utara Jawa, penari dapat muncul dari balik kurungan dengan busana baru dan kacamata gelap.',
+    'In Sintren performances on Java’s north coast, the dancer may emerge from a covered cage in a new costume and dark glasses.',
+    'Bayangan penari mengejar dengan cepat. Jangan sampai terdesak ke sudut.',
+    'The dancer’s shadow pursues you at speed. Stay clear of corners.'),
+  susuk: record('Susuk', 'Jawa · Melayu',
+    'Susuk adalah benda kecil, sering berupa jarum, yang dipercaya memberi daya pikat atau perlindungan kepada pemakainya.',
+    'A susuk is a tiny object, often a needle, believed to grant its wearer charm or protection.',
+    'Di Kadhaton, jimat itu berjalan sendiri. Ia tahan racun dan menyerang dari dekat.',
+    'In Kadhaton the charm walks on its own. It resists poison and attacks at close range.'),
+  wewe_gombel: record('Wewe Gombel', 'Jawa',
+    'Senja tiba dan anak-anak dipanggil pulang. Sebagian cerita menggambarkan Wewe Gombel sebagai sosok yang menyembunyikan anak yang terabaikan.',
+    'At dusk children are called home. Some stories depict Wewe Gombel as a spirit who hides neglected children.',
+    'Pelukannya menghentikan langkah. Menjauhlah sebelum tangannya menutup.',
+    'Her embrace pins you in place. Back away before her arms close.'),
+  keong_emas: record('Keong Emas', 'Jawa Timur',
+    'Dalam dongeng Keong Mas, seorang nenek membawa pulang siput berkilau. Setiap ia pulang bekerja, hidangan hangat sudah tersedia. Di balik cangkang itu ada seorang putri.',
+    'In the tale of Keong Mas, an old woman takes home a gleaming snail. Every day a hot meal awaits her after work. A princess hides inside the shell.',
+    'Cangkang penjaga ini menahan petir. Hindari lintasan serudukannya.',
+    'The guardian’s shell resists lightning. Step out of its charge.'),
+  babi_ngepet: record('Babi Ngepet', 'Jawa',
+    'Dalam kisah pesugihan Jawa, seseorang berubah menjadi babi untuk mencuri harta. Seorang kawan menjaga nyala lilin yang menandai keselamatannya.',
+    'In Javanese tales of supernatural wealth, a thief takes a pig’s form. An accomplice watches a candle whose flame signals danger.',
+    'Saat taringnya menunduk, bergeserlah ke samping. Ia menyeruduk lurus.',
+    'When the tusks dip, sidestep. It charges in a straight line.'),
+  kuntilanak: record('Kuntilanak', 'Pontianak · Kalimantan Barat',
+    'Salah satu kisah pendirian Pontianak mengaitkan nama kota itu dengan kuntilanak. Sosok perempuan berambut panjang ini juga muncul dalam cerita di seluruh dunia Melayu.',
+    'One account of Pontianak’s founding links the city’s name to the kuntilanak. The long-haired female spirit also haunts stories across the Malay world.',
+    'Ia menghilang dan muncul di tanda yang ditinggalkannya. Segera tinggalkan tanda itu.',
+    'She vanishes and reappears on her mark. Move off it as soon as it appears.'),
+  hantu_jeruk_purut: record('Hantu Jeruk Purut', 'Jakarta Selatan',
+    'Legenda kota di sekitar TPU Jeruk Purut berkisah tentang seorang pastor tanpa kepala. Dalam satu versi, seekor anjing mengikuti langkahnya di antara nisan.',
+    'An urban legend from Jeruk Purut cemetery tells of a headless priest. In one telling, a dog follows him between the gravestones.',
+    'Dua tembakan gaib datang beriringan. Terus bergerak sampai keduanya lewat.',
+    'Two spectral shots follow each other. Keep moving until both pass.'),
+  cindaku: record('Cindaku', 'Kerinci · Jambi',
+    'Dalam kisah Kerinci, batas antara manusia dan harimau dapat dilintasi. Beberapa versi menyebut cindaku sebagai penjaga perjanjian antara keduanya.',
+    'Kerinci stories allow a person to cross the boundary between human and tiger. In some tellings the cindaku guards a pact between the two.',
+    'Ia memutar ke sisi tubuhmu sebelum menerkam. Hindari garis lompatannya.',
+    'It circles to your flank before pouncing. Dodge across its path.'),
+  ahool: record('Ahool', 'Gunung Salak · Jawa Barat',
+    'Nama Ahool menirukan jeritan yang konon terdengar di sekitar Gunung Salak. Kisah modern menggambarkannya sebagai kelelawar raksasa. Keberadaannya belum terbukti.',
+    'The name Ahool echoes a cry reportedly heard near Mount Salak. Modern accounts describe a giant bat whose existence remains unconfirmed.',
+    'Gelombang suaranya membentuk cincin. Bagian tengahnya aman.',
+    'Its cry forms a ring of sound. The centre is safe.'),
+  orang_bati: record('Orang Bati', 'Seram · Maluku',
+    'Cerita populer tentang makhluk bersayap di Seram memakai nama yang juga merujuk pada masyarakat Bati di Maluku. Sosok dalam gim sepenuhnya rekaan dan tidak menggambarkan masyarakat Bati.',
+    'Popular tales of a winged creature on Seram share a name with the Bati people of Maluku. The game’s creature is fictional and does not depict the Bati community.',
+    'Saat bayangannya melintas, hindari jalur tukikan.',
+    'When its shadow sweeps past, move clear of the dive.'),
+  banaspati: record('Banaspati', 'Jawa',
+    'Cahaya di tepi hutan bergerak melawan angin. Dalam salah satu versi cerita Jawa, banaspati tampak seperti bola api yang melayang.',
+    'A light at the forest edge moves against the wind. In one Javanese telling, banaspati appears as a floating ball of fire.',
+    'Api meledak sesaat setelah tanah berpijar. Keluar dari lingkaran sebelum ledakan.',
+    'Fire erupts a moment after the ground lights up. Leave the circle before it bursts.'),
+  leak: record('Leak', 'Bali',
+    'Dalam berbagai penuturan di Bali, leak berkaitan dengan ilmu yang memungkinkan perubahan wujud. Makna dan penilaiannya beragam menurut penutur.',
+    'In Balinese accounts, leak is associated with knowledge that enables transformation. Its meaning and moral significance vary with the storyteller.',
+    'Tiga lidah api menyebar seperti kipas. Cari celah saat jaraknya melebar.',
+    'Three flames fan out. Slip through a gap as they spread.'),
+  kuyang: record('Kuyang', 'Kalimantan',
+    'Dalam cerita di Kalimantan, kuyang meninggalkan tubuhnya pada malam hari. Kepala yang terbang dengan organ menjuntai itu dikaitkan dengan kecemasan seputar persalinan.',
+    'In stories from Kalimantan, the kuyang leaves its body at night. The flying head with trailing organs is associated with fears surrounding childbirth.',
+    'Ia mengisap darah. Putuskan jarak sebelum ia sempat memulihkan diri.',
+    'It siphons blood. Pull away before it can recover health.'),
+  palasik: record('Palasik', 'Minangkabau · Sumatra Barat',
+    'Dalam tradisi lisan Minangkabau, kisah palasik memuat peringatan untuk menjaga bayi. Dalam beberapa versi, kepala palasik dapat terlepas dari tubuhnya.',
+    'In Minangkabau oral tradition, stories of the palasik warn families to watch over infants. In some versions its head can detach from its body.',
+    'Ia menguras Roh. Simpan cukup Roh untuk satu jurus dan segera menjauh.',
+    'It drains Spirit. Keep enough for one skill and get away quickly.'),
+  buto_ijo: record('Buto Ijo', 'Jawa',
+    'Raksasa hijau dalam dongeng Timun Mas datang menagih janji. Saat dikejar, Timun Mas menebar bekal ajaib yang mengubah bentang alam di belakangnya.',
+    'The green giant in Timun Mas comes to collect on a promise. As she flees, Timun Mas scatters magical provisions that transform the landscape behind her.',
+    'Hindari serudukannya ke samping, lalu menjauh saat ia menghentakkan kaki.',
+    'Sidestep the charge, then back away as he stamps the ground.'),
+  rangda: record('Rangda', 'Bali',
+    'Dalam seni pertunjukan Bali, Rangda berhadapan dengan Barong. Topeng bertaring dengan lidah menjulur ini juga memiliki makna sakral dalam konteks ritual.',
+    'In Balinese performance, Rangda confronts Barong. The fanged mask with a long tongue also holds sacred meaning in ritual settings.',
+    'Bayangannya menorehkan segel kutukan. Tinggalkan segel lalu cari celah di antara rentetan sihir.',
+    'Her shadow inscribes curse seals. Leave the seals and slip between the incoming spells.'),
+  sundel_bolong: record('Sundel Bolong', 'Jawa',
+    'Rambut panjang menyembunyikan lubang di punggungnya. Dalam kisah hantu dan film Indonesia, rahasia itu sering baru terlihat ketika ia berbalik.',
+    'Long hair hides a hole in her back. In Indonesian ghost stories and films the secret often comes to light only when she turns away.',
+    'Tunggu sampai ia mengayun sebelum mendekat untuk membalas.',
+    'Wait for her swing to pass before closing in to counter.'),
+  bujang_ganong: record('Bujang Ganong', 'Ponorogo · Jawa Timur',
+    'Topeng merah dan gerakan akrobatik menandai Bujang Ganong, patih yang lincah dalam pertunjukan Reog Ponorogo.',
+    'A red mask and acrobatic movements distinguish Bujang Ganong, the nimble chief minister in Reog Ponorogo performances.',
+    'Bayangan sang patih menyerang dari jauh. Bergerak melintang saat mendekat.',
+    'The minister’s shadow strikes from afar. Weave sideways as you approach.'),
+  nyai_roro_kidul: record('Nyi Roro Kidul', 'Pesisir selatan Jawa',
+    'Kisah tentang penguasa Laut Selatan hidup di sepanjang pantai Jawa. Dalam sebagian penuturan, warna hijau menandai kedekatan dengan sang ratu.',
+    'Stories of the ruler of the Southern Sea travel along Java’s coast. Some tellings associate the colour green with the queen.',
+    'Bayangan ratu menyerap nyawa dari dekat. Mundur seusai menyerang.',
+    'The queen’s shadow drains life at close range. Retreat after each strike.'),
+  batara_kala: record('Batara Kala', 'Jawa',
+    'Dalam lakon Murwakala, Batara Kala memburu orang-orang yang disebut sukerta. Kisah ini dipentaskan dalam tradisi ruwatan untuk memohon keselamatan.',
+    'In the play Murwakala, Batara Kala pursues those known as sukerta. The story is performed in ruwatan rites seeking protection.',
+    'Jangkauan tangannya panjang. Tunggu pukulannya mendarat sebelum mendekat.',
+    'His arms have a long reach. Wait for a blow to land before moving in.'),
 };
 
 /**
  * Deskripsi kelas, dikunci berdasarkan id kelas.
  */
 export const CLASS_LORE = {
+  pesilat: {
+    title:'Penari Guntur',
+    tagline:'Tiga ketuk dari pendapa. Yang keempat dijawab bumi.',
+    blurb:'Saat gong keraton retak, seorang pesilat mendengar nada yang hilang dari bawah lantai. Dengan tangan kosong, ia turun mengikuti gema itu. Pada ketukan keempat, batu di sekelilingnya ikut bernyanyi.',
+    origin:'Di pendapa tepi kali, setiap murid membawa pulang satu bunyi dari latihan malam. Sang pesilat pulang membawa hening. Bertahun-tahun kemudian, hening itu pecah saat pintu Kadhaton terbuka.',
+  },
   satria: {
     title: 'Penjaga Ambang',
     tagline: 'Yang menjaga ambang, bukan yang melintasinya.',
@@ -206,6 +229,10 @@ export const NPC_LORE = {
  * Deskripsi zona, dikunci berdasarkan id biome.
  */
 export const ZONE_LORE = {
+  makam_jeruk_purut: {name:'Makam Jeruk Purut',desc:'Di bawah kamboja, sebuah lentera bergerak sendiri di sela nisan. Cahaya itu berhenti setiap kali kau menoleh.'},
+  hutan_larangan: {name:'Hutan Larangan',desc:'Beringin tua merapatkan akar di belakangmu. Di tanah basah, jejak harimau berubah menjadi telapak manusia.'},
+  kawah_bara: {name:'Kawah Bara',desc:'Angin mengangkat bara keluar dari kawah. Satu nyala justru melawan arah angin dan mengikutimu.'},
+  pura_senja: {name:'Pura Senja',desc:'Bayang-bayang meru memanjang di pelataran. Ketika gong terakhir berhenti, jejak lingkaran merah muncul di batu.'},
   reruntuhan_kuil: {
     name: 'Reruntuhan Kuil',
     desc:
@@ -276,6 +303,8 @@ export const AMBIENT = [
  * Kalimat pembuka bos, dikunci berdasarkan id monster.
  */
 export const BOSS_INTRO = {
+  buto_ijo: 'Tanah bergetar. Di balik pepohonan, raksasa hijau datang menagih janji.',
+  rangda: 'Satu demi satu pelita padam. Di tengah lingkaran, bayangan topeng itu membuka mata.',
   sundel_bolong:
     'Punggungnya terbuka seperti pintu yang lupa ditutup. Bau busuk keluar dari rongga itu, dan udara di ruangan ikut keruh.',
   bujang_ganong:

@@ -10,3 +10,5 @@ assets/cinematic/masters/
 assets/cinematic/narration/_review/
 __pycache__/
 *.pyc
+# Published as GitHub Release assets.
+docs/shots/*.mp4

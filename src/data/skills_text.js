@@ -30,4 +30,13 @@ export const SKILL_TEXT = {
   jangkar: { name: 'Jangkar', desc: 'Mengikat musuh di tempat, lalu menariknya mendekat ke arahmu.' },
   panggil_penanggalan: { name: 'Panggil Penanggalan', desc: 'Memanggil penanggalan yang mengorbit dan menyerang target yang kamu serang.' },
   jimat_aktif: { name: 'Jimat Aktif', desc: 'Jimat terpasang menentukan jenis kerusakan elemental tambahan pada seranganmu.' },
+
+  // PESILAT
+  rentak_empat: {name:'Rentak Empat',desc:'Tahan serang untuk merangkai empat ketukan. Ketukan terakhir menyapu sekelilingmu.'},
+  gema_telapak: {name:'Gema Telapak',desc:'Tandai tanah di bawah lawan terdekat yang terlihat. Gema meledak sesaat kemudian.'},
+  langkah_kabut: {name:'Langkah Kabut',desc:'Melesat menembus barisan dalam kabut. Kebal sesaat dan mengenai tiap lawan sekali.'},
+  cermin_batin: {name:'Cermin Batin',desc:'Tangkis satu serangan dalam 0,68 detik. Balas dengan gelombang, pulihkan 4 Roh dan siapkan ketukan keempat.'},
+  pusar_bayu: {name:'Pusar Bayu',desc:'Tarik lawan biasa yang bebas bergerak. Pusaran lalu pecah di tengah.'},
+  gong_langit: {name:'Gong Langit',desc:'Tinggalkan tiga gelombang di tempatmu berdiri. Setiap gelombang makin luas dan kuat.'},
+  napas_laras: {name:'Napas Laras',desc:'Hanya serangan yang mengenai lawan yang merangkai ketukan. Ketukan keempat memulihkan 5 Roh.'},
 };

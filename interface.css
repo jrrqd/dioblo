@@ -5,7 +5,7 @@
 .game-interface button { pointer-events:auto;min-width:44px;min-height:44px;padding:9px 16px;border:1px solid #806747;border-radius:5px;background:linear-gradient(#302a24,#161512);color:#f3e2bf;font:600 14px system-ui;cursor:pointer;touch-action:none; }
 .game-interface button:hover,.game-interface button:focus-visible { border-color:#e6bd75;background:#3a3022;outline:2px solid #b58f51;outline-offset:2px; }
 .game-interface button:disabled { opacity:.45; }
-.game-tools { position:absolute;top:max(8px,env(safe-area-inset-top));left:12px;display:flex;gap:6px; }
+
 .game-panel { pointer-events:auto;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,92vw);max-height:88dvh;overflow:auto;touch-action:pan-y;padding:24px;border:1px solid #b79355;border-radius:8px;background:linear-gradient(145deg,rgba(32,29,27,.99),rgba(12,17,17,.99));box-shadow:0 20px 90px #000,0 0 0 100vmax #0009; }
 .game-panel h2 { margin:0 0 8px;font:28px Georgia,serif;color:#ebce93; }
 .game-panel h3 { margin:0;color:#e2c692;font:18px Georgia,serif; }
@@ -16,77 +16,649 @@
 .item-row { padding:14px;border:1px solid #5c5141;border-left:3px solid #c6c1b6;background:#171a18; }
 .item-row[data-rarity=biru] { border-left-color:#82b8f4; }.item-row[data-rarity=kuning] { border-left-color:#e1bf65; }.item-row[data-rarity=merah] { border-left-color:#ec7967; }
 .item-row button { margin:10px 4px 0 0; }.item-row span { display:inline-block;margin:2px 9px 2px 0; }.item-actions {display:block;}
-.touch-controls { position:absolute;right:max(12px,env(safe-area-inset-right));bottom:80px;display:grid;grid-template-columns:repeat(5,48px);gap:5px; }
-.touch-controls button { padding:5px;min-height:48px;background:#191e1fe8; }
-.touch-controls button[data-action=attack] { background:#643127e8;border-color:#cf9574; }
-.tutorial-hint { position:absolute;top:64px;left:12px;max-width:min(400px,65vw);background:#111b1ce8;border-left:2px solid #c5a268;padding:6px 10px; }
-.tutorial-hint button { margin-left:8px; }
-.asset-notice { position:absolute;bottom:8px;left:12px;background:#191916;padding:8px; }
-.rotate-hint { display:none; }
-@media(pointer:coarse) and (orientation:portrait) { .rotate-hint { pointer-events:auto;display:grid;place-items:center;position:fixed;inset:0;background:#0d1314f5;text-align:center;padding:36px;font:24px Georgia,serif;z-index:20; } }
-@media(max-width:650px) { .inventory-list { grid-template-columns:1fr; }.game-panel { padding:16px; }.game-tools button { padding:8px; }.tutorial-hint { font-size:12px;max-width:48vw; } }
 
-@media(pointer:coarse) { .game-tools { top:8px;bottom:auto;left:8px; }.tutorial-hint {top:60px;} }
+.asset-notice { position:absolute;bottom:8px;left:12px;background:#191916;padding:8px; }
+.rotate-hint:not([open]) {display:none}
+.rotate-hint[open] {
+  position:fixed;inset:0;z-index:1000;margin:0;outline:none;box-sizing:border-box;
+  width:100%;height:100%;max-width:none;max-height:none;border:0;padding:8vw;
+  display:grid;align-content:center;justify-items:center;text-align:center;
+  background:linear-gradient(#090b11b8,#08090ef5),url('./assets/cinematic/05-gate.webp') center/cover;
+  color:#fbe7be;font:clamp(23px,6.3vw,34px)/1.18 Georgia,serif;touch-action:none;
+}
+.rotate-hint::backdrop {background:#09090c}
+.rotate-hint span {font-size:15px;color:#dbb575;letter-spacing:.32em;margin-bottom:22px}
+.rotate-hint strong {max-width:17em;font-weight:normal}
+.rotate-hint p {max-width:24em;margin:14px 0 0;color:#d7cdba;font:15px/1.5 system-ui}
+@media(max-width:650px) { .inventory-list { grid-template-columns:1fr; }.game-panel { padding:16px; } }
+
 html, body { touch-action:auto; }
 #screen { touch-action:none; }
 
 .game-panel { box-sizing:border-box;overscroll-behavior:contain;overflow-wrap:anywhere; }
 .item-row { min-width:0; }
 
-/* Blackened iron reliquaries with rubbed bronze edges. */
-.game-tools { gap:6px;align-items:flex-start;padding:4px;background:linear-gradient(110deg,#100e0cf2,#0b0a09b8);border:1px solid #39312a;border-bottom-color:#171310;box-shadow:0 3px 10px #000b; }
-.game-tools .nav-medallion { position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:54px;height:60px;min-width:48px;padding:4px 3px;border:1px solid #655542;border-top-color:#87725a;border-bottom-color:#302820;border-radius:2px;background:repeating-linear-gradient(125deg,#ffffff02 0 1px,transparent 1px 5px),radial-gradient(ellipse at 40% 10%,#34302a 0,#1c1916 42%,#0d0c0b 90%);box-shadow:inset 0 0 0 2px #171411,inset 0 0 0 3px #3d352b,inset 0 5px 8px #0008,0 2px 3px #000;color:#c5b79e; }
-.nav-medallion::before,.nav-medallion::after { content:'';position:absolute;top:5px;width:2px;height:2px;background:#918069;box-shadow:0 46px #655442; }
-.nav-medallion::before {left:5px}.nav-medallion::after {right:5px}
-.nav-medallion img { display:block;width:33px;height:33px;filter:drop-shadow(1px 2px 1px #000) contrast(1.12);pointer-events:none; }
-.nav-medallion .nav-label { font:600 9px/13px Georgia,serif;letter-spacing:.7px;text-transform:uppercase;text-shadow:0 2px 1px #000;pointer-events:none; }
-.game-tools .nav-medallion:hover,.game-tools .nav-medallion:focus-visible {background:radial-gradient(ellipse at 40% 0,#494033,#221c17 55%,#100d0b);border-color:#a38a64;color:#e5d5b7;box-shadow:inset 0 0 0 2px #211910,inset 0 0 0 3px #6c5337,0 0 8px #a8782b1a;outline:1px solid #8d7655;outline-offset:1px; }
-.game-tools .nav-medallion:active { transform:translateY(1px);background:#100e0c; }
-.tutorial-hint { top:84px; }
-@media(pointer:coarse) { .tutorial-hint {top:82px;} }
-@media(max-width:650px) { .game-tools {gap:4px;} .game-tools .nav-medallion {width:48px;height:54px;padding:3px;} }
-
 .language-select {display:flex;gap:16px;align-items:center;margin:16px 0}.language-select select {font:inherit;color:#e8d5b0;background:#191715;border:1px solid #796247;padding:10px;min-height:44px;pointer-events:auto}
-.bestiary-layout {display:grid;grid-template-columns:160px minmax(0,1fr);gap:22px;margin-top:12px}.bestiary-list {display:flex;flex-direction:column;gap:6px;max-height:360px;overflow:auto;overscroll-behavior:contain}.bestiary-list button {text-align:left;font-size:12px;flex-shrink:0}.bestiary-detail {min-width:0}.bestiary-preview {display:block;width:100%;max-width:330px;height:auto;margin:8px auto;border:1px solid #4b3e2e}.bestiary-animation {display:flex;gap:5px;flex-wrap:wrap}.bestiary-animation button {padding:6px 10px;font-size:12px}.game-interface button[aria-pressed=true] {border-color:#c3a372;background:#413426;color:#f1ddba}.bestiary-detail p {line-height:1.65}
-@media(max-width:650px){.bestiary-layout {grid-template-columns:110px minmax(0,1fr);gap:12px}.bestiary-list button {padding:8px;font-size:11px}.bestiary-list {max-height:280px}}
+/* Primbon. The index, portrait and practice dock stay put while the selected
+   story or telegraphs scroll independently. No art or captions under controls. */
+.game-panel.primbon {
+  --line:#b88f5152;--brass:#d2b576;--paper:#f3e2c2;--gap:clamp(12px,1.7vw,24px);
+  width:min(1210px,96vw);height:min(756px,94dvh);max-height:97dvh;
+  padding:clamp(14px,2vw,28px);overflow:hidden;border-radius:2px;
+  background:linear-gradient(115deg,#10191bed,#090d10f7),url('./assets/painted/andesite.webp') center/480px;
+  color:var(--paper);box-shadow:inset 0 0 0 5px #0d1012,inset 0 0 0 6px #8b713c80,0 0 0 100vmax #020609c9;
+  font:16px/1.55 Georgia,serif;touch-action:pan-x pan-y;
+}
+.primbon * {box-sizing:border-box;min-width:0}
+.primbon button,.primbon select {border-radius:1px;background:#0e1519c7;color:var(--paper);border:1px solid var(--line);font:15px/1.2 Georgia,serif;touch-action:pan-y pan-x;min-height:44px;padding:7px 10px;cursor:pointer}
+.primbon select {padding:6px 9px;background-color:#101719}
+.primbon button:hover {background:#443325;color:#fff2d6;border-color:#c29851aa}
+.primbon button[aria-pressed=true] {background:linear-gradient(100deg,#654126aa,#35291e60);box-shadow:inset 2px 0 #ecbd70;color:#ffdfa0;border-color:#c29851aa}
+.primbon :is(button,select,summary,.primbon-story):focus-visible {outline:2px solid #ffe0a2;outline-offset:-2px}
+.primbon :is(.bestiary-list,.primbon-story,.boss-moves) {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8f7645 transparent}
+.primbon-book,.primbon-page,.bestiary-layout aside,.primbon-copy {display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+.primbon-book {height:100%;row-gap:var(--gap)}
+.primbon-masthead,.primbon-pages {display:flex;gap:16px;align-items:center}
+.primbon-masthead {border-bottom:3px double #866838;padding-bottom:12px}
+.primbon-masthead h2 {margin:0;color:#ffe2a7;font:normal clamp(24px,3vw,36px)/1.1 Georgia,serif}
+.primbon-masthead span,.primbon small,.bestiary-list button span:first-child,.move-meta {
+  color:var(--brass);font:600 11px/1.55 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;
+}
+.primbon-masthead .primbon-count {margin-left:auto}
+.primbon-pages {border-left:1px solid var(--line);padding-left:18px;gap:10px}
+.primbon-pages span {white-space:nowrap;font-variant-numeric:tabular-nums;color:#edd3a0}
+.primbon .primbon-pages button {font-size:19px;background:none;border-color:transparent;padding:2px 7px}
+.primbon .primbon-pages button:hover {border-color:var(--brass)}
+.primbon .primbon-close {min-width:72px;white-space:nowrap}
+.bestiary-layout {display:grid;grid-template-columns:clamp(208px,22%,250px) minmax(0,1fr);min-height:0;gap:var(--gap)}
+.bestiary-layout aside {padding-right:calc(var(--gap)*.7);border-right:1px solid var(--line);gap:10px}
+.primbon-quick {display:none}
+.bestiary-list button {width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:8px 10px;border-color:transparent;border-bottom-color:#b18a4630;background:transparent}
+.bestiary-list button span:nth-child(3) {margin-left:auto;color:#9adad3;font-size:11px}
+.bestiary-list button .victory-seal:nth-child(3) {color:#ffcf72;font-size:17px;text-shadow:0 0 9px #eea44c80}
+.primbon-page {grid-template-rows:minmax(0,1fr) auto;row-gap:calc(var(--gap)*.7)}
+.bestiary-detail {display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:var(--gap);min-height:0}
+.primbon-copy:has(.guide-switch) {grid-template-rows:auto auto minmax(0,1fr)}
+.spirit-heading {padding:2px 0 9px}
+.spirit-heading h3 {font-size:clamp(31px,3.35vw,47px);line-height:1.08;letter-spacing:-.025em;color:#ffdf9b;margin:4px 0 0}
+.primbon-story {padding:14px 9px 6px 1px;color:#ebdfca;font-size:clamp(16px,1.35vw,19px);line-height:1.55;scroll-padding:12px}
+.primbon-region {color:#bddad5;font-style:italic}
+.primbon .primbon-lore {margin:1em 0;padding:1em 0;border-block:1px solid var(--line)}
+.primbon-story p:last-of-type {color:#d7c9ae}
+.primbon summary {cursor:pointer;color:#e9cb8b;padding:10px 0}
 
-/* Gema: a cloth-bound primbon, with an index leaf and illuminated folio. */
-.game-panel.primbon {width:min(980px,94vw);padding:22px 28px 28px;border:7px solid #35251c;border-radius:9px 14px 14px 9px;color:#33271b;background:repeating-linear-gradient(37deg,#ffffff03 0 1px,transparent 1px 5px),radial-gradient(ellipse at 10% 90%,#82532a35,transparent 45%),linear-gradient(90deg,#bba06b,#e0c998 24%,#d4bb84 100%);box-shadow:0 0 0 1px #967443,0 0 0 4px #191411,8px 10px 0 -3px #87714e,10px 13px 0 -3px #32261c,0 28px 100px #000,0 0 0 100vmax #000b;font-family:Georgia,serif;scrollbar-color:#80623b #cbb17e;}
-.primbon-masthead {display:flex;justify-content:space-between;align-items:center;gap:18px;padding:2px 4px 18px;border-bottom:3px double #765b37;}
-.primbon-eyebrow {display:block;font:10px/1.5 system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:#72512f;}
-.primbon h2 {color:#35271c;font-size:clamp(24px,3vw,34px);margin:5px 0 2px;letter-spacing:-.03em;}
-.primbon-masthead p {color:#6e4f30;font-style:italic;font-size:13px;margin:0;}
-.primbon .bestiary-layout {grid-template-columns:210px minmax(0,1fr);gap:0;margin-top:0;}
-.primbon .bestiary-list {max-height:540px;padding:24px 22px 18px 0;gap:2px;scrollbar-width:thin;scrollbar-color:#937344 transparent;}
-.primbon .bestiary-list h3 {color:#715032;font-size:13px;font-variant:small-caps;letter-spacing:.14em;padding:0 10px 15px;}
-.primbon button {border-radius:1px;background:transparent;color:#4c3623;border-color:#80603d66;font:14px Georgia,serif;touch-action:pan-y;}
-.primbon button:hover,.primbon button:focus-visible {background:#80603d22;color:#25170f;outline-color:#77442c;border-color:#6c4a2c;}
-.primbon .bestiary-list button {display:flex;align-items:center;gap:10px;border:0;border-bottom:1px solid #96754b35;font-size:14px;padding:9px 10px;}
-.primbon .primbon-index {color:#8b6843;font-size:10px;font-style:italic;min-width:16px;}
-.primbon button[aria-pressed=true] {background:#713d29;color:#f3ddb1;border-color:#713d29;box-shadow:inset 3px 0 #caa062;}
-.primbon button[aria-pressed=true] .primbon-index {color:#d3ad77;}
-.primbon .bestiary-detail {padding:22px 25px 16px 32px;border-left:1px solid #72573266;background:linear-gradient(90deg,#3c251e25,transparent 9%,#fff5cf15 50%,transparent);position:relative;}
-.primbon-folio {display:flex;justify-content:space-between;gap:15px;font-size:10px;text-transform:uppercase;letter-spacing:.16em;color:#795b38;border-bottom:1px solid #99784d66;padding-bottom:10px;margin-bottom:14px;}
-.primbon .bestiary-detail h3 {font-size:30px;color:#542f20;text-align:center;font-weight:normal;}
-.primbon .bestiary-preview {max-width:340px;border:1px solid #92744988;border-radius:48% 48% 3px 3px;mix-blend-mode:multiply;box-shadow:0 0 0 4px #d8be8c,0 0 0 5px #a1825466;margin:16px auto;}
-.primbon .bestiary-animation {justify-content:center;margin:14px 0;}
-.primbon .bestiary-animation button {min-height:36px;font-size:11px;padding:6px 12px;}
-.primbon .muted {color:#765235;font-style:italic;font-size:13px;text-align:center;}
-.primbon .primbon-lore {font-size:15px;line-height:1.8;text-wrap:pretty;}
-.primbon-lore::first-letter {float:left;font-size:42px;line-height:1;padding:5px 7px 0 0;color:#743c27;}
-.primbon-pages {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:3px double #8b6b41;padding-top:12px;margin-top:20px;}
-.primbon-pages span {font-size:9px;letter-spacing:.1em;color:#866541;text-align:center;}
-.primbon-pages button {font-size:11px;padding:6px 9px;}
-.primbon::before {content:'';display:block;height:8px;margin:-13px -16px 16px;background:radial-gradient(ellipse at center,transparent 30%,#6b442b88 32% 39%,transparent 41%) 0 0/16px 8px;opacity:.7;}
-@media(max-width:650px){.game-panel.primbon{padding:16px 12px;border-width:5px;max-height:92dvh}.primbon .bestiary-layout{grid-template-columns:1fr}.primbon .bestiary-list{display:flex;flex-direction:row;max-height:none;overflow-x:auto;padding:12px 0;gap:5px}.primbon .bestiary-list h3{display:none}.primbon .bestiary-list button{white-space:nowrap;font-size:12px;padding:8px}.primbon .bestiary-detail{border-left:0;border-top:3px double #876943;padding:18px 10px;background:transparent}.primbon .bestiary-preview{max-width:270px}.primbon-pages span{display:none}.primbon-masthead{gap:8px}.primbon .primbon-close{padding:7px 10px}.primbon .primbon-lore{font-size:14px}}
-@media(max-height:540px) and (min-width:651px){.primbon .bestiary-preview{max-width:220px}.primbon .bestiary-list{max-height:330px}}
+/* An entire row for the habitat, animation, timing strip and pose controls. */
+.primbon-stage {
+  background:linear-gradient(#0b141893,#0c191d4a 40%,#070c11e0),url('./assets/painted/ravine.webp') center/cover;
+  border:1px solid #92744680;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;
+  position:relative;isolation:isolate;overflow:hidden;
+}
+.primbon-stage::before {position:absolute;content:'';inset:0;background:radial-gradient(ellipse,#ffdfa642,transparent 62%),linear-gradient(0deg,#060a0c,transparent 38%);z-index:-1}
+.primbon-stage.regional-study {background-image:url('./assets/painted/realms.webp');background-size:200% 200%}
+.primbon-stage.regional-study::before,.primbon-stage.guardian-study::before {background:radial-gradient(ellipse,#17242e20,#0a0c1598 85%),linear-gradient(transparent 42%,#050912db)}
+.primbon-habitat {padding:13px 8px 8px;text-align:center;color:#ffe0ac;font:600 15px/1.2 Georgia,serif;background:linear-gradient(#080b11ed,transparent);text-shadow:0 1px 3px #000}
+.bestiary-preview {display:block;width:100%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 10px 6px #000c)}
+.bestiary-animation {grid-row:4;display:grid;grid-template-columns:1fr 1.1fr 1.33fr 44px;background:#0b1114e6}
+.primbon .bestiary-animation button {padding:4px;border-width:1px 0 0;font-size:14px}
+.primbon .bestiary-animation .turn-study {font:23px/1 Georgia,serif;border-left-width:1px}
+.study-caption {position:relative;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 13px 9px;background:linear-gradient(transparent,#071013d6);text-shadow:0 1px 3px #000}
+.study-caption strong {font:normal 18px/1.2 Georgia,serif;color:#ffedc6}
+.study-caption span {font:600 11px/1.15 system-ui,sans-serif;color:var(--accent);text-align:right}
+.study-caption i {position:absolute;inset:auto 0 0;height:2px;transform-origin:left;background:var(--accent);box-shadow:0 -2px 10px var(--accent)}
+.study-caption.opening {--accent:#abedd8!important}
 
-/* Daluang fibers and handling damage replace the clean parchment surface. */
-.game-panel.primbon {background:linear-gradient(#eddbb236,#eddbb236),url('./assets/ui/primbon-daluang-v1.webp') center/100% 100%;border-color:#39261b;border-radius:13px 7px 17px 5px;box-shadow:inset 0 0 30px #32170855,0 0 0 1px #82613b,0 0 0 4px #191411,8px 10px 0 -3px #87714e,10px 13px 0 -3px #32261c,0 28px 100px #000,0 0 0 100vmax #000b;}
-.primbon .bestiary-detail {background:linear-gradient(90deg,#3c251e38,transparent 7%,#fff5cf0a 50%,transparent);border-left-color:#63402088;}
-.primbon .bestiary-preview {filter:sepia(.85) saturate(.45) contrast(1.2);opacity:.88;border:0;border-radius:0;box-shadow:none;mix-blend-mode:multiply;mask-image:radial-gradient(ellipse at 50% 53%,#000 43%,#000b 61%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at 50% 53%,#000 43%,#000b 61%,transparent 75%);}
-.primbon h2,.primbon .bestiary-detail h3 {color:#3c2519;text-shadow:.35px .3px #633b2333;}
-.primbon .primbon-lore {color:#302218;text-shadow:.2px .3px #704c2422;}
-.primbon .bestiary-list button {border-bottom-style:dashed;border-bottom-color:#6e452950;}
-.primbon button[aria-pressed=true] {background:linear-gradient(100deg,#643522ed,#74452bd9 70%,#6d3b27b8);box-shadow:inset 3px 0 #b08a53,inset 0 0 12px #331b1455;border-radius:3px 1px 5px 2px;}
-.primbon-masthead,.primbon-pages {border-color:#69432999;}
+/* Move studies and an always-visible choice of practice mode. */
+.guide-switch {display:flex;border-bottom:1px solid var(--line);margin-bottom:3px}
+.primbon .guide-switch button {background:transparent;box-shadow:none;border:0;border-bottom:2px solid transparent;color:#c7beac;padding:5px;flex:1}
+.primbon .guide-switch button[aria-pressed=true] {color:#ffde98;border-bottom-color:#e8bb6b;background:linear-gradient(transparent,#ce985421)}
+.boss-moves {list-style:none;padding:0;margin:0}
+.primbon .move-row {width:100%;display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:11px;padding:6px 7px;border-width:0 0 1px;border-color:#b38b503d;text-align:left;background:transparent}
+.primbon .move-row:hover {background:#ad864014}
+.primbon .move-row[aria-pressed=true] {background:linear-gradient(105deg,#7963424d,#7756310c);box-shadow:inset 2px 0 var(--accent);border-color:var(--line)}
+.move-shape {width:100%;height:auto;display:block}
+.move-meta {display:block;font-size:10px;letter-spacing:.1em}
+.move-name {display:block;color:#f9e1b4;font:normal 19px/1.25 Georgia,serif}
+.move-hint {display:block;color:#d1dedd;font:14px/1.35 system-ui,sans-serif}
+.move-speed {font:600 12px system-ui,sans-serif;color:#d7cea9;font-variant-numeric:tabular-nums;white-space:nowrap}
+.move-opening {color:#a2e0ca;font:italic 15px/1.4 Georgia,serif;padding:6px 4px}
+.primbon-trial {display:flex;align-items:center;gap:9px;border-top:1px solid var(--line);padding-top:calc(var(--gap)*.7)}
+.trial-status {font:italic 15px/1.3 Georgia,serif;color:#c4d3cf;margin-right:auto;overflow-wrap:normal}
+.primbon-trial select {flex:0 0 auto;min-width:110px}
+.primbon .primbon-trial button {font-size:16px;white-space:nowrap;min-width:120px;padding-inline:16px;border-color:#b3935c}
+.primbon .primbon-trial .study-drill,.primbon-trial:not(:has(.study-drill:not([hidden]))) .full-practice {background:linear-gradient(#71492a,#382317);color:#ffe2ae;border-color:#cb9d53}
+.primbon .primbon-trial button:hover {border-color:#ffe1a6;background:#755332;color:white}
+@media (max-width:1090px),(max-height:699px) {
+  .game-panel.primbon {--gap:14px;padding:16px}
+  .primbon-masthead {padding-bottom:8px}
+  .primbon-masthead h2 {font-size:27px}
+  .primbon .move-row {grid-template-columns:38px minmax(0,1fr) auto;gap:8px;padding:6px}
+  .move-name {font-size:17px}
+  .move-hint {font-size:13px}
+  .spirit-heading h3 {font-size:31px}
+  .primbon .primbon-trial button {font-size:15px;min-width:108px;padding-inline:12px}
+  .trial-status {font-size:14px}
+}
+@media (max-width:965px),(max-height:565px) {
+  .game-panel.primbon {--gap:10px;width:97vw;height:96dvh;padding:12px}
+  .primbon-book {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);grid-template-areas:'search head' 'content content';column-gap:10px}
+  .bestiary-layout {display:contents}
+  .primbon-masthead {grid-area:head;padding:0;border:none;gap:10px}
+  .primbon-masthead h2,.primbon-masthead .primbon-count,.bestiary-list {display:none}
+  .primbon-pages {border:0;padding:0;gap:3px}
+  .bestiary-layout aside {grid-area:search;grid-template-rows:auto;grid-template-columns:minmax(0,.8fr) minmax(0,1.25fr);border:0;padding:0;gap:8px}
+  .primbon-quick {display:block;color:#ffe2a4;font-weight:bold}
+  .primbon-page {grid-area:content}
+  .bestiary-detail {grid-template-columns:minmax(0,.87fr) minmax(0,1.13fr)}
+  .primbon .bestiary-animation button {font-size:13px}
+  .study-caption {padding-inline:9px;min-height:32px}
+  .study-caption strong {font-size:16px}
+  .primbon-habitat {font-size:14px;padding:9px 5px}
+  .spirit-heading {padding:0 0 4px}
+  .spirit-heading h3 {font-size:26px}
+  .primbon .move-row {padding-block:5px}
+  .primbon-story {padding:10px 5px;font-size:16px}
+  .primbon .primbon-lore {margin:.6em 0;padding:.6em 0}
+  .primbon-trial {gap:6px}
+}
+@media (max-height:565px) and (orientation:landscape) {
+  .game-panel.primbon {--gap:6px;padding:10px 12px}
+  .primbon-page {gap:5px}
+  .primbon-copy .spirit-heading {display:none}
+  .primbon-copy {grid-template-rows:minmax(0,1fr)}
+  .primbon-copy:has(.guide-switch) {grid-template-rows:auto minmax(0,1fr)}
+  .primbon .guide-switch button {font-size:14px}
+  .primbon .move-row {grid-template-columns:32px minmax(0,1fr) auto;gap:6px;padding:4px 6px}
+  .move-meta {font-size:9px}
+  .move-name {font-size:16px}
+  .move-hint {font-size:12px}
+  .move-speed {font-size:11px}
+  .move-opening {font-size:13px;padding-block:6px}
+  .primbon-story {font-size:14px;line-height:1.35;padding:5px}
+  .primbon-habitat {font-size:12px;padding:5px}
+  .primbon .primbon-trial button {min-width:98px;padding-inline:10px;font-size:14px}
+  .trial-status {font-size:13px}
+  .study-caption strong {font-size:14px}
+  .study-caption span {font-size:10px}
+}
+@media (max-width:740px) {
+  .primbon-masthead {gap:3px}
+  .primbon .primbon-close {min-width:52px;padding-inline:6px}
+  .primbon-pages span {letter-spacing:.05em;font-size:10px}
+  .primbon select {font-size:14px;padding:4px}
+  .primbon .bestiary-animation button {padding:2px;font-size:12px}
+  .study-caption {gap:5px;padding:5px 7px;min-height:28px}
+  .primbon .primbon-trial button {font-size:14px;min-width:100px;padding-inline:6px}
+  .primbon-trial select {min-width:88px}
+}
+@media (max-width:710px) and (orientation:portrait) {
+  .game-panel.primbon {--gap:7px;padding:10px}
+  .primbon-book {grid-template-columns:100%;grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:'head' 'search' 'content'}
+  .primbon-masthead {justify-content:space-between}
+  .primbon-masthead h2 {display:block;font-size:18px}
+  .primbon-masthead .primbon-pages {margin-left:auto}
+  .primbon-pages span {display:none}
+  .bestiary-layout aside {grid-template-columns:minmax(0,1fr) minmax(0,1.27fr)}
+  .bestiary-detail {grid-template-columns:100%;grid-template-rows:clamp(200px,34dvh,350px) minmax(0,1fr)}
+  .primbon-copy .spirit-heading {display:none}
+  .primbon-copy {grid-template-rows:minmax(0,1fr)}
+  .primbon-copy:has(.guide-switch) {grid-template-rows:auto minmax(0,1fr)}
+  .primbon-habitat {font-size:12px;padding:6px}
+  .study-caption strong {font-size:16px}
+  .primbon-trial {display:grid;grid-template-columns:1fr 1fr;padding-top:3px;gap:5px}
+  .primbon-trial:has(.study-drill:not([hidden])) {grid-template-columns:.95fr 1.1fr 1.24fr}
+  .primbon-trial select,.primbon .primbon-trial button {min-width:0;width:100%;white-space:normal;font-size:14px}
+  .trial-status {grid-column:1/-1;text-align:center;margin:0;font-size:13px}
+  .primbon .move-row {grid-template-columns:36px minmax(0,1fr) auto;padding-block:4px}
+  .move-name {font-size:16px}
+  .move-meta {font-size:9px}
+  .move-speed {font-size:11px}
+  .primbon .bestiary-animation button {font-size:14px}
+}
+@media (max-width:375px) and (orientation:portrait) {
+  .primbon-masthead h2 {font-size:16px}
+  .primbon-trial select,.primbon .primbon-trial button {font-size:13px}
+  .primbon .move-row {grid-template-columns:32px minmax(0,1fr) auto}
+}
+@media (max-width:599px) and (orientation:landscape) {
+  .primbon-pages span {display:none}
+  .bestiary-layout aside {grid-template-columns:1fr 1.2fr}
+  .primbon-trial select {min-width:78px}
+  .primbon .primbon-trial button {font-size:13px;white-space:normal;min-width:80px}
+  .primbon .bestiary-animation button {font-size:11px}
+  .study-caption span {display:none}
+}
+
+/* A shallow list still gives each move a full-size target. The phase and
+   timing form a third column, freeing a line for the actual dodge hint. */
+.boss-moves {container:move-list / size;min-height:0}
+@container move-list (max-height:270px) {
+  .primbon .move-row {grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:auto auto;gap:0 7px;padding:3px 6px}
+  .move-shape {grid-area:1 / 1 / 3 / 2}
+  .move-copy {display:contents}
+  .move-meta {grid-area:1 / 3;justify-self:end;font-size:9px}
+  .move-name {grid-area:1 / 2;font-size:16px;line-height:1.16}
+  .move-hint {grid-area:2 / 2;font-size:12px;line-height:1.25}
+  .move-speed {grid-area:2 / 3;justify-self:end;font-size:11px}
+  .move-finisher {font-size:0;letter-spacing:0}
+  .move-finisher::after {content:'  \2726';font-size:11px;color:var(--accent)}
+  .move-opening {font-size:13px}
+}
+@media (max-width:710px) and (max-height:675px) and (orientation:portrait) {
+  .bestiary-detail {grid-template-rows:clamp(170px,30dvh,200px) minmax(0,1fr)}
+  .primbon-masthead h2 {font-size:15px}
+  .primbon .guide-switch button {font-size:14px}
+}
+@media (min-width:711px) and (max-width:965px) and (orientation:portrait) {
+  .bestiary-detail {grid-template-columns:100%;grid-template-rows:44% minmax(0,1fr)}
+  .primbon-stage {background-position:center 52%}
+  .primbon-copy .spirit-heading {display:none}
+  .primbon-copy {grid-template-rows:minmax(0,1fr)}
+  .primbon-copy:has(.guide-switch) {grid-template-rows:auto minmax(0,1fr)}
+  .primbon .move-row {grid-template-columns:48px minmax(0,1fr) auto;gap:12px;padding:6px 14px}
+  .move-name {font-size:20px}
+  .move-hint {font-size:15px}
+  .primbon .guide-switch button,.primbon-story {font-size:18px}
+  .primbon .bestiary-animation button {font-size:16px}
+}
+/* Smoke glass and worn brass, shared across the playable menus. */
+.game-interface .game-panel:not(.primbon) {
+  color:#f4e7cc;
+  border-radius:2px;
+  padding:clamp(16px,3vw,38px);
+  background:linear-gradient(110deg,#080e12fa,#11181af5),url('./assets/painted/andesite.webp') center/520px;
+  box-shadow:inset 0 0 0 5px #0d1012,inset 0 0 0 6px #8b713c80,0 0 0 100vmax #020609b8;
+}
+.game-panel:not(.primbon) h2 { font:normal clamp(22px,3vw,34px) Georgia,serif;letter-spacing:.04em;color:#ffe1a5 }
+.game-panel:not(.primbon) button {border-radius:2px;background:linear-gradient(125deg,#372a1edb,#161919);border-color:#8f7448;font:normal 16px Georgia,serif}
+.game-panel:not(.primbon) button:is(:hover,:focus-visible) {background:#4b3923;color:#ffedc9;border-color:#f5ce81}
+.game-panel[data-mode=upgrade] {width:min(850px,95vw);text-align:center}
+.inheritance {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.5vw,20px);margin:20px auto 0}
+.game-interface .inheritance button {display:flex;flex-direction:column;align-items:center;gap:12px;padding:clamp(10px,2vw,25px);background:radial-gradient(ellipse at 50% 24%,#644c2b66,transparent 60%),#0d1215}
+.inheritance canvas {width:min(110px,13vmin);height:auto;filter:drop-shadow(0 4px 10px #0009)}
+.inheritance strong {font:normal clamp(16px,2vw,22px) Georgia,serif;color:#ffe2ab}
+.inheritance span {font:14px/1.5 system-ui;color:#cfc9bb}
+
+@media(max-width:760px){
+
+ .inheritance {margin-top:8px}
+ .inheritance span {font-size:12px}
+}
+
+.game-interface [hidden]{display:none!important}
+
+.sound-mix {display:grid;grid-template-columns:8em minmax(50px,1fr) 4em;align-items:center;gap:8px;color:#ead6af}
+.sound-mix input {appearance:auto;min-width:0;width:100%;margin:0;accent-color:#e3bd7c;pointer-events:auto;touch-action:pan-y;height:40px}
+.sound-mix output {text-align:right;font-variant-numeric:tabular-nums}
+@media(pointer:coarse) {
+  .sound-mix input {height:44px}
+}
+
+.boss-alert {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.item-row .reward-icon {
+  width:54px;height:54px;float:left;margin:0 13px 6px 0;background-repeat:no-repeat;
+  filter:drop-shadow(0 3px 3px #0009);
+}
+.item-row .item-actions {clear:both}
+
+/* Six Guardians shares the manuscript frame and replaces its contents. */
+.primbon .run-entry,.primbon .run-play{color:#ffe3a5;border-color:#bc8a48;background:linear-gradient(#683621,#341b15);white-space:nowrap}
+.run-book{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100%;gap:var(--gap)}
+.run-head,.run-actions{display:flex;gap:12px;align-items:center}
+.run-head h2{margin:0 auto 0 0;color:#ffdda0;font:normal clamp(20px,3vw,36px)/1.06 Georgia,serif}
+.run-rules{margin:0;color:#e1d4bb;font-size:clamp(14px,1.55vw,18px);line-height:1.35}
+.run-grid{display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:0}
+.run-portrait{position:relative;isolation:isolate;overflow:hidden;background:center/cover;border:1px solid #80633e}
+.run-portrait:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,#32160814,#080709ae);z-index:-1}
+.run-portrait .run-figure{position:absolute;width:100%;height:95%;left:0;bottom:5%;object-fit:contain;filter:drop-shadow(0 3px 5px #100807)}
+.run-portrait strong{position:absolute;bottom:0;left:0;right:0;text-align:center;color:#ffedce;background:linear-gradient(transparent,#050608e8 62%);padding:21px 2px 6px;font:normal clamp(14px,1.75vw,22px)/1.15 Georgia,serif;text-shadow:0 1px 3px black}
+.run-portrait .split{position:absolute;top:5px;left:5px;background:#0d0c0ae6;padding:2px 7px;color:#ffdda1;font:600 13px/1.6 system-ui;font-variant-numeric:tabular-nums}
+.run-portrait .cleared{color:#bcf0d0}.run-portrait .stopped{color:#ffb199}
+.run-best{flex:1;color:#e4c58f;font-variant-numeric:tabular-nums}
+.run-actions select{min-width:112px}.primbon .run-play{min-width:145px}
+@media(max-width:965px),(max-height:565px){
+ .primbon .run-entry{padding:5px 7px;font-size:14px}
+ .run-book{gap:6px}.run-rules,.run-best{font-size:13px}
+ .run-grid{gap:5px}.run-portrait strong{padding-bottom:3px;font-size:14px}
+ .run-portrait .split{font-size:11px;top:2px;left:2px;padding:0 4px}
+}
+@media(max-width:710px) and (orientation:portrait){
+ .primbon-masthead h2{display:none}.primbon .run-entry{margin-right:auto}
+ .run-grid{grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
+ .run-actions{gap:5px;flex-wrap:wrap}.run-actions .run-best{flex:1 0 100%;text-align:center}
+ .run-actions select,.primbon .run-play{flex:1;min-width:0;font-size:14px}
+}
+@media(max-width:710px) and (orientation:landscape){
+ .primbon-pages span{display:none}.primbon-masthead{gap:3px}.primbon .primbon-pages button{padding-inline:5px}
+ .run-book{gap:3px}.run-head h2{font-size:17px}.run-rules{font-size:12px}
+}
+
+.run-portrait .run-panorama{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.run-portrait:not(.illustrated){background:radial-gradient(ellipse at 50% 100%,#453622,#0e171b)}
+.run-portrait:not(.illustrated):after{content:'◆';color:#d0ad6f;position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:clamp(16px,2.5vw,34px)}
+
+/* The raised brass controls share a dark stone backing with the combat HUD. */
+.game-interface {
+  --brass-light:#e4c182;
+  --brass-shadow:#57432e;
+  --hud-left:max(8px,env(safe-area-inset-left));
+  --hud-top:max(8px,env(safe-area-inset-top));
+  --hud-stone:repeating-linear-gradient(125deg,#e4ca9630 0 .5px,transparent .5px 10px),
+    linear-gradient(155deg,#343732,#171a1b 42%,#151919 74%,#30312b);
+}
+.game-tools {
+  position:absolute;top:var(--hud-top);left:var(--hud-left);
+  display:flex;gap:1px;padding:3px;
+  border:1px solid #867152;border-top-color:#bc9c68;border-bottom-color:#493c30;
+  border-radius:4px;background:var(--hud-stone);box-shadow:0 2px 5px #0009,inset 0 0 0 1px #121616;
+}
+.game-tools .nav-medallion {
+  position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  width:clamp(48px,4.2vw,59px);height:clamp(51px,4.4vw,62px);padding:2px;gap:0;
+  border:0;border-radius:2px;border-right:1px solid #a894692e;
+  background:linear-gradient(120deg,#34382f77,#111718bf 65%);
+  color:#f2e2c2;text-shadow:0 1px 2px #000;
+}
+.game-tools .nav-medallion:last-child {border-right-color:transparent}
+.nav-medallion img,.nav-medallion .control-emblem {width:clamp(30px,2.7vw,40px);height:clamp(30px,2.7vw,40px)}
+.nav-medallion img {filter:brightness(1.4) drop-shadow(0 1px 1px #000)}
+.control-emblem {display:none;pointer-events:none}
+.control-art-ready .control-emblem {
+  display:block;background-image:url('./assets/ui/kraton-controls.webp');
+  background-size:400% 200%;background-position:var(--emblem-x) var(--emblem-y);
+  background-repeat:no-repeat;filter:drop-shadow(0 1px 1px #090907);
+}
+.control-art-ready .nav-medallion img {display:none}
+.nav-medallion .nav-label {font:600 clamp(9px,.74vw,11px)/1.1 Georgia,serif;letter-spacing:.4px;white-space:nowrap}
+.game-tools .nav-medallion:is(:hover,:focus-visible,[aria-pressed=true]),
+.game-interface .exit-practice:hover {
+  background:linear-gradient(145deg,#645537,#302c20);color:#fff2d5;
+  box-shadow:inset 0 -2px #e4bf7a;
+}
+.game-tools.map-open {background:transparent;border-color:transparent;box-shadow:none}
+.game-tools.map-open .nav-medallion:not([data-label=Peta]) {visibility:hidden;pointer-events:none}
+.game-tools.map-open .nav-medallion[data-label=Peta] {border:1px solid #c3a369}
+.game-tools .nav-medallion:active,.touch-controls button:active {transform:translateY(1px)}
+.game-interface :is(.nav-medallion,.exit-practice,.recover-loot,.duel-descend):focus-visible,
+.touch-controls button:focus-visible {outline:2px solid #ffe3a2;outline-offset:2px}
+.game-interface .exit-practice,.game-interface .recover-loot,.game-interface .duel-descend {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  position:absolute;min-height:44px;padding:6px 13px;border-radius:3px;
+  background:linear-gradient(145deg,#34362df5,#161b1af7);color:#ffe5ac;
+  border:1px solid #9f8358;border-top-color:#d0b47b;
+  box-shadow:inset 0 0 0 2px #171a18,0 2px 5px #0009;
+  font:600 14px/1.15 Georgia,serif;text-shadow:0 1px 1px #000;
+}
+.game-interface .exit-practice {top:var(--hud-top);left:var(--hud-left)}
+.exit-practice::before {content:'';width:7px;height:7px;border:solid #dfbf80;border-width:0 0 2px 2px;transform:rotate(45deg)}
+.game-interface .duel-descend,.game-interface .recover-loot {
+  left:50%;bottom:max(18%,env(safe-area-inset-bottom));transform:translateX(-50%);
+}
+.duel-descend::before {content:'';width:8px;height:8px;border:solid #dfbf80;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.recover-loot::before {content:'';width:9px;height:9px;transform:rotate(45deg);border:1px solid #cfb36e;background:#80643d;box-shadow:inset 0 0 0 2px #25271f}
+.tutorial-hint {
+  position:absolute;left:var(--hud-left);top:calc(var(--hud-top) + clamp(62px,5.25vw,76px));
+  display:flex;align-items:center;gap:8px;max-width:min(310px,27vw);padding:0 5px 0 9px;
+  border-left:2px solid var(--brass-light);background:linear-gradient(90deg,#091214f0,#101516bf);
+  color:#f4ead4;font:13px/1.38 system-ui;
+}
+.tutorial-hint button {margin:0;padding:4px;min-width:44px;min-height:44px;background:none;border:0;color:#eacb93;font-size:12px}
+
+.touch-controls {
+  --key:clamp(44px,7.8vmin,56px);
+  position:absolute;right:max(8px,env(safe-area-inset-right));bottom:max(9px,env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:repeat(5,var(--key));grid-template-rows:var(--key) calc(var(--key)*1.38);
+  grid-template-areas:"skill1 skill2 skill3 skill4 skill5" "belt2 potion dash attack attack";
+  gap:5px;align-items:center;justify-items:center;pointer-events:none;
+}
+.touch-controls button {
+  isolation:isolate;position:relative;width:var(--key);height:var(--key);padding:2px;
+  border:1px solid #9c8053;border-top-color:#dbc38a;border-bottom-color:#544435;
+  border-radius:50%;color:#fff3d0;text-shadow:0 1px 2px #000,0 0 3px #000;
+  background:radial-gradient(circle at 45% 26%,#404237,#1d2322 65%,#0c1113);
+  box-shadow:inset 0 0 0 2px #101718,inset 0 0 0 3px #a78c5a77,0 2px 4px #0009;
+  font:600 11px/1.1 system-ui;user-select:none;-webkit-user-select:none;
+}
+.touch-controls .control-emblem {position:absolute;inset:1px;z-index:-1}
+.touch-controls button[data-action=attack] {
+  width:calc(var(--key)*1.38);height:calc(var(--key)*1.38);
+  border:2px solid #d4aa6b;border-bottom-color:#795b36;
+  background:radial-gradient(circle at 43% 30%,#9e6041,#4a2922 61%,#221917);
+  box-shadow:inset 0 0 0 2px #171615,inset 0 0 0 3px #d9b3719e,0 2px 5px #000b;
+  font:600 13px Georgia,serif;
+}
+.touch-controls button[data-action=potion] {border-color:#d69476;background:radial-gradient(#843f31,#261619 78%)}
+.touch-controls button[data-action=belt2] {border-color:#8fc2d4;background:radial-gradient(#3c6980,#142129 78%)}
+.touch-controls button[data-action=dash] {border-color:#a2bb9d}
+.touch-controls .control-caption {position:relative;z-index:1;pointer-events:none}
+.control-art-ready .touch-controls button:not(.painted-skill) .control-caption,
+.touch-controls .painted-skill .control-caption {
+  position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);min-width:12px;
+  padding:1px 4px;border:1px solid #a48a6070;border-radius:3px;background:#121819f2;
+  font:600 10px/1.05 system-ui;white-space:nowrap;
+}
+.touch-controls .painted-skill::before {
+  content:'';position:absolute;inset:3px;z-index:-1;pointer-events:none;border-radius:50%;
+  background:url('./assets/painted/kraton-skills.webp') var(--icon-x) var(--icon-y)/600% 300% no-repeat;
+}
+.touch-controls .silat-skill::before {
+  background-image:url('./assets/painted/silat-icons.webp');background-size:300% 200%;
+}
+.touch-controls button.locked:disabled,.touch-controls button.empty {opacity:.78}
+.touch-controls button.locked::before {opacity:.21;filter:grayscale(1)}
+.touch-controls .locked::after {
+  content:'';position:absolute;left:calc(50% - 4px);top:27%;width:6px;height:7px;
+  border:1.6px solid #e4d6b3;border-radius:5px 5px 1px 1px;box-shadow:0 4px 0 #d8c8a5;pointer-events:none;
+}
+.touch-controls button.recovering {opacity:1}
+.touch-controls button.recovering::before,.touch-controls button.recovering .control-emblem {opacity:.38}
+.touch-controls button.recovering::after {
+  content:'';position:absolute;inset:1px;border-radius:50%;pointer-events:none;
+  background:conic-gradient(#e2ca84 var(--ready),#252b28 var(--ready));
+  -webkit-mask:radial-gradient(closest-side,transparent 83%,#000 87%);
+  mask:radial-gradient(closest-side,transparent 83%,#000 87%);
+}
+.touch-controls button.recovering.painted-skill .control-caption {
+  bottom:50%;transform:translate(-50%,50%);color:white;border:none;background:transparent;font-size:15px;
+}
+.touch-controls button:not(:disabled):active {filter:brightness(1.18);box-shadow:0 0 0 2px #f8ce87,0 0 8px #f0c79880}
+@media(max-height:490px),(max-width:760px){
+  .game-interface {--hud-top:max(4px,env(safe-area-inset-top));--hud-left:max(5px,env(safe-area-inset-left))}
+  .game-tools {gap:0;padding:1px}
+  .game-tools .nav-medallion {width:44px;height:44px}
+  .nav-medallion img,.nav-medallion .control-emblem {width:28px;height:28px}
+  .nav-medallion .nav-label {font-size:9px}
+  .game-interface .exit-practice {padding:5px 9px;font-size:12px}
+  .tutorial-hint {top:calc(var(--hud-top) + 50px);max-width:27vw;font-size:11px;gap:2px}
+  .tutorial-hint button {font-size:10px}
+  .touch-controls {gap:3px;right:max(5px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom))}
+  .game-interface .duel-descend,.game-interface .recover-loot {bottom:max(7px,env(safe-area-inset-bottom));font-size:12px;padding:4px 9px}
+}
+@media(max-width:730px){
+  .game-tools.duel-tools {display:grid;grid-template-columns:repeat(2,44px)}
+  .game-tools.map-open.duel-tools {display:grid}
+}
+
+@media(max-width:650px){
+  .game-tools {display:grid;grid-template-columns:repeat(2,44px)}
+  .tutorial-hint {top:calc(var(--hud-top) + 93px)}
+}
+.game-interface:not(.control-art-ready) .control-caption[data-fallback]::before {
+  content:attr(data-fallback) " ";
+}
+
+/* The bag keeps its latch and two compartments in reach while loot scrolls.
+   Only the item labels and actions change when the worn compartment opens. */
+.game-interface .game-panel[data-mode=inventory] {
+  --pack-rim:#90734c;
+  display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:0;
+  width:min(810px,94vw);max-height:min(86dvh,750px);
+  padding:clamp(13px,2vw,25px);overflow:hidden;
+  border:3px ridge #876c43;
+  background:linear-gradient(110deg,#14110cd9,#121313ee 48%,#0b0c0cde),
+    url('./assets/ui/kraton-bronze.webp') center/285px;
+  box-shadow:inset 0 0 0 1px #302418,inset 0 0 0 3px #836d474a,
+    0 5px 28px #000c,0 0 0 100vmax #050504aa;
+}
+.pack-header {display:flex;align-items:center;gap:14px;min-width:0;padding:0 0 8px}
+.game-panel .pack-header h2 {margin:0 auto 0 0;letter-spacing:0;line-height:1.13}
+.pack-gold {color:#efc978;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pack-header button {flex:0 0 auto}
+.pack-views {display:flex;gap:5px;align-items:flex-end;border-bottom:1px solid var(--pack-rim);padding:0 2px}
+.game-panel .pack-views button {
+  min-width:94px;min-height:44px;padding:7px 13px;margin:0 0 -1px;
+  background:#151412a6;border-color:transparent;color:#d9c8ab;border-bottom-color:var(--pack-rim);
+  font-variant-numeric:tabular-nums;
+}
+.game-panel .pack-views button[aria-pressed=true] {
+  background:linear-gradient(#5b4329aa,#2c241bec);color:#fff0cf;
+  border-color:var(--pack-rim);box-shadow:inset 0 -3px #d1a15e;
+}
+.game-panel[data-mode=inventory] .inventory-list {
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-height:0;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#866940 #141111;margin:0;padding:10px 3px 4px;
+}
+.game-panel[data-mode=inventory] .item-row {
+  --rarity:#a69b86;
+  position:relative;min-width:0;padding:13px 12px 10px;
+  border:1px solid #76624892;border-inline-start:3px solid var(--rarity);
+  background:linear-gradient(120deg,#191610d6,#131314ed),url('./assets/ui/kraton-bronze.webp') center/160px;
+  box-shadow:inset 0 1px #be975b20,0 2px 5px #05040399;
+}
+.game-panel .item-row[data-rarity=biru] {--rarity:#89b6cc}
+.game-panel .item-row[data-rarity=kuning] {--rarity:#dfb45f}
+.game-panel .item-row[data-rarity=merah] {--rarity:#db8b72}
+.game-panel .item-row .reward-icon {
+  float:left;display:block;width:42px;height:42px;margin:0 10px 7px 0;
+}
+.game-panel .item-row .gear-meta {margin:0 0 4px;color:var(--rarity);font:600 11px/1.4 system-ui,sans-serif}
+.game-panel .item-row h3 {min-height:1.24em;color:#f8e6c6;font:normal 19px/1.21 Georgia,serif}
+.game-panel .gear-compare,.game-panel .gear-restriction {
+  clear:both;margin:5px 0 6px;padding:8px 0 0;border-top:1px solid #9c7c453e;
+  color:#d9c8aa;font-size:13px;
+}
+.game-panel .gear-restriction {color:#dbad94}
+.gear-stats {display:flex;flex-wrap:wrap;gap:3px 13px;clear:both}
+.item-row .gear-stats>span {display:inline-flex;align-items:baseline;gap:5px;margin:0;font:13px/1.4 system-ui,sans-serif}
+.item-row .gear-stats>span>span {margin:0;color:#d3cfc5}
+.gear-stats b {font-variant-numeric:tabular-nums}
+.item-row .gear-neutral {color:#b6ad9d;font-style:italic}
+.game-panel .item-row button {min-height:44px;padding:6px 12px;touch-action:pan-y;margin:9px 4px 0 0}
+.game-panel .item-row button[data-focus-key^='drop-'] {
+  color:#c9bba8;background:#171513;border-color:#76624b7a;
+}
+.game-panel .pack-empty {grid-column:1/-1;margin:10px;padding:20px 4px;color:#d7c8af;font:italic 16px/1.5 Georgia,serif}
+@media(max-height:460px) and (orientation:landscape) {
+  .game-interface .game-panel[data-mode=inventory] {
+    max-height:calc(100dvh - 12px);width:min(780px,calc(100vw - 16px));padding:8px 12px;
+  }
+  .pack-header {padding:0 1px 3px;gap:8px}
+  .game-panel .pack-header h2 {font-size:23px}
+  .game-panel .pack-views button {padding:4px 11px}
+  .game-panel[data-mode=inventory] .item-row {padding:9px 9px 7px}
+  .game-panel .item-row h3 {font-size:17px}
+}
+@media(max-width:500px) {
+  .game-panel[data-mode=inventory] .inventory-list {grid-template-columns:minmax(0,1fr)}
+}
+.pack-sets {
+  grid-column:1/-1;padding:10px 13px;border:1px solid #b494584a;
+  background:linear-gradient(110deg,#56432282,#1b1c1780);
+}
+.game-panel .pack-sets h3 {font:normal 18px Georgia,serif;color:#f1cf89;margin:0 0 3px}
+.game-panel .pack-sets p {display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin:0;font-size:13px}
+.pack-sets strong {color:#ecdbba}
+.game-interface .game-panel[data-mode=settings] {
+  display:grid;grid-template-rows:auto minmax(0,1fr);width:min(730px,94vw);max-height:90dvh;
+  border:3px ridge #876c43;padding:clamp(14px,2vw,24px);overflow:hidden;
+  background:linear-gradient(110deg,#110f0bc9,#141413eb 65%,#0d0d0be0),
+    url('./assets/ui/kraton-bronze.webp') center/285px;
+}
+.game-panel .pack-header h2 {display:flex;align-items:center;gap:10px}
+.game-panel .pack-header h2::before {
+  content:'';display:block;flex:none;width:38px;height:38px;
+  background:url('./assets/ui/kraton-controls.webp') 0 0/400% 200% no-repeat;
+}
+.game-panel[data-mode=settings] .pack-header h2::before {background-position:100% 0}
+.settings-body {
+  display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0;overflow:auto;
+  overscroll-behavior:contain;padding:7px 2px 3px;scrollbar-width:thin;scrollbar-color:#866940 #141111;
+}
+.settings-body fieldset {
+  display:flex;flex-direction:column;gap:5px;min-width:0;margin:0;padding:7px 11px 11px;
+  border:1px solid #8f74486e;background:#0c0c0ba8;
+}
+.settings-body legend {color:#e0bf8a;padding:0 5px;font:normal 17px/1.3 Georgia,serif}
+.settings-body .sound-mix {grid-template-columns:1fr auto;gap:0;position:relative;font-size:13px}
+.settings-body .sound-mix input {grid-row:2;grid-column:1/-1;height:34px}
+.settings-body .sound-mix output {grid-row:1;grid-column:2;color:#e7c789}
+.settings-body .language-select {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;
+  margin:0;padding:1px 0 4px;font-size:13px;
+}
+.settings-body .language-select select {max-width:100%;min-width:0;padding:5px;background:#1d1915;color:#f2e6d2}
+.game-panel .settings-body .settings-toggle {
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  gap:8px;width:100%;min-height:44px;margin:0;padding:5px 9px;
+  color:#eddec5;text-align:left;font:14px/1.32 system-ui,sans-serif;touch-action:pan-y;
+}
+.settings-toggle b {color:#c7bba6;font-size:11px;white-space:nowrap}
+.game-panel .settings-body .settings-toggle[aria-pressed=true] {
+  border-color:#8e9d76;box-shadow:inset 3px 0 #aab382;
+  background:linear-gradient(100deg,#34482eaa,#1c201a);
+}
+.settings-toggle[aria-pressed=true] b {color:#d9e6be}
+@media(max-height:460px) and (orientation:landscape) {
+  .game-interface .game-panel[data-mode=settings] {max-height:calc(100dvh - 12px);width:min(680px,96vw);padding:7px 12px}
+  .settings-body {gap:8px;padding-top:3px}
+  .settings-body fieldset {padding:5px 7px 7px;gap:4px}
+  .settings-body .sound-mix input {height:36px}
+  .game-panel .pack-header h2::before {height:29px;width:29px}
+}
+@media(max-width:500px) {
+  .settings-body {grid-template-columns:1fr}
+}
+/* Keep a pointer gesture outside a modal away from the game canvas. */
+.game-interface.has-dialog {pointer-events:auto}
+.game-panel[data-mode=inventory] .inventory-list.has-spells {display:block}
+.spell-slots {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 0 8px}
+.game-panel .spell-slots button {
+  min-width:0;display:grid;justify-items:center;align-content:start;gap:3px;padding:5px 3px;
+  position:relative;background:linear-gradient(#2b241bd4,#151615);font:13px/1.25 Georgia,serif;
+}
+.game-panel .spell-slots button[aria-pressed=true] {
+  box-shadow:inset 0 -3px #e4c080;background:linear-gradient(#694b2c,#2e251b);border-color:#bd9f6e;
+}
+.spell-binding {
+  position:absolute;top:3px;right:4px;padding:0 4px;color:#f5e9cd;background:#171510e8;
+  border:1px solid #af8c4f8f;border-radius:2px;font:11px/1.4 system-ui,sans-serif;
+}
+.pack-spell {
+  min-width:0;display:grid;align-content:start;grid-template-columns:64px minmax(0,1fr);column-gap:13px;
+  border:1px solid #816b499c;padding:12px;color:#e7d8bb;
+  background:linear-gradient(130deg,#242116dc,#111413e8),url('./assets/ui/kraton-bronze.webp') center/190px;
+}
+.pack-spell-icon {
+  display:block;align-self:center;width:40px;height:40px;border-radius:50%;
+  background:url('./assets/painted/kraton-skills.webp') var(--icon-x) var(--icon-y)/600% 300% no-repeat;
+  box-shadow:0 2px 5px #050403;
+}
+.pack-spell-icon.silat-skill {background-image:url('./assets/painted/silat-icons.webp');background-size:300% 200%}
+.pack-spell>.pack-spell-icon {width:64px;height:64px;grid-row:1/4}
+.spell-rank {color:#d4b681;font:600 12px/1.4 system-ui,sans-serif}
+.pack-spell h3 {align-self:center}
+.game-panel .pack-spell .spell-desc {grid-column:2;margin:9px 0 6px;font:14px/1.45 system-ui,sans-serif}
+.game-panel .pack-spell .spell-terms {
+  grid-column:2;display:flex;gap:10px;margin:0;padding-top:5px;border-top:1px solid #9c7c453e;
+  color:#dbcaac;font:12px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+@media(max-height:460px) and (orientation:landscape) {
+  .spell-slot-name {display:none}
+  .spell-slots {gap:4px;margin-bottom:5px}
+  .game-panel .spell-slots button {padding:3px 0}
+  .spell-slots .pack-spell-icon {width:36px;height:36px}
+  .pack-spell {padding:8px;grid-template-columns:52px minmax(0,1fr);column-gap:9px}
+  .pack-spell>.pack-spell-icon {width:52px;height:52px}
+  .game-panel .pack-spell .spell-desc {font-size:13px;margin-top:6px}
+}

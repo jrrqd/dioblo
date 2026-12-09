@@ -2,7 +2,13 @@
 let language = 'id';
 export function getLanguage() { return language; }
 export function setLanguage(value) { language = value === 'en' ? 'en' : 'id'; if(typeof document!=='undefined' && document.documentElement)document.documentElement.lang=language; }
-const pairs = `Tas|Bag
+const pairs = `Keluar latihan|Leave practice
+Kelas latihan|Practice class
+Latih tanding|Spar
+Latihan berhasil|Practice won
+Latihan berakhir|Practice lost
+Latihan tidak mengubah progres.|Practice leaves your save untouched.
+Tas|Bag
 Peta|Map
 Pengaturan|Settings
 Setelan|Settings
@@ -17,6 +23,7 @@ Kesulitan|Difficulty
 Ukuran teks|Text size
 Besar|Large
 R besar|Largest
+Terbesar|Largest
 Bisu|Mute
 Aktif|On
 Nonaktif|Off
@@ -27,7 +34,15 @@ Bahasa|Language
 Kurangi guncangan dan kilatan|Reduce motion and flashes
 Kualitas ringan|Low graphics quality
 Matikan suara|Mute audio
-Putar perangkat ke posisi landscape untuk menjelajah Kadhaton.|Rotate your device to landscape to explore Kadhaton.
+Volume musik|Music volume
+Volume efek|Effects volume
+Pola serangan|Attack patterns
+Cerita|Lore
+Fase|Phase
+Jurus pamungkas|Finisher
+Putar perangkat ke posisi mendatar|Rotate your device to landscape
+Permainan dijeda hingga layar kembali mendatar.|Play is paused until you return to landscape.
+Tirta memulihkan Darah dan Roh.|The spring restored Health and Spirit.
 Ambil barang|Pick up item
 Serang|Attack
 Obat|Potion
@@ -82,6 +97,15 @@ Animasi|Animation
 Diam|Idle
 Berjalan|Walk
 Menyerang|Attack
+Putar makhluk|Turn creature
+Latih jurus ini|Drill this move
+Pilih jurus|Choose a move
+Duel lengkap|Full duel
+Jurus dilepas|Casts
+Terkena|Hits taken
+Ancang-ancang|Windup
+Celah serang|Opening
+Waktu ancang-ancang|Windup time
 Sebelumnya|Previous
 Berikutnya|Next
 Jawa|Java
@@ -100,6 +124,7 @@ Penawar|Antidote
 Jual Semua Putih|Sell Common Items
 Naik|Up
 Turun|Down
+Turun tangga|Descend stairs
 TURUN|DESCEND
 JELAJAH|EXPLORE
 Bicara dengan|Speak with
@@ -139,6 +164,12 @@ Yang menjaga ambang, bukan yang melintasinya.|Guard the threshold. Do not cross 
 Rimba tidak menyimpan apa pun yang belum didengar orang.|The forest keeps no secret unheard.
 Berdoa dengan suara yang dijawab sebelum selesai.|Prayers answered before they end.
 Esc atau klik luar untuk menutup|Esc or click outside to close
+Dikalahkan|Defeated
+Catatan baru|New record
+Makam Jeruk Purut|Jeruk Purut Cemetery
+Hutan Larangan|Forbidden Forest
+Kawah Bara|Ember Crater
+Pura Senja|Twilight Temple
 Reruntuhan Kuil|Temple Ruins
 Goa Nangka|Jackfruit Cavern
 Sumur Abadi|Eternal Well

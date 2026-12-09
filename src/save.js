@@ -15,6 +15,8 @@ function blankSave() {
     character: null,
     stash: [],
     cakra: [],
+    encounters: [],
+    defeated: [],
     settings: {
       muted: false,
       language: 'id',
@@ -48,8 +50,11 @@ export function load() {
       if (o && o.v === SAVE_VERSION) {
         return {
           v: SAVE_VERSION,
-          character: o.character || null,
+          character: o.character && typeof o.character==='object'
+            ? {...o.character, gender:o.character.gender==='female'?'female':'male'} : null,
           stash: Array.isArray(o.stash) ? o.stash : [],
+          defeated: Array.isArray(o.defeated) ? [...new Set(o.defeated.filter(id=>typeof id==='string'))] : [],
+          encounters: Array.isArray(o.encounters) ? [...new Set(o.encounters.filter(id => typeof id === 'string'))] : [],
           cakra: Array.isArray(o.cakra) ? o.cakra : [],
           settings: { ...base.settings, ...(o.settings || {}) },
         };

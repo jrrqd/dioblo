@@ -18,6 +18,8 @@ export function depthAt(tx, ty) { return tx + ty; }
 
 export class Camera {
   constructor() {
+    this.zoom = 1;
+    this.canvasScale = 1;
     this.x = 0;          // world tile coords at the viewport centre
     this.y = 0;
     this.shakeX = 0;
@@ -32,15 +34,17 @@ export class Camera {
   // scavenger in a ~9ms hitch every fifth frame.
   project(tx, ty, out) {
     const p = out || { x: 0, y: 0 };
-    p.x = W / 2 + isoX(tx, ty) - isoX(this.x, this.y) + this.shakeX;
-    p.y = H / 2 + isoY(tx, ty) - isoY(this.x, this.y) + this.shakeY;
+    p.x = W / 2 + (isoX(tx, ty) - isoX(this.x, this.y)) * this.zoom + this.shakeX;
+    p.y = H / 2 + (isoY(tx, ty) - isoY(this.x, this.y)) * this.zoom + this.shakeY;
     return p;
   }
 
   // Screen pixels -> fractional tile coords.
   unproject(sx, sy) {
-    const dx = sx - W / 2 + isoX(this.x, this.y);
-    const dy = sy - H / 2 + isoY(this.x, this.y);
+    sx=W*.5+(sx-W*.5)/this.canvasScale;
+    sy=H*.5+(sy-H*.5)/this.canvasScale;
+    const dx = (sx - W / 2 - this.shakeX) / this.zoom + isoX(this.x, this.y);
+    const dy = (sy - H / 2 - this.shakeY) / this.zoom + isoY(this.x, this.y);
     const u = dx / HW;
     const v = dy / HH;
     return { tx: (u + v) / 2, ty: (v - u) / 2 };

@@ -1,0 +1,665 @@
+import { tirtaArt } from './tirta.js';
+import { batchReward } from './reward-art.js';
+import { batchSorcery } from './sorcery.js';
+import { FloorMarks, markShader } from './floor-marks.js';
+import { CourtLight, courtFragment } from './boss-court.js';
+import { weather } from './realm-weather.js';
+import { frames, realms } from './nusantara-art.js';
+import { buildTile } from './stonework.js';
+import { flame, fireHalo, fireFan, fireShader, torchPulse, flameResponse } from './fire.js';
+import { ActionLight } from './action-light.js';
+import { itemSeal, bloodStain, treasure, missile, groundSpell, spellVolume } from './dungeon-effects.js';
+// World coordinates are (tile X, elevation, tile Y). The HUD remains in logical pixels.
+import { W, H } from './config.js';
+import { paintedFrame, propsSheet } from './painted.js';
+import { CLASSES } from './classes.js';
+
+const vertex = `
+attribute vec3 position, normal, pigment;
+attribute float glow;
+uniform vec4 camera;
+uniform vec2 shake;
+varying vec3 world, face, color;
+varying float emission;
+uniform vec4 lamp;
+uniform vec4 fires[8];
+uniform vec3 fireTint,skyTint;
+uniform vec4 actionPosition[4];
+uniform vec3 actionColor[4];
+vec3 actionLight(vec3 surface) {
+  vec3 sum=vec3(0.);
+  for(int i=0;i<4;i++) {
+    vec3 d=actionPosition[i].xyz-position;
+    float d2=dot(d,d);
+    float pool=max(0.,1.-d2*actionPosition[i].w*.30);
+    float facing=.45+.55*max(0.,dot(surface,d*inversesqrt(max(.001,d2))));
+    sum+=actionColor[i]*pool*pool*facing;
+  }
+  return sum/(1.+max(sum.r,max(sum.g,sum.b))*.85);
+}
+vec3 firelight(vec3 surface) {
+  vec3 sum=vec3(0.);
+  for(int i=0;i<8;i++) {
+    vec3 d=fires[i].xyz-position;
+    float d2=dot(d,d);
+    float facing=.46+.54*max(0.,dot(surface,d*inversesqrt(max(.001,d2))));
+    sum+=fireTint*3.1*fires[i].w*facing/(1.+d2*.49);
+  }
+  return sum;
+}
+void main() {
+  world=position; face=normal; color=pigment; emission=glow;
+  if(glow>=0.) {
+    vec3 n=normalize(normal);
+    vec3 delta=lamp.xyz-position;
+    float dist2=dot(delta,delta);
+    float incidence=max(0.,dot(n,delta*inversesqrt(max(.001,dist2))));
+    vec3 fill=vec3(.15,.22,.32)+vec3(.37,.40,.45)*max(dot(n,vec3(-.3,.82,-.46)),0.);
+    vec3 lantern=vec3(1.28,.69,.29)*(.36+incidence)*lamp.w/(1.+dist2*.16);
+    vec3 light=fill*skyTint+lantern+firelight(n)+actionLight(n)*1.25;
+    color=pigment*(light+(glow==2.?0.:glow));
+  } else if(glow== -1.) {
+    vec3 delta=position-lamp.xyz;
+    float warmth=1./(1.+dot(delta,delta)*.18);
+    color*=vec3(.92,.96,1.03)+warmth*vec3(.31,.16,.06)+actionLight(vec3(.4,.8,.4))*.64+firelight(vec3(.4,.8,.4))*.42;
+  }
+  vec3 d = position - vec3(camera.x, 0., camera.y);
+  vec2 pixel = vec2((d.x-d.z)*10., (d.x+d.z)*5.-d.y*13.)*camera.z + shake;
+  gl_Position = vec4(pixel*vec2(2./480.,-2./270.), -(d.x+d.z+d.y)/128., 1.);
+}`;
+const fragment = `
+precision highp float;
+varying vec3 world, face, color;
+varying float emission;
+uniform sampler2D atlas;
+uniform vec2 texel;
+uniform vec4 lamp;
+// Project in the same camera basis as the vertex shader. Thin out only the
+// effects crossing the hero's face or torso, leaving floor contact intact.
+float actorMask(){
+  vec3 d=world-lamp.xyz;
+  vec2 at=vec2((d.x-d.z)*10.,(d.x+d.z)*5.-d.y*13.);
+  return .25+.75*smoothstep(.39,1.,length(at/vec2(10.,19.)));
+}
+uniform sampler2D stone;
+${fireShader}
+${courtFragment}
+${markShader}
+void main() {
+  if(emission>1.9) {
+    vec2 uv=world.xz;
+    bool wall=face.y<.5;
+    if(wall) uv=vec2(world.x+world.z,-world.y);
+    vec3 rock=texture2D(stone,uv*.125).rgb;
+    vec3 lit=color*mix(vec3(.24),vec3(2.46),rock);
+    if(wall) {
+      float trim=1.-smoothstep(.015,.045,abs(world.y-.62));
+      lit=mix(lit,vec3(.68,.43,.18)*(.53+rock.r),trim);
+    }
+    if(!wall && world.y<.05) {
+      if(court.z>0.)lit=stoneSeal(lit);
+      if(omen.w>0.)lit=surge(lit);
+      if(screenUV.x>0.)lit=floorMarks(lit);
+    }
+    gl_FragColor=vec4(lit,1.);
+    return;
+  }
+  if(emission < -6.5) {
+    // The GREATER depth pass restricts this ink to the hidden part of the hero.
+    vec4 ink=texture2D(atlas,face.xy);
+    if(ink.a<.38)discard;
+    vec2 dx=vec2(texel.x*2.6,0.),dy=vec2(0.,texel.y*2.6);
+    float cover=min(min(texture2D(atlas,face.xy+dx).a,texture2D(atlas,face.xy-dx).a),
+                    min(texture2D(atlas,face.xy+dy).a,texture2D(atlas,face.xy-dy).a));
+    float edge=1.-smoothstep(.25,.93,cover);
+    vec3 silk=vec3(1.,.83,.47);
+    gl_FragColor=vec4(mix(ink.rgb*1.12+vec3(.12,.078,.028),silk,edge),.49+.46*edge);
+    return;
+  }
+  if(emission < -5.5) {
+    vec4 magic=texture2D(atlas,face.xy);
+    gl_FragColor=vec4(magic.rgb*color,magic.a*face.z*actorMask());
+    return;
+  }
+  if(emission < -4.5) {
+    float opacity=texture2D(atlas,face.xy).a*color.r;
+    gl_FragColor=vec4(.019,.013,.032,opacity);
+    return;
+  }
+  if(emission < -3.5) {
+    float shade=max(0.,1.-dot(face.xy,face.xy));
+    gl_FragColor=vec4(.014,.018,.029,shade*shade*color.r);
+    return;
+  }
+  if(emission < -2.5) {
+    vec4 flameColor=flamePixel(face.xy,color.x,color.y,color.z);
+    if(world.y>1.4 && ritual.y>0. && face.z>.5){
+      float heat=flameColor.g;
+      vec3 magic=mix(fireTint*.76,vec3(1.,.98,.85),smoothstep(.46,1.,heat));
+      flameColor.rgb=mix(flameColor.rgb,magic,ritual.y*.98);
+    }
+    flameColor.a*=actorMask();
+    gl_FragColor=flameColor;
+    return;
+  }
+  if(emission < -1.5) {
+    float r2=dot(face.xy,face.xy);
+    if(r2>=1.) discard;
+    float glow=exp(-4.*r2)*(1.-r2);
+    gl_FragColor=vec4(color,glow*.24);
+    return;
+  }
+  if(emission < 0.) {
+    vec4 ink = texture2D(atlas,face.xy);
+    if(ink.a < .38) discard;
+    vec3 lit=ink.rgb*color;
+    // Erode the painted death pose from the hem upward. The grain lives in
+    // atlas space so a camera movement cannot make the embers flicker.
+    if(face.z>1.5){
+      vec2 cell=floor(face.xy/texel*.24);
+      float grain=fract(sin(dot(cell,vec2(27.31,17.79)))*4375.31);
+      float ash=world.y*.38+.46*grain-(face.z-2.)*1.68;
+      if(ash<0.)discard;
+      lit+=vec3(1.38,.68,.17)*(1.-smoothstep(0.,.14,ash));
+      gl_FragColor=vec4(lit,1.);
+      return;
+    }
+    // A narrow reflected light on the painted contour. Leave scenery alone.
+    if(face.z<-.5){
+      vec2 delta=texel*(face.z> -1.5?1.45:3.);
+      float rim=1.-texture2D(atlas,face.xy-delta).a;
+      vec3 light=face.z> -1.5?vec3(1.,.86,.53):mix(vec3(.54,.71,.96),fireTint,.53);
+      lit+=light*rim*(face.z> -1.5?.65:.46);
+    }
+    gl_FragColor=vec4(lit,1.-max(0.,face.z));
+    return;
+  }
+  gl_FragColor=vec4(color,1.);
+}`;
+const colors = new Map();
+function rgb(hex) {
+  if (!colors.has(hex)) colors.set(hex, [hex>>16&255,hex>>8&255,hex&255].map(n=>n/255));
+  return colors.get(hex);
+}
+class Mesh {
+  constructor() { this.data=[]; this.monuments=[]; }
+  tri(a,b,c,col,glow=0) {
+    const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
+    const vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
+    const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+    const length=Math.hypot(nx,ny,nz)||1;
+    const [r,g,blue]=rgb(col);
+    for(const p of [a,b,c])this.data.push(p[0],p[1],p[2],nx/length,ny/length,nz/length,r,g,blue,glow);
+  }
+  // Tapered columns also form roof tiers, stone bevels, armour and cloth.
+  tier(x,y,z,rx,rz,topX,topZ,height,col,sides=4,glow=0,angle=Math.PI/4) {
+    const ring=(i,h,a,b)=>[x+Math.cos(angle+i*2*Math.PI/sides)*a,h,z+Math.sin(angle+i*2*Math.PI/sides)*b];
+    for(let i=0;i<sides;i++) {
+      const a=ring(i,y,rx,rz), b=ring(i+1,y,rx,rz);
+      const c=ring(i+1,y+height,topX,topZ), d=ring(i,y+height,topX,topZ);
+      this.tri(a,d,c,col,glow);this.tri(a,c,b,col,glow);
+      this.tri([x,y+height,z],c,d,col,glow);
+    }
+  }
+}
+const slate=[0x53576a,0x595869,0x55515b,0x4e5260];
+const metal=0xc09450, dark=0x32323e;
+function shrine(m,x,z,size=1) {
+  for(let i=0;i<3;i++) {
+    const w=(1.03-i*.23)*size;
+    m.tier(x,i*.34*size,z,w,w,w*.72,w*.72,.34*size,slate[i]);
+    m.tier(x,(i*.34+.29)*size,z,w*.78,w*.78,w*.8,w*.8,.055*size,metal);
+  }
+  m.tier(x,1.02*size,z,.28*size,.28*size,.025,.025,.48*size,0xf5b95a,6,.55);
+}
+function gateway(m,x,z) {
+  for(const side of [-1,1]) {
+    const px=x+side*.76;
+    m.tier(px,0,z,.52,.55,.38,.43,1.4,dark);
+    m.tier(px,1.35,z,.56,.58,.48,.51,.28,metal);
+    shrine(m,px,z,.64);
+    for(let i=0;i<3;i++) m.tier(px,1.6+i*.29,z,.58-i*.11,.57-i*.11,.38-i*.09,.38-i*.09,.3,slate[1]);
+  }
+  m.tier(x,.025,z,.69,.69,.69,.69,.04,0xffba4f,12,.9);
+  m.tier(x,.07,z,.54,.54,.54,.54,.025,0x412832,12);
+}
+const garments={pocong:0xc1bba6,tuyul:0x879879,jenglot:0x865e4a,genderuwo:0x80504b,penanggalan:0xa33d4b,sintren:0x7d6193,susuk:0xb59663};
+function actor(m,a,id,time,hero=false) {
+  const x=a.x,z=a.y, s=a.isBoss?1.65:id==='tuyul'?.74:1;
+  const floating=id==='penanggalan', stride=a.anim==='walk'?Math.sin(time*13+x):0;
+  const lift=floating?.44+.08*Math.sin(time*3):0, down=a.dead?.22:1;
+  const part=(dx,h,dz,r,t,len,c,sides=6,glow=0)=>m.tier(x+dx*s,(h+lift)*s*down,z+dz*s,r*s,r*s,t*s,t*s,len*s*down,c,sides,glow);
+  const robe=hero?parseInt((CLASSES[id]?.color||'#395779').slice(1),16):(garments[id]||0x746582);
+  m.tier(x,.008,z,.46*s,.37*s,.46*s,.37*s,.009,0x26232a,10);
+  if(!floating) for(const sign of [-1,1]) part(sign*.135,.03+Math.max(0,sign*stride)*.09,sign*stride*.10,.13,.105,.36,dark);
+  part(0,.31,0,.37,.23,.48,robe);
+  part(0,.65,0,.26,.32,.31,hero?0xa28658:robe);
+  part(0,.95,0,.23,.24,.31,id==='pocong'?0xd1ccbb:0xab876e);
+  part(0,1.21,0,.27,.13,.13,hero?metal:dark);
+  const fx=a.faceX??0,fz=a.faceY??1;
+  for(const side of [-1,1]) part(fx*.19+fz*.073*side,1.11,fz*.19-fx*.073*side,.045,.045,.04,hero?0xffe1a1:0xff713e,4,1);
+  if(id==='pocong') {
+    part(0,.56,0,.27,.27,.075,0x776d64);
+    part(0,1.33,0,.105,.17,.17,0xe7dac8);
+  } else if(floating) {
+    for(const side of [-1,1]) part(side*.12,-.20,0,.04,.08,.48,0xa44740);
+  } else if(a.isBoss || id==='genderuwo') {
+    for(const side of [-1,1]) {
+      part(side*.31,.81,0,.24,.19,.27,0x865c4a);
+      part(side*.22,1.25,0,.11,.015,.31,0xd5bc88);
+    }
+  } else if(hero) {
+    part(0,.38,0,.29,.28,.09,metal);
+    part(0,1.28,0,.17,.045,.20,id==='dukun'?0x815a80:metal);
+  }
+  if(hero || a.isBoss) {
+    const swing=a.anim==='attack'?Math.sin((a.animT||0)*.15)*.48:0;
+    part(fz*.35+fx*swing,.44,-fx*.35+fz*swing,.07,.07,.34,metal);
+    part(fz*.35+fx*swing,.77,-fx*.35+fz*swing,.12,.012,id==='dukun'?.86:.59,0xefe5bb,4,.38);
+    part(-fz*.32,.43,fx*.32,.13,.10,.23,0xffad42,6,1.4);
+  }
+}
+function compile(gl,type,source) {
+  const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+  return shader;
+}
+function artImage(file) {
+  const image=new Image();
+  image.src=new URL('../assets/painted/'+file,import.meta.url).href;
+  return image;
+}
+
+// Keep the terrain sampler complete during network load and context recovery.
+function bindStone(gl,program) {
+  const texture=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([92,92,92,255]));
+  gl.uniform1i(gl.getUniformLocation(program,'stone'),1);
+  gl.activeTexture(gl.TEXTURE0);
+  const stone=artImage('andesite.webp');
+  stone.onload=()=>{
+    if(gl.isContextLost() || !gl.isTexture(texture))return;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,stone);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.activeTexture(gl.TEXTURE0);
+  };
+  return stone;
+}
+
+class TempleRenderer {
+  constructor(canvas,gl) {
+    this.canvas=canvas;this.gl=gl;this.sky=artImage('ravine.webp');
+    this.candi=artImage('candi.webp');
+    this.landscapes=artImage('realms.webp');
+    this.relics=artImage('relics.webp');
+    this.shadows=[];
+    const p=this.program=gl.createProgram();
+    gl.attachShader(p,compile(gl,gl.VERTEX_SHADER,vertex));gl.attachShader(p,compile(gl,gl.FRAGMENT_SHADER,fragment));gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+    gl.useProgram(p);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+    this.uniform={};for(const name of ['camera','shake','lamp','fires','texel']) this.uniform[name]=gl.getUniformLocation(p,name==='fires'?'fires[0]':name);
+    this.attrs=['position','normal','pigment','glow'].map(n=>gl.getAttribLocation(p,n));
+    this.uniform.actionPosition=gl.getUniformLocation(p,'actionPosition[0]');
+    this.uniform.actionColor=gl.getUniformLocation(p,'actionColor[0]');
+    this.courtLight=new CourtLight(gl,p);
+    this.marks=new FloorMarks(gl,p);
+    const stone=bindStone(gl,p);
+    this.ready=Promise.allSettled([stone,this.candi,this.sky,this.landscapes,this.relics].map(image=>image.decode()));
+    this.action=new ActionLight();
+    this.lights=new Float32Array(32);
+    this.mesh=new Mesh();
+    this.batches=new Map();
+    this.projected=new Map();
+    this.hiddenHero=new Map();
+    this.outline=[];
+    this.translucent=new Map();
+    this.actors=[];
+    this.storage=new Float32Array(8192);
+    this.haloVertices=[];
+    this.fireVertices=[];
+    this.chunks=new Map();this.dynamic=gl.createBuffer();this.atlases=new WeakMap();
+  }
+  drawBuffer(buffer,count) {
+    const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    this.attrs.forEach((a,i)=>{gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,i===3?1:3,gl.FLOAT,false,40,i*12);});
+    gl.drawArrays(gl.TRIANGLES,0,count);
+  }
+  // Camera-facing planes use the original foot pivots and the world's depth buffer.
+  addCharacter(mesh, batches, a, id, time, hero=false) {
+    const state = a.dead ? 'dead' : a.hurtT>0 ? 'hurt' : a.state==='wind' ? 'attack' : a.anim || 'idle';
+    const frame = a.state==='wind' ? 0 : a.dead ? Math.min(7,Math.floor((a.deadT||0)/5)) : a.frame || 0;
+    const face = {x:a.faceX ?? 1,y:a.faceY ?? 0};
+    const pose = paintedFrame(id,state,frame,face.x<0,face,null,a);
+    if (!pose) { actor(mesh,a,id,time,hero); return; }
+    const altitude=a.leapHeight||0;
+    this.contact(a.x,a.y,.035,a.isBoss?1.32:hero?.93:.72,.78/(1+altitude));
+    const collapse=a.dead && !pose.motion ? Math.min(1,(a.deadT||0)/35) : 0;
+    const scale = a.isBoss ? 1.18 : 1;
+    const {sheet,sourceX,sourceY,sw,sh,dw,dh,pivot,pivotX,mirror,bob} = pose;
+    let batch=batches.get(sheet);
+    if(!batch) { batch=[];batches.set(sheet,batch); }
+    // Project the same pose onto the floor. Blend lights continuously across
+    // the room so the shadow never flips at the midpoint between two fires.
+    let shadow,dx=-.17,dz=-.31;
+    if(!this.simple && !a.dead && (hero || a.isBoss || a.type)){
+      shadow=this.projected.get(sheet);
+      if(!shadow){shadow=[];this.projected.set(sheet,shadow);}
+      for(let k=0;k<this.lights.length;k+=4) {
+        const x=a.x-this.lights[k],z=a.y-this.lights[k+2];
+        const strength=this.lights[k+3]*2.2/(1+x*x+z*z);
+        dx+=x*strength;dz+=z*strength;
+      }
+      const limit=Math.max(1,Math.hypot(dx,dz)/.87);
+      dx/=limit;dz/=limit;
+    }
+    const ash=a.dead && !this.simple && !this.steady && a.deadT>13;
+    const edge=ash?2+(a.deadT-13)/22:this.simple||a.dead?0:hero?-1:a.isBoss?-2:0;
+    if(hero && !a.dead)this.hiddenHero.set(sheet,this.outline);
+    const tint=a.dead?[.51,.43,.43]:a.hurtT>0 ? [1.32,.82,.80] : a.enraged?[1.28,.87,.81]:id==='banaspati'?[1.55,1.32,1.08]:[1,1,1];
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
+      const lateral=(u-pivotX)*dw*scale/20*(mirror?-1:1);
+      const elevation=((pivot-v)*dh-bob)*scale/13*(1-collapse*.84)+.04-collapse*.39;
+      const texX=(sourceX+.5+u*(sw-1))/sheet.width;
+      const texY=(sourceY+.5+v*(sh-1))/sheet.height;
+      batch.push(a.x+lateral,elevation,a.y-lateral,texX,texY,edge,...tint,-1);
+      if(hero && !a.dead)this.outline.push(a.x+lateral,elevation,a.y-lateral,texX,texY,0,1,1,1,-7);
+      if(shadow){
+        const opacity=(.36+.18*v)/(1+.45*altitude);
+        shadow.push(a.x+lateral+dx*elevation,.021,a.y-lateral+dz*elevation,texX,texY,0,opacity,0,0,-5);
+      }
+    }
+  }
+  contact(x,z,base,radius,strength) {
+    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) {
+      this.shadows.push(x+radius*u,base,z+radius*v,u,v,0,strength,0,0,-4);
+    }
+  }
+
+  drawMonument(a) {
+    // Test in projected space. A doorway can hide a monster quite far
+    // behind it on the diagonal, even when the player is elsewhere.
+    let fade=0;
+    for(const actor of this.actors) {
+      const dx=a.x-actor.x, dz=a.y-actor.y;
+      const front=(dx+dz)*5;
+      if(front<-.5 || front>a.size+10)continue;
+      const overlap=a.size*.42+(actor.isBoss?16:7)-Math.abs(dx-dz)*10;
+      fade=Math.max(fade,Math.min(.86,overlap*.10,(a.size+10-front)*.1));
+    }
+    const regional=this.realm>=0 && this.relics.naturalWidth;
+    const court=this.courtLight;
+    const carved=a.kind===0 && court.contains(a.x,a.y) && court.statues?.naturalWidth;
+    const sheet=a.sheet || (carved?court.statues:regional?this.relics:a.slot!=null?propsSheet:this.candi);
+    const variant=a.kind===2?0:a.kind===0?1:a.kind===1?2:3;
+    const box=a.box || (carved?court.statueBox:regional?frames[12+this.realm][variant]:null);
+    if(!sheet?.naturalWidth)return 0;
+    const groups=fade>0?this.translucent:this.batches;
+    let batch=groups.get(sheet);
+    if(!batch){batch=[];groups.set(sheet,batch);}
+    const col=a.kind%2, row=Math.floor(a.kind/2);
+    this.contact(a.x,a.y,a.base+.095,a.size*(box?.[2]/box?.[3]||1)*.039,.65);
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
+      const side=(u-.5)*a.size/20*(box?box[2]/box[3]:1);
+      const elevation=(.97-v)*a.size/13+a.base;
+      const tx=box?(box[0]+.5+u*(box[2]-1))/sheet.width:a.slot!=null?(a.slot+.01+u*.98)/6:(col+.005+u*.99)/2;
+      const ty=box?(box[1]+.5+v*(box[3]-1))/sheet.height:a.slot!=null?(.01+v*.98)/4:(row+.005+v*.99)/2;
+      batch.push(a.x+side,elevation,a.y-side,tx,ty,fade,.89,.91,.94,-1);
+    }
+    return fade;
+  }
+
+  stream(vertices) {
+    if(!vertices.length)return;
+    const gl=this.gl;
+    if(this.storage.length<vertices.length)this.storage=new Float32Array(2**Math.ceil(Math.log2(vertices.length)));
+    this.storage.set(vertices);
+    gl.bindBuffer(gl.ARRAY_BUFFER,this.dynamic);
+    gl.bufferData(gl.ARRAY_BUFFER,this.storage.subarray(0,vertices.length),gl.STREAM_DRAW);
+    this.drawBuffer(this.dynamic,vertices.length/10);
+  }
+  drawCharacters(batches) {
+    const gl=this.gl;
+    for(const [sheet,vertices] of batches) {
+      if(!vertices.length)continue;
+      let texture=this.atlases.get(sheet);
+      if(!texture) {
+        texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        for(const wrap of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,wrap,gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sheet);
+        this.atlases.set(sheet,texture);
+      } else gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.uniform2f(this.uniform.texel,1/sheet.width,1/sheet.height);
+      this.stream(vertices);
+    }
+  }
+  render(ctx,f,cam,hero,time,scene={},stations=[]) {
+    const gl=this.gl;
+    if(gl.isContextLost())return false;
+    if(this.floor!==f) {
+      for(const c of this.chunks.values()) gl.deleteBuffer(c.buffer);
+      this.courtLight.enter(f,scene);
+      this.chunks.clear();this.floor=f;this.realm=realms.indexOf(f.biome?.id);
+    }
+    const settings=scene.app?.data.settings || {};
+    this.simple=settings.lowQuality;
+    this.courtLight.bind(cam,time,settings);
+    this.action.collect(scene,hero,settings);
+    gl.uniform4fv(this.uniform.actionPosition,this.action.positions);
+    gl.uniform3fv(this.uniform.actionColor,this.action.colors);
+    const zoom=cam.zoom||1;
+    const resolution=settings.lowQuality ? 1 : (scene.app?.worldScale || 2);
+    if(this.canvas.width!==W*resolution) {
+      this.canvas.width=W*resolution;
+      this.canvas.height=H*resolution;
+    }
+    gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    this.marks.bind(scene,resolution);
+    gl.uniform4f(this.uniform.camera,cam.x,cam.y,zoom,0);
+    gl.uniform2f(this.uniform.shake,cam.shakeX||0,cam.shakeY||0);
+    gl.uniform4f(this.uniform.lamp,hero.x,1.4,hero.y,1+(scene.pelita||0)*.12);
+    const flames=f.torches||[];
+    const distance=t=>(t.x-hero.x)**2+(t.y-hero.y)**2;
+    const closest=[...flames].sort((a,b)=>distance(a)-distance(b)).slice(0,8);
+    const lights=this.lights;lights.fill(0);
+    const fireTime=settings.reducedMotion ? 0 : time;
+    const flow={};
+    const torchPower=1-.58*this.courtLight.weight;
+    closest.forEach((t,i)=>{
+      const gain=torchPower*Math.min(1,Math.max(0,(225-distance(t))/100));
+      flameResponse(scene,this.courtLight.lord,t.x+.5,t.y+.5,settings.reducedMotion,flow);
+      lights.set([t.x+.5+flow.lean*.48,1.75*flow.power,t.y+.5-flow.lean*.48,gain*flow.power*torchPulse(fireTime,t.x*2.371+t.y*5.183)],i*4);
+    });
+    gl.uniform4fv(this.uniform.fires,lights);
+    this.steady=!!settings.reducedMotion;
+    this.hiddenHero.clear();this.outline.length=0;
+    const batches=this.batches;
+    for(const pool of [batches,this.projected])for(const [sheet,vertices] of pool) {
+      if(!vertices.length)pool.delete(sheet);
+      else vertices.length=0;
+    }
+    for(const [sheet,vertices] of this.translucent){
+      if(!vertices.length)this.translucent.delete(sheet);
+      else vertices.length=0;
+    }
+    this.actors.length=0;
+    this.actors.push(hero);
+    this.shadows.length=0;
+    const radius=Math.ceil(28/zoom)+5;
+    const near=(x,z)=>Math.abs(x-z-cam.x+cam.y)*10*zoom<W/2+65 &&
+      Math.abs(x+z-cam.x-cam.y)*5*zoom<H/2+110;
+    for(const e of scene.enemies||[])if(!e.dead && near(e.x,e.y))this.actors.push(e);
+    for(let z=Math.max(0,Math.floor((cam.y-radius)/8)*8);z<Math.min(f.h,cam.y+radius);z+=8)
+      for(let x=Math.max(0,Math.floor((cam.x-radius)/8)*8);x<Math.min(f.w,cam.x+radius);x+=8) {
+        if(Math.abs(x-z-cam.x+cam.y)>W/(20*zoom)+9 ||
+           Math.abs(x+z+8-cam.x-cam.y)>H/(10*zoom)+17)continue;
+        const key=z*f.w+x;
+        let chunk=this.chunks.get(key);
+        if(!chunk) {
+          const m=new Mesh();
+          for(let j=z;j<Math.min(z+8,f.h);j++)for(let i=x;i<Math.min(x+8,f.w);i++) buildTile(m,f,i,j);
+          for(const prop of f.props||[]) {
+            if(prop.x<x || prop.x>=x+8 || prop.y<z || prop.y>=z+8)continue;
+            const kind=prop.kind==='pillar'?0:prop.kind==='banner'?1:3;
+            const slot=kind===3?(prop.kind==="urn"?2:5):null;
+            const size=kind===0?34:kind===1?23:15;
+            m.monuments.push({x:prop.x+.5,y:prop.y+.5,kind,slot,size,base:.04});
+          }
+          chunk={buffer:gl.createBuffer(),count:m.data.length/10,monuments:m.monuments};
+          gl.bindBuffer(gl.ARRAY_BUFFER,chunk.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.data),gl.STATIC_DRAW);this.chunks.set(key,chunk);
+        }
+        if(chunk.count)this.drawBuffer(chunk.buffer,chunk.count);
+        for(const a of chunk.monuments)if(near(a.x,a.y))this.drawMonument(a);
+      }
+    const m=this.mesh;m.data.length=0;
+    if(f.stairs && near(f.stairs.x,f.stairs.y)) {
+      const x=f.stairs.x+.5,y=f.stairs.y+.5;
+      if(this.candi.naturalWidth) {
+        this.drawMonument({x,y,kind:2,size:51,base:.04});
+        m.tier(x,.015,y,.85,.85,.84,.84,.05,0xf1a54d,16,.82);
+        m.tier(x,.066,y,.76,.76,.76,.76,.015,0x3c2928,16);
+        for(let i=0;i<8;i++) {
+          const a=i*Math.PI/4+fireTime*.37;
+          m.tier(x+.59*Math.cos(a),.09,y+.59*Math.sin(a),.071,.071,.012,.012,.08,0xffcd78,4,1);
+        }
+      } else gateway(m,x,y);
+    }
+    const halos=this.haloVertices;halos.length=0;
+    for(const e of scene.enemies||[]) {
+      if(e.dead || !near(e.x,e.y) || settings.lowQuality)continue;
+      if(e.type==='banaspati')fireHalo(halos,e.x,e.y,1.2*torchPulse(fireTime,e.x),1.08);
+      if(e.type==='hantu_jeruk_purut')fireHalo(halos,e.x,e.y,.52,1.25);
+    }
+    const fire=this.fireVertices;fire.length=0;
+    for(const t of flames)if(near(t.x,t.y)) {
+      const first=fire.length;
+      const x=t.x+.5,z=t.y+.5;
+      const court=this.courtLight;
+      const sculpted=court.contains(x,z) && court.bowls?.naturalWidth;
+      let lip=1.43,fade=0;
+      if(sculpted){
+        const base=f.tiles[t.y*f.w+t.x]===2?.76:.02;
+        const size=26;
+        fade=this.drawMonument({x,y:z,base,size,sheet:court.bowls,box:court.bowlBox});
+        lip=base+size*.91/13;
+      } else {
+        // Carved plinth and a dark bronze lip around the coals.
+        m.tier(x,0,z,.57,.57,.41,.41,.93,0x393033);
+        m.tier(x,.93,z,.44,.44,.26,.26,.24,0x594139,8);
+        m.tier(x,1.17,z,.26,.26,.48,.48,.21,0x4a2921,8);
+        m.tier(x,1.38,z,.49,.49,.49,.49,.05,0x91502a,8);
+        m.tier(x,1.43,z,.39,.39,.35,.35,.035,0xfa5511,8,.6);
+      }
+      const {lean:gust,power}=flameResponse(scene,court.lord,x,z,settings.reducedMotion,flow);
+      const seed=t.x*2.371+t.y*5.183, pulse=torchPulse(fireTime,seed)*power;
+
+      const heat=1-fade*.92;
+      flame(fire,x,z,lip,.73,1.59*pulse,fireTime,seed,heat,gust);
+      if(!settings.lowQuality) {
+        const lean=gust+.19*Math.sin(fireTime*3.3+seed);
+        flame(fire,x+.09,z-.09,lip+.01,.35,1.28*pulse,fireTime*1.21,seed+3,.86*heat,.23+lean);
+        flame(fire,x-.12,z+.12,lip+.01,.32,1.09*power*power/pulse,fireTime*.86,seed+6,.79*heat,-.22+lean);
+      }
+      if(this.courtLight.weight>0)for(let i=first+5;i<fire.length;i+=10)fire[i]=1;
+      if(!settings.lowQuality)fireHalo(halos,x+gust*.41,z-gust*.41,pulse*heat,lip+.49*power,this.courtLight.weight>.5?this.courtLight.info.fire:null);
+    }
+    if(scene.tirta && near(scene.tirta.x,scene.tirta.y)){
+      const {x,y}=scene.tirta, image=tirtaArt();
+      if(image){
+        const width=image.width/2;
+        this.drawMonument({x,y,base:.04,kind:0,size:24,sheet:image,
+          box:[scene.tirtaSpent?width:0,0,width,image.height]});
+      }else shrine(m,x,y,.8);
+      if(!scene.tirtaSpent && !settings.reducedMotion)fireHalo(halos,x,y,.45,.65,[.28,.81,.66]);
+    }
+    for(const e of scene.enemies||[])if(near(e.x,e.y)&&(!e.dead||e.deadT<35))this.addCharacter(m,batches,e,e.type,time);
+    for(const a of [...(scene.allies||[]),...(scene.decoys||[]),...stations])this.addCharacter(m,batches,a,a.art||a.kind||a.id,time);
+    for(const drop of scene.pickups||[])if(!drop.dead&&near(drop.x,drop.y)) {
+      if(batchReward(batches,drop,settings.reducedMotion)){
+        const color=parseInt(drop.color.slice(1),16);
+        if(drop.kind==='item')itemSeal(m,drop,color,fireTime);
+        if(!settings.reducedMotion && drop.kind!=='gold')
+          fireHalo(halos,drop.x,drop.y,drop.kind==='item'?.56:.28,.39,rgb(color));
+      }else treasure(m,drop,settings.reducedMotion ? 0 : time);
+    }
+
+    for(const stain of scene.fx?.decals || []) {
+      if(near(stain.x,stain.y))bloodStain(m,stain,settings.lowQuality);
+    }
+    for(const shot of scene.projectiles||[]) {
+      if(!shot.dead && near(shot.x,shot.y))missile(m,shot,settings.lowQuality || settings.reducedMotion);
+    }
+    for(const zone of scene.zones||[])groundSpell(m,zone,settings.reducedMotion?0:time,settings.lowQuality);
+    for(const effect of scene.combatVfx?.events || []) {
+      if(!near(effect.x,effect.y))continue;
+      if(effect.kind==='cone')fireFan(fire,effect,settings.lowQuality||settings.reducedMotion,settings.reducedMotion,halos);
+      else if(!settings.reducedMotion)spellVolume(m,effect,settings.lowQuality);
+    }
+    this.addCharacter(m,batches,hero,scene.char?.cls||'satria',time,true);
+    this.stream(m.data);
+    if(this.shadows.length) {
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      this.stream(this.shadows);
+      this.drawCharacters(this.projected);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+    this.drawCharacters(batches);
+    batchSorcery(this.translucent,scene);
+    if(fire.length || this.translucent.size) {
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      this.drawCharacters(this.translucent);
+      this.stream(fire);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+    if(!settings.reducedMotion)this.action.halos(halos);
+    if(halos.length) {
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      this.stream(halos);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+    if(this.outline.length) {
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.depthFunc(gl.GREATER);
+      this.drawCharacters(this.hiddenHero);
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+    if(this.realm>=0 && this.landscapes.naturalWidth) {
+      const w=this.landscapes.width/2,h=this.landscapes.height/2;
+      ctx.drawImage(this.landscapes,(this.realm%2)*w+2,Math.floor(this.realm/2)*h+2,w-4,h-4,
+        -24-Math.sin(cam.x*.04)*20,-24-Math.sin(cam.y*.04)*20,W+48,H+48);
+    } else if(this.sky.naturalWidth)ctx.drawImage(this.sky,-24-Math.sin(cam.x*.04)*20,-24-Math.sin(cam.y*.04)*20,W+48,H+48);
+    this.courtLight.backdrop(ctx,cam);
+    ctx.drawImage(this.canvas,0,0,W,H);
+    weather(ctx,this.courtLight.weight>.5?this.courtLight.info.weather:this.realm,cam,time,settings);
+    return true;
+  }
+}
+let renderer;
+export function templeRenderer() {
+  if(renderer!==undefined)return renderer;
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+  const gl=canvas.getContext('webgl',{alpha:true,antialias:false});
+  if(!gl || typeof gl.getShaderParameter!=='function')return renderer=null;
+  renderer=new TempleRenderer(canvas,gl);
+  canvas.addEventListener('webglcontextrestored',()=>{renderer=undefined;});
+  return renderer;
+}

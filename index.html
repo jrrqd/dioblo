@@ -4,8 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#08080c">
-<meta name="description" content="DIOBLO — Loka Kadhaton. Action-RPG roguelike berlatar mitologi Jawa.">
-<title>DIOBLO — Loka Kadhaton</title>
+<meta name="description" content="Pilih Satria, Pemburu, Dukun, atau Pesilat. Hadapi 26 makhluk legenda Nusantara dan taklukkan enam penjaga dalam RPG aksi langsung di browser.">
+<link rel="canonical" href="https://radr.nxtdev.xyz/gameradr/dioblo/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Game RADR">
+<meta property="og:locale" content="id_ID">
+<meta property="og:title" content="DIOBLO 1.5 — Loka Kadhaton">
+<meta property="og:description" content="Pilih Satria, Pemburu, Dukun, atau Pesilat. Hadapi 26 makhluk legenda Nusantara dan taklukkan enam penjaga dalam RPG aksi langsung di browser.">
+<meta property="og:url" content="https://radr.nxtdev.xyz/gameradr/dioblo/">
+<meta property="og:image" content="https://radr.nxtdev.xyz/gameradr/dioblo/assets/dioblo-15-pesilat-share.jpg">
+<meta property="og:image:secure_url" content="https://radr.nxtdev.xyz/gameradr/dioblo/assets/dioblo-15-pesilat-share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pesilat, Pemburu, dan Dukun di bawah candi Kadhaton dalam ilustrasi bergaya cukil kayu.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DIOBLO 1.5 — Loka Kadhaton">
+<meta name="twitter:description" content="Pilih Satria, Pemburu, Dukun, atau Pesilat. Hadapi 26 makhluk legenda Nusantara dan taklukkan enam penjaga dalam RPG aksi langsung di browser.">
+<meta name="twitter:image" content="https://radr.nxtdev.xyz/gameradr/dioblo/assets/dioblo-15-pesilat-share.jpg">
+<meta name="twitter:image:alt" content="Pesilat, Pemburu, dan Dukun di bawah candi Kadhaton dalam ilustrasi bergaya cukil kayu.">
+
+<script>
+  if(new URLSearchParams(location.search).get('rush')==='1'){
+    const preload=document.createElement('link');
+    preload.rel='preload';preload.as='image';preload.href='./assets/ui/six-guardians.webp';
+    preload.fetchPriority='high';document.head.append(preload);
+  }
+</script>
+<title>DIOBLO 1.5 — Loka Kadhaton</title>
 <style>
   :root { color-scheme: dark; }
 
@@ -37,30 +63,13 @@
 
   #screen {
     display: block;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
+    image-rendering: auto;
     background: #08080c;
     box-shadow:
       0 0 0 2px #1c1a22,
       0 0 40px rgba(0, 0, 0, 0.9),
       0 0 120px rgba(80, 50, 20, 0.10);
     cursor: crosshair;
-  }
-
-  /* Faint scanlines + vignette so the frame reads as an old display. */
-  #wrap::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    background:
-      repeating-linear-gradient(to bottom,
-        rgba(0, 0, 0, 0.16) 0px,
-        rgba(0, 0, 0, 0.16) 1px,
-        transparent 1px,
-        transparent 3px),
-      radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
-    mix-blend-mode: multiply;
   }
 
   #boot {
@@ -90,7 +99,7 @@
     overflow: auto;
   }
 </style>
-<link rel="stylesheet" href="./interface.css">
+<link rel="stylesheet" href="./interface.css?v=73b58ea347">
 </head>
 <body>
 <div id="wrap">
@@ -98,6 +107,117 @@
 </div>
 <div id="boot">MEMBUKA KADHATON…</div>
 
+<script type="importmap">
+{
+  "imports": {
+    "./src/action-light.js": "./src/action-light.js?v=3e7312f602",
+    "./src/actor-metadata.js": "./src/actor-metadata.js?v=89e275f9aa",
+    "./src/art.js": "./src/art.js?v=2a3df4e327",
+    "./src/attack-guide.js": "./src/attack-guide.js?v=fc2a0668af",
+    "./src/audio/ensemble.js": "./src/audio/ensemble.js?v=8adfaf7339",
+    "./src/audio/lords.js": "./src/audio/lords.js?v=728464a7ab",
+    "./src/audio/pesilat.js": "./src/audio/pesilat.js?v=266af1d9d7",
+    "./src/audio/score.js": "./src/audio/score.js?v=4bf7f84c3f",
+    "./src/audio/wilds.js": "./src/audio/wilds.js?v=04dda0b59e",
+    "./src/audio.js": "./src/audio.js?v=0fb0661935",
+    "./src/bestiary.js": "./src/bestiary.js?v=e47464480a",
+    "./src/boss-court.js": "./src/boss-court.js?v=9edd50ac8a",
+    "./src/boss-fight.js": "./src/boss-fight.js?v=9031696482",
+    "./src/boss-moves.js": "./src/boss-moves.js?v=9a7bcdb332",
+    "./src/boss-patterns.js": "./src/boss-patterns.js?v=c5b2f85a83",
+    "./src/boss-presentation.js": "./src/boss-presentation.js?v=03e48b528d",
+    "./src/boss-relics.js": "./src/boss-relics.js?v=83e32e7633",
+    "./src/boss-warning.js": "./src/boss-warning.js?v=0c9ffbb2b5",
+    "./src/character-boost.js": "./src/character-boost.js?v=4381073613",
+    "./src/classes.js": "./src/classes.js?v=a138b1f058",
+    "./src/collision.js": "./src/collision.js?v=5eee26d4c6",
+    "./src/combat-hud.js": "./src/combat-hud.js?v=5678564dd7",
+    "./src/combat-vfx.js": "./src/combat-vfx.js?v=fe6d2b659c",
+    "./src/config.js": "./src/config.js?v=2a6e2fdc25",
+    "./src/court-canvas.js": "./src/court-canvas.js?v=524823cafe",
+    "./src/court-plan.js": "./src/court-plan.js?v=dff27d07ef",
+    "./src/creature-attacks.js": "./src/creature-attacks.js?v=38d7dd174a",
+    "./src/creature-pack.js": "./src/creature-pack.js?v=31d6b7b35f",
+    "./src/creature-tactics.js": "./src/creature-tactics.js?v=30ac53522a",
+    "./src/data/biomes.js": "./src/data/biomes.js?v=8dd50b5c61",
+    "./src/data/blessings.js": "./src/data/blessings.js?v=99dbe5f8d3",
+    "./src/data/flavor.js": "./src/data/flavor.js?v=e378239901",
+    "./src/data/items.js": "./src/data/items.js?v=1c1eaa5f56",
+    "./src/data/lore.js": "./src/data/lore.js?v=e7e6d5da7d",
+    "./src/data/monsters.js": "./src/data/monsters.js?v=9e719e40f0",
+    "./src/data/skills_text.js": "./src/data/skills_text.js?v=16b91c7707",
+    "./src/diag.js": "./src/diag.js?v=3fee1688e3",
+    "./src/drill-footwork.js": "./src/drill-footwork.js?v=e9c505137b",
+    "./src/dungeon-effects.js": "./src/dungeon-effects.js?v=e21bac7460",
+    "./src/dungeon.js": "./src/dungeon.js?v=1d3463513c",
+    "./src/encounter.js": "./src/encounter.js?v=70ade09531",
+    "./src/entities/enemy.js": "./src/entities/enemy.js?v=3b76bf2d11",
+    "./src/entities/pickup.js": "./src/entities/pickup.js?v=2efffd1aa0",
+    "./src/entities/player.js": "./src/entities/player.js?v=c90facca39",
+    "./src/entities/projectile.js": "./src/entities/projectile.js?v=36197a91b3",
+    "./src/environment.js": "./src/environment.js?v=80714bb62e",
+    "./src/field-guide.js": "./src/field-guide.js?v=b2553fb98b",
+    "./src/fire.js": "./src/fire.js?v=e491f09793",
+    "./src/floor-chart.js": "./src/floor-chart.js?v=3d63bc2a02",
+    "./src/floor-marks.js": "./src/floor-marks.js?v=62f0cbbb82",
+    "./src/fx.js": "./src/fx.js?v=8acfdc4282",
+    "./src/gamepad.js": "./src/gamepad.js?v=bc918c67e7",
+    "./src/gfx.js": "./src/gfx.js?v=ec8410afa7",
+    "./src/guardian-farewell.js": "./src/guardian-farewell.js?v=764bed3feb",
+    "./src/guardian-run-view.js": "./src/guardian-run-view.js?v=6f64b0dd83",
+    "./src/guardian-run.js": "./src/guardian-run.js?v=df86946aab",
+    "./src/hero-frames.js": "./src/hero-frames.js?v=92f4271945",
+    "./src/hero-motion.js": "./src/hero-motion.js?v=b7b7393729",
+    "./src/hero-portraits.js": "./src/hero-portraits.js?v=5ed60d062a",
+    "./src/hud-metal.js": "./src/hud-metal.js?v=6d5dfba804",
+    "./src/i18n.js": "./src/i18n.js?v=1c780f7975",
+    "./src/input.js": "./src/input.js?v=c18fcfadcd",
+    "./src/interface.js": "./src/interface.js?v=69076cd6f7",
+    "./src/intro-manifest.js": "./src/intro-manifest.js?v=93c5d89136",
+    "./src/inventory-view.js": "./src/inventory-view.js?v=71093494e5",
+    "./src/iso.js": "./src/iso.js?v=5699dad0bd",
+    "./src/items.js": "./src/items.js?v=03bab3f2db",
+    "./src/lighting.js": "./src/lighting.js?v=6181b40a96",
+    "./src/locales/en.js": "./src/locales/en.js?v=80058a8ff9",
+    "./src/main.js": "./src/main.js?v=7dee2c6b2e",
+    "./src/monster-motion.js": "./src/monster-motion.js?v=75c08c9d5f",
+    "./src/motion-frames.js": "./src/motion-frames.js?v=4844186cff",
+    "./src/navigation-icons.js": "./src/navigation-icons.js?v=5d1e9542e5",
+    "./src/nusantara-art.js": "./src/nusantara-art.js?v=e3fdb376f4",
+    "./src/painted.js": "./src/painted.js?v=2438bfb382",
+    "./src/pathing.js": "./src/pathing.js?v=1da68e3b9d",
+    "./src/perf.js": "./src/perf.js?v=3462eb89a4",
+    "./src/pesilat-hud.js": "./src/pesilat-hud.js?v=3ab496d573",
+    "./src/pesilat-vfx.js": "./src/pesilat-vfx.js?v=bf3d41df81",
+    "./src/pesilat.js": "./src/pesilat.js?v=508393ecde",
+    "./src/plain-item.js": "./src/plain-item.js?v=db2e93bd18",
+    "./src/portrait-gallery.js": "./src/portrait-gallery.js?v=cf0f84c759",
+    "./src/practice-heroes.js": "./src/practice-heroes.js?v=c16561b72f",
+    "./src/practice.js": "./src/practice.js?v=6ee377ee46",
+    "./src/pursuit.js": "./src/pursuit.js?v=9f3562c8c8",
+    "./src/realm-weather.js": "./src/realm-weather.js?v=d67e6bd472",
+    "./src/reward-art.js": "./src/reward-art.js?v=2a02d07c63",
+    "./src/run-upgrades.js": "./src/run-upgrades.js?v=53eaceb0af",
+    "./src/save.js": "./src/save.js?v=87d3afdc28",
+    "./src/scenes/classSelect.js": "./src/scenes/classSelect.js?v=1b8d71cded",
+    "./src/scenes/credits.js": "./src/scenes/credits.js?v=03614a256f",
+    "./src/scenes/game.js": "./src/scenes/game.js?v=992520eac9",
+    "./src/scenes/hub.js": "./src/scenes/hub.js?v=b11c05a05d",
+    "./src/scenes/intro.js": "./src/scenes/intro.js?v=8c28bca816",
+    "./src/scenes/loading.js": "./src/scenes/loading.js?v=b246712515",
+    "./src/scenes/menu-art.js": "./src/scenes/menu-art.js?v=a50b84cfba",
+    "./src/scenes/title.js": "./src/scenes/title.js?v=606768e02d",
+    "./src/shot.js": "./src/shot.js?v=a4e1e1e612",
+    "./src/skills.js": "./src/skills.js?v=ff6af66963",
+    "./src/sorcery.js": "./src/sorcery.js?v=17eaa5fabe",
+    "./src/stonework.js": "./src/stonework.js?v=246396b9cc",
+    "./src/temple-renderer.js": "./src/temple-renderer.js?v=769046e914",
+    "./src/tirta.js": "./src/tirta.js?v=c532b24acb",
+    "./src/ui.js": "./src/ui.js?v=0f3fad2e26",
+    "./src/vital-orbs.js": "./src/vital-orbs.js?v=bc3615eb82"
+  }
+}
+</script>
 <script type="module">
   // The boot banner is removed once the module graph has loaded, so a blank
   // screen always means something actually failed.

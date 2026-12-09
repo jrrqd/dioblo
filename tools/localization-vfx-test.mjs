@@ -18,4 +18,4 @@ g.useSkill(g.player,SKILLS.sabuk_angin,1);assert.equal(g.combatVfx.events.at(-1)
 const effects=new CombatVfx();for(let i=0;i<200;i++)effects.emit('ring',1,1);assert.equal(effects.events.length,40);
 let lights=0;effects.addLights({add:()=>lights++},g.cam,{reducedMotion:true});assert.equal(lights,0);
 effects.update(1);assert.equal(effects.events.length,0);
-console.log('Localization/VFX passed: both locales, saved language, all 14 lore entries, exact area radii, unchanged resources, bounded events and reduced motion.');
+console.log('Localization/VFX passed: both locales, saved language, all '+Object.keys(CODEX).length+' lore entries, exact area radii, unchanged resources, bounded events and reduced motion.');

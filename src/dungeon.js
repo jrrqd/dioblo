@@ -1,11 +1,12 @@
+import { attachCourt } from './court-plan.js';
 // DIOBLO — Loka Kadhaton · dungeon floor generator.
 //
 // Floors are carved rooms-and-corridors in solid stone, Diablo-style, rather
 // than a grid maze. The generator is seeded so a floor can be regenerated
 // exactly, which is what makes the verifier in tools/verify_gen.mjs possible.
 
-import { biomeFor, floorKind, lordFor } from './data/biomes.js';
-import { MONSTERS, CHAMPION_POOL, CHAMPION_TITLES } from './data/monsters.js';
+import { biomeFor, floorKind, lordFor, DEBUTS } from './data/biomes.js';
+import { MONSTERS } from './data/monsters.js';
 
 export const VOID = 0;
 export const FLOOR = 1;
@@ -25,6 +26,20 @@ export function mulberry32(seed) {
   };
 }
 
+// Each digit is a position on a three-by-three plan, numbered left to
+// right from the north. Paths sharing a digit meet in the same chamber.
+// The first digit marks the gate. Other floors retain freeform generation.
+const plans = {
+  1: ['pendapa', '741', '345', '30125'],
+  2: ['pekuburan', '03678521', '147', '01'],
+  4: ['beringin', '630125876', '34'],
+  5: ['benteng', '678', '63012', '852', '741'],
+  8: ['kaldera', '76301', '78521'],
+  9: ['kepundan', '345', '30125', '36785'],
+  15: ['pelinggih', '741', '678', '630', '852', '012', '345'],
+};
+const introduced = new Map(Object.entries(DEBUTS).map(([d,id]) => [id,Number(d)]));
+
 export function generateFloor(depth, seed) {
   const rng = mulberry32(seed >>> 0);
   // Seeded stand-ins for config's randInt/choice. Those use Math.random, so
@@ -43,7 +58,29 @@ export function generateFloor(depth, seed) {
 
   // ── 1. place rooms ───────────────────────────────────────────────────────
   const rooms = [];
-  const attempts = 90;
+  const plan = plans[depth];
+  const nodes = new Map();
+  if (plan) {
+    const mirror = rng() < .5, turn = ri(0, 3);
+    for (const path of plan.slice(1)) {
+      for (const key of path) {
+        if (nodes.has(key)) continue;
+        let col = Number(key)%3, row = Math.floor(Number(key)/3);
+        if (mirror) col = 2-col;
+        for (let i=0; i<turn; i++) [col,row] = [2-row,col];
+        const cx = Math.floor(6 + col*(size-13)/2);
+        const cy = Math.floor(6 + row*(size-13)/2);
+        const round = [4,5,8,9].includes(depth);
+        const halfW = depth===2 ? 3 : key==='4' || kind==='lord' ? 5 : ri(4,5);
+        const halfH = depth===2 ? 5 : kind==='lord' ? 5 : ri(3,5);
+        const room = {cx,cy,x:cx-halfW,y:cy-halfH,w:2*halfW+1,h:2*halfH+1,
+          role:'normal', cut:round ? ri(2,3) : 0};
+        rooms.push(room);
+        nodes.set(key,room);
+      }
+    }
+  }
+  const attempts = plan ? 0 : 90;
   for (let i = 0; i < attempts && rooms.length < 14; i++) {
     const rw = ri(8, 13);
     const rh = ri(7, 11);
@@ -70,7 +107,10 @@ export function generateFloor(depth, seed) {
   // ── 2. carve rooms ───────────────────────────────────────────────────────
   for (const r of rooms) {
     for (let y = r.y; y < r.y + r.h; y++) {
-      for (let x = r.x; x < r.x + r.w; x++) tiles[idx(x, y)] = FLOOR;
+      for (let x = r.x; x < r.x + r.w; x++) {
+        if (r.cut && Math.abs(x-r.cx)+Math.abs(y-r.cy) > (r.w+r.h)/2-1-r.cut) continue;
+        tiles[idx(x, y)] = FLOOR;
+      }
     }
   }
 
@@ -91,15 +131,32 @@ export function generateFloor(depth, seed) {
     else { carveV(a.cy, b.cy, a.cx); carveH(a.cx, b.cx, b.cy); }
   };
 
-  for (let i = 1; i < sorted.length; i++) connect(sorted[i - 1], sorted[i]);
+  if (plan) {
+    for (const path of plan.slice(1)) {
+      for (let i=1; i<path.length; i++) connect(nodes.get(path[i-1]),nodes.get(path[i]));
+    }
+    // A seeded shortcut changes the route without cutting across the caldera.
+    if (depth !== 8 && rng() < .5) {
+      const edges = ['01','12','34','45','67','78','03','14','25','36','47','58']
+        .filter(([a,b]) => nodes.has(a) && nodes.has(b) &&
+          !plan.slice(1).some(path => path.includes(a+b) || path.includes(b+a)));
+      if (edges.length) {
+        const [a,b] = ch(edges);
+        connect(nodes.get(a),nodes.get(b));
+      }
+    }
+  } else {
+    for (let i = 1; i < sorted.length; i++) connect(sorted[i - 1], sorted[i]);
 
-  // Extra edges make loops. A pure tree forces constant backtracking and the
-  // floor stops feeling like a dungeon and starts feeling like a maze.
-  const extra = 2 + Math.floor(rng() * 3);
-  for (let i = 0; i < extra; i++) {
-    const a = rooms[ri(0, rooms.length - 1)];
-    const b = rooms[ri(0, rooms.length - 1)];
-    if (a !== b) connect(a, b);
+    // Extra edges make loops. A pure tree forces constant backtracking and the
+    // floor stops feeling like a dungeon and starts feeling like a maze.
+    const extra = 2 + Math.floor(rng() * 3);
+    for (let i = 0; i < extra; i++) {
+      const a = rooms[ri(0, rooms.length - 1)];
+      const b = rooms[ri(0, rooms.length - 1)];
+      if (a !== b) connect(a, b);
+    }
+
   }
 
   // Corridors are carved three tiles wide, including their elbows.
@@ -145,101 +202,119 @@ export function generateFloor(depth, seed) {
   const props = [];
   const torches = [];
 
-  const available = biome.pool.filter(([id]) => {
+  const pool = biome.pool.filter(([id]) => {
     const m = MONSTERS[id];
-    return m && depth >= (TIER_DEPTH[m.tier] || 1);
-  });
-  const pool = available.length ? available : biome.pool;
+    return m && depth >= (TIER_DEPTH[m.tier] || 1) && depth >= (introduced.get(id) || 1);
+  }).flatMap(([id,weight]) => Array(weight).fill(id));
 
+  // Reserve landmarks before rolling packs. Sampling without replacement
+  // keeps loot visible and prevents enemies stacking at the mouth of a room.
+  const occupied = new Uint8Array(w*h);
+  const reserve = (x,y) => {
+    occupied[idx(x,y)] = 1;
+    return {x,y};
+  };
+  reserve(entrance.cx,entrance.cy);
+  const stairs = reserve(boss.cx,boss.cy+(kind==='lord' ? 2 : 0));
+  const treasure = rooms.find(r => r.role==='treasure');
+  if (treasure) items.push({...reserve(treasure.cx,treasure.cy),base:'chest',ilvl:depth,chest:true});
+  if (kind==='lord') {
+    monsters.push({...reserve(boss.cx,boss.cy),type:lordFor(depth),champion:false,lord:true});
+  } else if (kind==='champion') {
+    monsters.push({...reserve(boss.cx+1,boss.cy),type:ch(pool),champion:true});
+  }
+  const chambers = rooms.slice(1).sort((a,b)=>dist[idx(a.cx,a.cy)]-dist[idx(b.cx,b.cy)]);
+  const spaces = new Map();
   for (const r of rooms) {
-    if (r.role === 'entrance') continue;
-    const count = ri(biome.count[0], biome.count[1]);
-    for (let i = 0; i < count; i++) {
-      const [typeId] = pool[ri(0, pool.length - 1)];
-      const m = MONSTERS[typeId];
-      if (!m) continue;
-      // Champions appear from depth 3 and are rarer as depth climbs.
-      const champChance = depth < 3 ? 0 : Math.min(0.16, 0.02 + depth * 0.004);
-      monsters.push({
-        x: r.x + ri(0, r.w - 1),
-        y: r.y + ri(0, r.h - 1),
-        type: typeId,
-        champion: rng() < champChance ? true : false,
-      });
+    const cells = [];
+    for (let y=r.y; y<r.y+r.h; y++) for (let x=r.x; x<r.x+r.w; x++) {
+      const i = idx(x,y);
+      if (tiles[i]===FLOOR && !occupied[i] && (r===entrance || dist[i]>=8)) cells.push(i);
+    }
+    spaces.set(r,cells);
+  }
+  function take(r) {
+    const cells = spaces.get(r);
+    if (!cells.length) return null;
+    const at = ri(0,cells.length-1), i = cells[at];
+    cells[at] = cells[cells.length-1];
+    cells.pop();
+    return {x:i%w,y:Math.floor(i/w)};
+  }
+  const chance = depth<3 ? 0 : Math.min(.16,.02+depth*.004);
+  for (const r of chambers) {
+    const count = r===boss && kind==='lord' ? 2 : ri(...biome.count);
+    for (let i=0; i<count; i++) {
+      const spot = take(r);
+      if (!spot) break;
+      const debut = r===chambers[0] && i===0 && DEBUTS[depth];
+      monsters.push({...spot,type:debut || ch(pool),champion:!debut && rng()<chance});
     }
   }
-
-  // The lord floor gets its boss in the boss room.
-  if (kind === 'lord') {
-    const bossId = lordFor(depth);
-    monsters.push({ x: boss.cx, y: boss.cy, type: bossId, champion: false, lord: true });
-  } else if (kind === 'champion') {
-    // A named champion guards the treasure room.
-    const t = rooms.find((r) => r.role === 'treasure') || boss;
-    const pick = pool[ri(0, pool.length - 1)];
-    monsters.push({ x: t.cx, y: t.cy, type: pick[0], champion: true });
+  for (let i=0; i<2+Math.floor(depth*.35); i++) {
+    const spot = take(ch(chambers));
+    if (spot) items.push({...spot,base:'loot',ilvl:depth});
   }
-
-  // Loot
-  const treasureRoom = rooms.find((r) => r.role === 'treasure');
-  if (treasureRoom) {
-    items.push({ x: treasureRoom.cx, y: treasureRoom.cy, base: 'chest', ilvl: depth, chest: true });
-  }
-  const loose = 2 + Math.floor(depth * 0.35);
-  for (let i = 0; i < loose; i++) {
-    const r = rooms[ri(0, rooms.length - 1)];
-    if (r.role === 'entrance') continue;
-    items.push({ x: r.x + ri(0, r.w - 1), y: r.y + ri(0, r.h - 1), base: 'loot', ilvl: depth });
-  }
-
-  // Props and torches
   for (const r of rooms) {
-    for (let i = 0; i < 3; i++) {
-      if (rng() > 0.35) continue;
-      props.push({
-        x: r.x + ri(0, r.w - 1),
-        y: r.y + ri(0, r.h - 1),
-        kind: biome.props[ri(0, biome.props.length - 1)],
-      });
+    for (let i=0; i<3; i++) {
+      if (rng()>.35) continue;
+      const spot = take(r);
+      if (spot) props.push({...spot,kind:ch(biome.props)});
     }
-    // Wall torches along the room's northern edge.
-    for (let x = r.x; x < r.x + r.w; x++) {
-      if (rng() > biome.wallTorch) continue;
-      torches.push({ x, y: r.y - 1 });
+    for (let x=r.x; x<r.x+r.w; x++) {
+      if (rng()>biome.wallTorch) continue;
+      let y = r.y;
+      while (y<r.cy && !isFloor(x,y)) y++;
+      if (tiles[idx(x,y-1)]===WALL) torches.push({x,y:y-1});
     }
   }
 
-  const stairsRoom = kind === 'lord' ? boss : rooms.find((r) => r.role === 'boss') || boss;
+  // Frame the entry with fire, leaving connecting corridors clear.
+  for (const side of [0,1]) {
+    for (const offset of [0,-1,1,-2,2]) {
+      const x=side ? entrance.x-1 : entrance.cx+offset;
+      const y=side ? entrance.cy+offset : entrance.y-1;
+      if(tiles[y*w+x]!==2)continue;
+      if(!torches.some(t=>Math.abs(t.x-x)+Math.abs(t.y-y)<3))torches.push({x,y});
+      break;
+    }
+  }
 
-  return {
+
+  const floor={
     depth, seed: seed >>> 0, w, h, tiles,
-    rooms, biome, kind,
+    rooms, biome, kind, layout: plan?.[0] || 'ruins',
     entrance: { x: entrance.cx, y: entrance.cy },
-    stairs: { x: stairsRoom.cx, y: stairsRoom.cy },
+    stairs,
     monsters, items, props, torches,
     dist,
   };
+  if(kind==='lord'){
+    attachCourt(floor);
+    floor.dist=bfsDistances(floor.tiles,floor.w,floor.h,floor.entrance.x,floor.entrance.y);
+  }
+  return floor;
 }
 
 // Breadth-first distance from a start tile across floor tiles.
 export function bfsDistances(tiles, w, h, sx, sy) {
   const dist = new Int32Array(w * h).fill(-1);
   if (sx < 0 || sy < 0 || sx >= w || sy >= h) return dist;
-  const q = [sy * w + sx];
+  const q = new Int32Array(w*h);
+  q[0] = sy*w+sx;
   dist[q[0]] = 0;
-  let head = 0;
-  while (head < q.length) {
-    const cur = q[head++];
-    const x = cur % w, y = (cur - x) / w;
-    const d = dist[cur] + 1;
-    const nb = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
-    for (const [nx, ny] of nb) {
-      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-      const ni = ny * w + nx;
-      if (tiles[ni] !== FLOOR || dist[ni] !== -1) continue;
-      dist[ni] = d;
-      q.push(ni);
-    }
+  let head = 0, tail = 1;
+  function visit(i,d) {
+    if (tiles[i]!==FLOOR || dist[i]!==-1) return;
+    dist[i] = d;
+    q[tail++] = i;
+  }
+  while (head<tail) {
+    const cur = q[head++], x = cur%w, d = dist[cur]+1;
+    if (x>0) visit(cur-1,d);
+    if (x<w-1) visit(cur+1,d);
+    if (cur>=w) visit(cur-w,d);
+    if (cur<tiles.length-w) visit(cur+w,d);
   }
   return dist;
 }

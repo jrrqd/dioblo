@@ -1,3 +1,6 @@
+import { warmHero } from '../hero-motion.js';
+import { getLanguage } from '../i18n.js';
+import { templeRenderer } from '../temple-renderer.js';
 import { torchAtmosphere } from '../environment.js';
 // DIOBLO — Loka Kadhaton · the Kraton hub.
 //
@@ -48,7 +51,7 @@ const STATIONS = [
   { id: 'meditasi', art: 'gema', x: 15.5, y: 16.5, label: 'Meditasi' },
 ];
 
-function buildHub() {
+export function buildHub() {
   const w = 26, h = 22;
   const tiles = new Uint8Array(w * h).fill(WALL);
   for (let y = 2; y < h - 2; y++) {
@@ -66,7 +69,8 @@ function buildHub() {
   for (let y = 19; y < 21; y++) {
     for (let x = 20; x < 24; x++) tiles[y * w + x] = FLOOR;
   }
-  return { w, h, tiles, pillars };
+  const torches = [[4,4],[21,4],[4,17],[21,17],[12,3]].map(([x,y])=>({x,y}));
+  return { w, h, tiles, pillars, torches, stairs: {x:22,y:19} };
 }
 
 export class Hub {
@@ -91,10 +95,14 @@ export class Hub {
     const spawn = this.hubFloorAt(12, 12);
     this.px = spawn.x;
     this.py = spawn.y;
+    this.cam.x = this.px;
+    this.cam.y = this.py;
     this.faceX = 0;
     this.faceY = 1;
     this.anim = 'idle';
     this.frame = 0;
+    this.stride=0;
+    this.heroReady=warmHero(this.char.cls,this.char.gender);
     this.animT = 0;
 
     this.panel = null;
@@ -136,6 +144,8 @@ export class Hub {
 
     if (this.panel === 'gema' && this.app.interface?.available) {
       if(input.pressed('menu') || input.pressed('interact'))this.closePanel();
+      else if(input.pressed('up') || input.pressed('left'))this.app.interface.archive?.turn(-1);
+      else if(input.pressed('down') || input.pressed('right'))this.app.interface.archive?.turn(1);
       this.fx.update();return;
     }
     if (this.panel) {
@@ -145,6 +155,18 @@ export class Hub {
       return;
     }
 
+    if (input.pressed('menu') || (input.clicked && input.mouse.x < 90 && input.mouse.y > H-22)) {
+      this.app.persist();
+      this.app.go('title');
+      return;
+    }
+    if (input.clicked) {
+      const station=this.stationAt(input.mouse);
+      if(station) {
+        this.openPanel(station.id);
+        return;
+      }
+    }
     // Movement.
     const mv = input.moveVector();
     let wx = 0, wy = 0;
@@ -156,8 +178,10 @@ export class Hub {
       wx /= len; wy /= len;
       this.faceX = wx; this.faceY = wy;
     }
-    const speed = 3.2;
+    const speed = 3.2 * (mv.strength ?? 1);
+    const x=this.px,y=this.py;
     this.move(wx * speed * dt, wy * speed * dt);
+    this.stride=(this.stride+2.85*Math.hypot(this.px-x,this.py-y))%4;
     this.anim = (wx || wy) ? 'walk' : 'idle';
     this.animT += dt * 60;
     this.frame = Math.floor(this.animT / 9) % 4;
@@ -181,6 +205,20 @@ export class Hub {
     this.py = ent.y;
   }
 
+  stationAt(mouse) {
+    if(!mouse.inside)return null;
+    let nearest=null,score=Infinity;
+    for(const s of STATIONS) {
+      const p=this.cam.project(s.x,s.y);
+      const top=p.y+(this.labelTops?.get(s) ?? -36);
+      const dx=Math.abs(mouse.x-p.x);
+      if(dx<=textWidth(s.label,LABEL_SIZE)/2+5 && mouse.y>=top-2 && mouse.y<=top+LABEL_H+2)return s;
+      const distance=Math.hypot(dx,mouse.y-p.y+14);
+      if(distance<14 && distance<score){nearest=s;score=distance;}
+    }
+    return nearest;
+  }
+
   nearestStation() {
     let best = null, bestD = 1.9;
     for (const s of STATIONS) {
@@ -197,6 +235,7 @@ export class Hub {
     if (id === 'meditasi') {
       const stats = charStats(this.char);
       this.char.hp = stats.maxHp; this.char.mana = stats.maxMana;
+      this.char.hasSavedVitals=false;
       this.app.persist();
     }
     this.buttons = [];
@@ -254,7 +293,14 @@ export class Hub {
   // ── draw ─────────────────────────────────────────────────────────────────
 
   draw(ctx) {
-    this.drawWorld(ctx);
+    this.hoverStation=this.stationAt(this.app.input.mouse);
+    const hero = {x:this.px,y:this.py,faceX:this.faceX,faceY:this.faceY,frame:this.frame,anim:this.anim,animT:this.animT,stride:this.stride,game:this};
+    const gpu = templeRenderer();
+    if (gpu?.render(ctx,this.hub,this.cam,hero,this.t,this,STATIONS)) {
+      this.rendererName = 'WebGL';
+      this.labelTops ||= placeLabels(STATIONS,s=>this.cam.project(s.x,s.y));
+      for (const station of STATIONS) this.drawStationLabel(ctx,this.cam.project(station.x,station.y),station);
+    } else this.drawWorld(ctx);
     this.drawHud(ctx);
     if (this.panel) this.drawPanel(ctx);
   }
@@ -390,13 +436,21 @@ export class Hub {
   drawNpc(ctx, p, s) {
     drawFootShadow(ctx, s.art, p.x, p.y);
     drawCell(ctx, s.art, 'idle', Math.floor(this.t * 5) % FRAMES, p.x, p.y, false);
+    this.drawStationLabel(ctx,p,s);
+  }
+
+  drawStationLabel(ctx,p,s) {
     const label = s.label;
     const w = textWidth(label, LABEL_SIZE) + 6;
     const off = this.labelTops ? this.labelTops.get(s) : null;
     const top = off != null ? p.y + off : p.y - 36;
-    ctx.fillStyle = 'rgba(8,7,6,0.88)';
-    ctx.fillRect(p.x - w / 2, top, w, LABEL_H);
-    text(ctx, label, p.x, top + 2, '#c8a03c', { size: LABEL_SIZE, align: 'center' });
+    const active=this.hoverStation===s || this.nearestStation()===s;
+    const gate=s.id==='pintujelajah';
+    ctx.fillStyle=active?'#5b3a1df5':'#061116eb';
+    ctx.fillRect(p.x-w/2-2,top,w+4,LABEL_H);
+    ctx.fillStyle=active || gate?'#f3cb7a':'#8d7553';
+    ctx.fillRect(p.x-w/2-2,top+LABEL_H-.5,w+4,.5);
+    text(ctx, label, p.x, top + 1.5, active || gate?'#ffe0a1':'#e5d4b5', { size: LABEL_SIZE, align: 'center' });
   }
 
   drawGate(ctx, p) {
@@ -419,37 +473,31 @@ export class Hub {
     const frame = Math.floor(this.animT / (ANIM_TICKS[this.anim] || 10)) % FRAMES;
     const wantLeft = this.faceX < -0.05;
     const flip = (FACES[cls.art] || 'right') === 'right' ? wantLeft : !wantLeft;
-    drawCell(ctx, cls.art, this.anim, frame, p.x, p.y, flip);
+    drawCell(ctx,cls.art,this.anim,frame,p.x,p.y,flip,{x:this.faceX,y:this.faceY},this);
   }
 
   drawHud(ctx) {
     const ch = this.char;
-    // Title bar.
-    ctx.fillStyle = 'rgba(8,7,6,0.8)';
-    ctx.fillRect(0, 0, W, 14);
-    text(ctx, 'KRATON', 6, 3, '#c8a03c', { size: 9, weight: 'bold' });
-    text(ctx, ch.name + '  ·  ' + (CLASSES[ch.cls].name) + '  ·  Level ' + ch.level, W / 2, 3, '#cfc4a0', { size: 8, align: 'center' });
-    text(ctx, (ch.gold || 0) + ' Koin', W - 6, 3, '#e0b93c', { size: 8, align: 'right' });
-
-    // Vitals.
-    const hpPct = ch.hp / Math.max(1, charMaxHp(ch));
-    bar(ctx, 6, 18, 90, 5, hpPct, '#b02a20');
-    text(ctx, Math.ceil(ch.hp) + '/' + charMaxHp(ch), 100, 16, '#cfc4a0', { size: 8 });
-    const mpPct = ch.mana / Math.max(1, charMaxMana(ch));
-    bar(ctx, 6, 26, 90, 5, mpPct, '#2a5a8a');
-    text(ctx, Math.ceil(ch.mana) + '/' + charMaxMana(ch), 100, 24, '#9fc4e0', { size: 8 });
-
-    // Interaction prompt.
-    const near = this.nearestStation();
-    if (near) {
-      const hint = near.id === 'meditasi' ? 'Meditasi' : 'Bicara dengan ' + near.label;
-      const w = textWidth(hint, 9) + 18;
-      ctx.fillStyle = 'rgba(8,7,6,0.85)';
-      ctx.fillRect(W / 2 - w / 2, H - 26, w, 14);
-      ctx.fillStyle = '#6b5a2c';
-      ctx.fillRect(W / 2 - w / 2, H - 26, w, 1);
-      text(ctx, '[F] ' + hint, W / 2, H - 23, '#f0d070', { size: 9, align: 'center' });
-    }
+    const en=getLanguage()==='en', pad=this.app.input.gamepadActive;
+    const gradient=ctx.createLinearGradient(0,0,0,42);
+    gradient.addColorStop(0,'#03090ef0');
+    gradient.addColorStop(1,'#03090e00');
+    ctx.fillStyle=gradient;
+    ctx.fillRect(0,0,W,42);
+    text(ctx,'KRATON',W/2,6,'#ffdfa1',{size:13,weight:'bold',align:'center'});
+    text(ctx,fitText(ch.name,9,65)+'  ·  '+CLASSES[ch.cls].name+'  ·  Lv '+ch.level,10,5,'#eee2c9',{size:9});
+    text(ctx,(ch.gold||0)+' Koin',W-10,6,'#f0c477',{size:9,align:'right'});
+    const stats=charStats(ch);
+    bar(ctx,11,20,55,3,ch.hp/stats.maxHp,'#b83935');
+    bar(ctx,72,20,55,3,ch.mana/stats.maxMana,'#397fb2');
+    const station=this.hoverStation || this.nearestStation();
+    const hint=station ? (pad?'[X] ':this.hoverStation?'':'[F] ')+station.label :
+      pad ? (en?'Approach a station and press X':'Dekati tempat tujuan lalu tekan X') :
+      (en?'Select a destination or walk up and press F':'Pilih tujuan atau dekati lalu tekan F');
+    const w=textWidth(hint,9)+24;
+    ctx.fillStyle='#071013e6';ctx.fillRect(W/2-w/2,H-26,w,18);
+    ctx.fillStyle='#bc9256';ctx.fillRect(W/2-w/2,H-26,w,.65);
+    text(ctx,hint,W/2,H-22,'#f1dbac',{size:9,align:'center'});
 
     // Message.
     if (this.messageT > 0) {
@@ -458,7 +506,7 @@ export class Hub {
       ctx.globalAlpha = 1;
     }
 
-    text(ctx, 'ESC untuk keluar ke judul', 6, H - 12, '#948d7c', { size: 8 });
+    text(ctx, pad?'B  ·  Menu':'ESC  ·  Menu', 10, H - 17, '#d6c6ab', { size: 8 });
   }
 
   // ── panels ───────────────────────────────────────────────────────────────
@@ -808,7 +856,7 @@ export class Hub {
   }
 
   codexMaxScroll() {
-    return Math.max(0, Object.keys(MONSTERS).slice(0, 8).reduce((height, id) =>
+    return Math.max(0, Object.keys(MONSTERS).reduce((height, id) =>
       height + 15 + (CODEX[id]?.lore ? wrapText(CODEX[id].lore, 8, 214).length * (effectiveSize(8) + 2) : 0), 0) - 152);
   }
 
@@ -818,7 +866,7 @@ export class Hub {
     const ids = Object.keys(MONSTERS);
     ctx.save(); ctx.beginPath(); ctx.rect(72, 56, 218, 152); ctx.clip();
     let y = 56 - this.codexScroll;
-    for (const id of ids.slice(0, 8)) {
+    for (const id of ids) {
       const m = MONSTERS[id];
       const c = CODEX[id];
       text(ctx, m.name, 74, y, m.boss ? '#c8402f' : '#cfc4a0', { size: 9 });

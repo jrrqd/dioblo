@@ -1,3 +1,5 @@
+import { warmFloor } from './monster-motion.js';
+import { Practice } from './practice.js';
 import { Intro } from './scenes/intro.js';
 import { maximizeCharacter } from './character-boost.js';
 import { setLanguage } from './i18n.js';
@@ -46,9 +48,15 @@ class App {
     setLanguage(this.data.settings.language);
     this.audio.setMuted(!!this.data.settings.muted);
     this.interface = new Interface(this);
-    loadAllAssets();
+    this.worldArt=null;
+    if(typeof window!=='undefined' && typeof Worker!=='undefined')this.audio.prewarm?.();
     // The text-size preference has to be applied before anything is drawn.
     setFontScale(this.data.settings.textScale || 1);
+  }
+
+  // Explicit callers (including deterministic captures) can await the same load.
+  get assetsLoaded() {
+    return this.worldArt ||= loadAllAssets();
   }
 
   // ── persistence helpers ───────────────────────────────────────────────────
@@ -57,10 +65,24 @@ class App {
   set character(c) {
     if (c && this.data.settings.unlockMaxStats) maximizeCharacter(c);
     this.data.character = c;
+    this.persist();
+  }
+
+  persist() {
+    const g=this.scene;
+    if(this.sceneName==='game' && !g?.practice && g?.player && !g.player.dead && g.char===this.character){
+      g.char.hp=g.player.hp;
+      g.char.mana=g.player.mana;
+      g.char.hasSavedVitals=true;
+    }
     Save.save(this.data);
   }
 
-  persist() { Save.save(this.data); }
+  checkpointCampaign() {
+    if(this.sceneName!=='game' || this.scene?.practice || this.scene?.char!==this.character)return;
+    if(this.scene.player.dead)this.scene.finishDeath();
+    else this.persist();
+  }
 
   // Hard permadeath: the run is written to the Cakra ledger and the character
   // is erased. This is the only path out of a dead run.
@@ -72,6 +94,7 @@ class App {
   // ── scene plumbing ────────────────────────────────────────────────────────
 
   go(name, payload) {
+    this.checkpointCampaign();
     this.fadeDir = 1;
     this.pendingName = name;
     this.pending = () => this.makeScene(name, payload);
@@ -89,14 +112,29 @@ class App {
     this.fadeDir = 0;
   }
 
+  leavePractice(returnTo,id,result) {
+    if(!this.scene?.practice || this.pending)return;
+    this.interface.bestiaryId=id;
+    this.interface.practiceResult={id,result};
+    if(this.scene.drill)this.interface.practiceResult.drill={...this.scene.drill};
+    this.go(returnTo,{reopenArchive:true});
+  }
+
   makeScene(name, payload) {
+    if(name==='hub' || name==='game' || payload?.reopenArchive)void this.assetsLoaded;
+    if(payload?.reopenArchive) {
+      const scene=name==='hub'?new Hub(this):new Title(this);
+      if(name==='hub')scene.openPanel('gema');
+      else scene.panel='gema';
+      return scene;
+    }
     switch (name) {
       case 'loading': return new Loading(this);
       case 'intro': return new Intro(this);
       case 'title': return new Title(this);
       case 'classSelect': return new ClassSelect(this);
       case 'hub': return new Hub(this);
-      case 'game': return new Game(this, payload || {});
+      case 'game': return payload?.practice ? new Practice(this,payload) : new Game(this, payload || {});
       case 'credits': return new Credits(this);
       default: return new Title(this);
     }
@@ -104,12 +142,39 @@ class App {
 
   // ── scaling ──────────────────────────────────────────────────────────────
 
+  syncOrientation() {
+    const blocked=!!this.portrait?.matches;
+    if(blocked===!!this.orientationPaused)return;
+    this.orientationPaused=blocked;
+    this.input.reset();
+    this.input.endFrame();
+    this.acc=0;
+    this.last=performance.now();
+    this.audio.orientationPaused=blocked;
+    this.audio.syncPlayback();
+    this.scene?.onVisibility?.();
+    const gate=this.interface.rotate;
+    if(blocked){
+      if(gate.showModal)gate.showModal();
+      else gate.setAttribute('open','');
+    }else{
+      if(gate.close)gate.close();
+      else gate.removeAttribute('open');
+    }
+  }
+
   resize() {
+    this.syncOrientation();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const scale = Math.max(0.25, Math.min(vw / W, vh / H));
     this.scale = scale;
-    const backing = this.data.settings.lowQuality ? 1 : 2;
+    // Keep layout and hit tests in logical pixels while rasterising up to Full HD.
+    const displayScale = scale * Math.min(2,window.devicePixelRatio || 1);
+    const backing = this.data.settings.lowQuality ? 1 : Math.min(4,Math.max(2,Math.round(displayScale)));
+    this.worldScale = this.maxWorldScale = Math.min(backing,Math.max(2,Math.round(scale*2)/2));
+    this.slowFrames = 0;
+    this.fastFrames = 0;
     this.canvas.width = W * backing;
     this.canvas.height = H * backing;
     this.canvas.style.width = W * scale + 'px';
@@ -126,7 +191,7 @@ class App {
 
   installAudioUnlock() {
     const unlock = () => {
-      if (this.audioUnlocked) return;
+      if (this.audioUnlocked || this.orientationPaused) return;
       this.audioUnlocked = true;
       audio.unlock();
       audio.setMuted(!!this.data.settings.muted);
@@ -165,29 +230,68 @@ class App {
 
   // Sets up the canvas, audio and error trap without starting the loop.
   prepare() {
+    if(this.interface.rotate){
+      // A tablet can report a fine primary pointer while a trackpad is attached.
+      const mobile=!!navigator.userAgentData?.mobile || /iPad|iPhone|Android|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+      this.portrait=window.matchMedia(mobile?'(orientation: portrait)':'(pointer: coarse) and (orientation: portrait)');
+      const sync=()=>this.syncOrientation();
+      if(this.portrait.addEventListener)this.portrait.addEventListener('change',sync);
+      else this.portrait.addListener(sync);
+      // Some mobile browsers grant this only in fullscreen. The portrait
+      // gate remains authoritative if the API is absent or denied.
+      const lock=()=>{
+        if(!mobile && !this.interface.coarse.matches)return;
+        try{window.screen?.orientation?.lock?.('landscape')?.catch(()=>{});}catch{}
+      };
+      document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement)lock();});
+      window.addEventListener('pointerdown',lock,{once:true});
+      lock();
+      sync();
+    }
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.installAudioUnlock();
     this.installErrorTrap();
+    document.addEventListener('visibilitychange',()=>{
+      this.acc=0;
+      this.last=performance.now();
+      if(document.hidden)this.checkpointCampaign();
+    });
+    window.addEventListener('pagehide',()=>this.checkpointCampaign());
     this.last = performance.now();
   }
 
   start() {
     this.prepare();
-    // The loading screen runs first: it bakes every sprite sheet and ground
-    // tile so the first playable frame is not a stutter.
+    // The opening warms the artwork needed by the next scene.
     this.goNow('loading');
     requestAnimationFrame((t) => this.frame(t));
   }
 
   frame(now) {
+    // Only adjust world detail on the live clock. HUD and type stay native.
+    const dt=now-this.last;
+    if(this.sceneName==='game' && !document.hidden && dt>0 && dt<100 && !this.data.settings.lowQuality) {
+      this.slowFrames=dt>22 ? this.slowFrames+1 : Math.max(0,this.slowFrames-1);
+      this.fastFrames=dt<18 ? this.fastFrames+1 : 0;
+      if(this.slowFrames>=20 && this.worldScale>1) {
+        this.worldScale=Math.max(1,this.worldScale-.5);
+        this.slowFrames=0;
+      } else if(this.fastFrames>=240 && this.worldScale<this.maxWorldScale) {
+        this.worldScale=Math.min(this.maxWorldScale,this.worldScale+.5);
+        this.fastFrames=0;
+      }
+    }
     this.advance(now);
     requestAnimationFrame((t) => this.frame(t));
   }
 
   // One simulation + render step, split out from frame() so the diagnostic
   // runner can drive the game on a synthetic clock.
-  advance(now) {
+  advance(now, render=true) {
+    this.syncOrientation();
+    if(this.orientationPaused || document.hidden){this.last=now;this.acc=0;return;}
     // Clamp both ends. A negative delta (a clock that jumped backwards, a
     // restored tab) poisons the fixed-timestep accumulator and silently
     // freezes the simulation until it climbs back out of the hole.
@@ -207,6 +311,7 @@ class App {
       steps++;
     }
     if (steps === MAX_STEPS) this.acc = 0;
+    if (!render || (!steps && this.frameCount>0)) return;
 
     try {
       this.draw();
@@ -216,7 +321,8 @@ class App {
   }
 
   step() {
-    this.input.update ? this.input.update() : null;
+    if(this.orientationPaused)return;
+    this.input.update?.(this);
     this.frameCount++;
 
     if (this.pending && this.fadeDir === 1) {
@@ -240,6 +346,7 @@ class App {
     }
 
     this.input.gameplay = this.sceneName === 'game' && !this.scene.showInv && !this.scene.showMap && !this.scene.char.pendingUpgrade && !this.scene.player.dead && !this.interface.blocking;
+    this.audio.setPaused?.(this.sceneName==='game' && !!(this.interface.blocking || this.scene.showInv || this.scene.showMap || this.scene.char.pendingUpgrade));
     if (this.scene && !this.interface.blocking) this.scene.update(this.input);
     this.input.endFrame();
   }
@@ -267,11 +374,33 @@ const params = new URLSearchParams(typeof location !== 'undefined' ? location.se
 // The hub and the dungeon need a character, so one is always supplied.
 async function bootScene(want) {
   // Cinematic replay must never create or replace a saved character.
-  if (want === 'intro') { app.goNow('intro'); return; }
+  if (!['classSelect','hub','game'].includes(want)) {
+    app.goNow(['intro','title','credits','loading'].includes(want)?want:'title');
+    return;
+  }
   const { makeCharacter, CLASSES } = await import('./classes.js');
-  const cls = params.get('class') || 'satria';
-  app.character = makeCharacter(cls, params.get('name') || 'Wijaya');
-  app.data.character = app.character;
+  const cls = Object.hasOwn(CLASSES,params.get('class')) ? params.get('class') : 'satria';
+  const gender=params.get('gender')==='female'?'female':'male';
+  // Opening the hero gallery must not create or replace a saved run.
+  if(want==='classSelect'){
+    if(params.has('shot')){
+      app.data=structuredClone(app.data);
+      app.persist=()=>{};
+      app.recordRun=()=>{};
+    }
+    app.goNow('classSelect');
+    if(params.has('class') || params.has('gender'))app.scene.setSelection?.(cls,gender);
+    return;
+  }
+  // Synthetic captures must never replace or erase the player's campaign.
+  const scenario=['class','gender','seed','skills','name','depth','panel'].some(key=>params.has(key));
+  if(params.has('shot') || scenario) {
+    app.data=structuredClone(app.data);
+    app.persist=()=>{};
+    app.recordRun=()=>{};
+    app.data.character=makeCharacter(cls,params.get('name') || 'Wijaya',gender);
+    if(app.data.settings.unlockMaxStats)maximizeCharacter(app.data.character);
+  } else if(!app.character)app.character=makeCharacter(cls,'Wijaya',gender);
   // "?skills=2" grants the class skills at that rank. Without it every slot
   // in the HUD skill row is dark and unlearned, which is not what a run looks
   // like by the second floor.
@@ -280,7 +409,7 @@ async function bootScene(want) {
     const rank = Math.max(1, Math.min(5, Math.round(Number(skillsParam) || 1)));
     for (const sid of CLASSES[cls].skills) app.character.skills[sid] = rank;
   }
-  const depth = Number(params.get('depth') || 1);
+  const depth = Math.max(1,Math.floor(Number(params.get('depth') || app.character.floor)) || 1);
   // A seed makes the capture reproducible. Without one the dungeon is
   // generated from the clock, so two runs of the same scene show different
   // dungeons and cannot be compared pixel for pixel.
@@ -321,10 +450,23 @@ if (params.has('diag')) {
     app.prepare();
     const want = params.get('scene') || 'title';
     await bootScene(want);
+    // The synthetic clock never yields to image decoders during a capture.
+    app.draw();
+    const { waitForPaintings } = await import('./scenes/menu-art.js');
+    const world = want==='game' || want==='hub'
+      ? (await import('./temple-renderer.js')).templeRenderer() : null;
+    await Promise.all([app.assetsLoaded,app.scene?.rewardReady,app.scene?.heroReady,waitForPaintings(),world?.ready,world?.courtLight?.ready,warmFloor(app.scene?.enemies||[])]);
     m.runShot(app, Number(params.get('frames')) || 180, params.get('click'), params.get('hover'));
   });
 } else {
   app.start();
   const want = params.get('scene');
-  if (want) bootScene(want);
+  if (params.has('primbon') || params.get('rush')==='1') {
+    // Opening a field guide must leave the active character and save intact.
+    app.goNow('title');
+    app.interface.bestiaryId=params.get('primbon')||'buto_ijo';
+    app.interface.openRun=params.get('rush')==='1';
+    void app.assetsLoaded;
+    app.scene.panel='gema';
+  } else if (want) bootScene(want);
 }

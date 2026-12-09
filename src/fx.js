@@ -99,7 +99,7 @@ export class Fx {
   // A blood splatter that stays on the floor. Stored in world tile coords so
   // it scrolls with the camera instead of staying pinned to the screen.
   decal(wx, wy, size = 3) {
-    if (this.decals.length > 320) this.decals.shift();
+    if (this.decals.length >= 320) this.decals.shift();
     this.decals.push({ x: wx, y: wy, r: size, seed: randInt(0, 9999) });
   }
 
@@ -118,22 +118,29 @@ export class Fx {
 
   // ── update ───────────────────────────────────────────────────────────────
 
-  update() {
-    for (let i = this.parts.length - 1; i >= 0; i--) {
-      const p = this.parts[i];
+  update(scrollX = 0, scrollY = 0) {
+    // Integrate in screen pixels while keeping the launch point attached
+    // to the world as the camera follows a dash.
+    let count = 0;
+    for (const p of this.parts) {
       p.t++;
-      p.x += p.vx;
-      p.y += p.vy;
+      if (p.t >= p.life) continue;
+      p.x += p.vx + scrollX;
+      p.y += p.vy + scrollY;
       p.vy += p.gravity;
       p.vx *= 0.98;
-      if (p.t >= p.life) this.parts.splice(i, 1);
+      this.parts[count++] = p;
     }
-    for (let i = this.numbers.length - 1; i >= 0; i--) {
-      const n = this.numbers[i];
+    this.parts.length = count;
+    count = 0;
+    for (const n of this.numbers) {
       n.t++;
-      n.y -= 0.35;
-      if (n.t >= n.life) this.numbers.splice(i, 1);
+      if (n.t >= n.life) continue;
+      n.x += scrollX;
+      n.y += scrollY - (n.t < 6 ? 1.1 : .35);
+      this.numbers[count++] = n;
     }
+    this.numbers.length = count;
     if (this.shakeAmt > 0) {
       this.shakeT += 1;
       this.shakeAmt *= 0.86;
@@ -160,13 +167,22 @@ export class Fx {
   }
 
   drawParticles(ctx) {
+    if (!this.parts.length) return;
+    ctx.save();
     for (const p of this.parts) {
       const a = 1 - p.t / p.life;
       ctx.globalAlpha = clamp(a, 0, 1);
       ctx.fillStyle = p.color;
-      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      if (p.kind === 'spark') {
+        ctx.beginPath();
+        ctx.moveTo(p.x - p.vx * 1.5, p.y - p.vy * 1.5);
+        ctx.lineTo(p.x, p.y);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = .8;
+        ctx.stroke();
+      } else ctx.fillRect(p.x, p.y, p.size, p.size);
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   drawNumbers(ctx, drawText) {

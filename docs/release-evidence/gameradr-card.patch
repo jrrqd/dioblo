@@ -1,0 +1,24 @@
+--- a/app.js
++++ b/app.js
+@@ -32,6 +32,7 @@
+     kicker: "Loka Kadhaton",
+-    pitch: "Pilih Satria, Pemburu, atau Dukun. Jelajahi reruntuhan Kadhaton, hadapi makhluk legenda Jawa, dan kumpulkan pusaka.",
++    pitch: "Pilih Satria, Pemburu, Dukun, atau Pesilat. Jelajahi Kadhaton, hadapi roh legenda Nusantara, dan kumpulkan pusaka.",
+     href: "dioblo/index.html",
+-    cover: "dioblo/assets/cinematic/04-heroes.webp",
+-    cardPosition: "17% center",
++    cover: "dioblo/assets/dioblo-15-pesilat-share.jpg",
++    cardPosition: "right 12%",
++    cardSize: "auto 140%",
+     platforms: "both",
+@@ -134,2 +135,3 @@
+     button.style.backgroundPosition = game.cardPosition || game.position || "center";
++    if (game.cardSize) button.style.backgroundSize = game.cardSize;
+   }
+--- a/index.html
++++ b/index.html
+@@ -67,3 +67,3 @@
+ 
+-  <script src="app.js?v=jq-2.1.0"></script>
++  <script src="app.js?v=dioblo-15-pesilat"></script>
+ </body>

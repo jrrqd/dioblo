@@ -1,11 +1,13 @@
 // DIOBLO — Loka Kadhaton · player classes.
 //
-// Three classes, deliberately built around different verbs rather than
+// Four classes, deliberately built around different verbs rather than
 // different numbers: Satria closes and endures, Pemburu keeps distance and
-// picks things apart, Dukun spends Roh to bend the fight.
+// picks things apart, Dukun spends Roh and Pesilat builds a rhythm.
 //
 // Prose blurbs live in data/lore.js (CLASS_LORE) so there is one place for
 // flavour text and no chance of the two drifting apart.
+
+import { plainItem } from './plain-item.js';
 
 export const STATS = {
   daya: { id: 'daya', name: 'Daya', desc: 'Menambah damage serangan dan armor.' },
@@ -67,6 +69,17 @@ export const CLASSES = {
     startInv: ['jimat', 'celana', 'bai', 'bai'],
     startGold: 140,
   },
+
+  pesilat: {
+    id:'pesilat', name:'Pesilat', title:'Penari Guntur', art:'pesilat',
+    color:'#18655f', accent:'#77e8ce', weaponHint:'Tangan kosong, irama empat ketuk',
+    base:{hp:99,mana:58,armor:16,dmg:[8,12],speed:1.1,reach:1.5},
+    growth:{hp:10,mana:6,armor:1.9,dmg:.21},
+    primary:{type:'melee',cd:.32,arc:1.3,dmgMult:1,combo:4},
+    skills:['gema_telapak','langkah_kabut','cermin_batin','pusar_bayu','gong_langit'],
+    passive:'napas_laras', startSkills:['rentak_empat'],
+    startInv:['baju','celana','obat','bai'],startGold:120,
+  },
 };
 
 export function classById(id) {
@@ -74,12 +87,13 @@ export function classById(id) {
 }
 
 // Builds a fresh, level-1 character sheet.
-export function makeCharacter(clsId, name) {
+export function makeCharacter(clsId, name, gender = 'male') {
   const c = classById(clsId);
   if (!c) return null;
   const ch = {
     cls: clsId,
-    name: (name || '').trim() || defaultName(clsId),
+    gender: gender === 'female' ? 'female' : 'male',
+    name: (name || '').trim() || randomName(clsId,gender),
     level: 1,
     xp: 0,
     hp: c.base.hp,
@@ -99,6 +113,10 @@ export function makeCharacter(clsId, name) {
     potions: { obat: 2, bai: 2 },
     time: 0,
   };
+  if (clsId === 'pesilat') {
+    ch.equipped.chest=plainItem('baju');
+    ch.equipped.legs=plainItem('celana');
+  }
   for (const s of c.startSkills) ch.skills[s] = 1;
   ch.skills[c.skills[0]] = 1;
   ch.runUpgrades = [];
@@ -110,14 +128,18 @@ export function makeCharacter(clsId, name) {
 const NAMES = {
   satria: ['Wijaya', 'Gatotkaca', 'Kresna', 'Bima', 'Arjuna'],
   pemburu: ['Bagas', 'Krisna', 'Tromo', 'Danu', 'Wira'],
-  dukun: ['Ki Ageng', 'Sangkara', 'Wartu', 'Made', 'Ningsih'],
+  dukun: ['Ki Ageng', 'Sangkara', 'Wartu', 'Made', 'Jatmiko'],
+  pesilat: ['Jaka','Banyu','Raka','Bayu','Gilang'],
 };
 
-export function randomName(clsId) {
-  const list = NAMES[clsId] || ['Namaku'];
-  return list[Math.floor(Math.random() * list.length)];
-}
+const FEMALE_NAMES = {
+  satria:['Larasati','Sekar','Srikandi','Dyah','Ratih'],
+  pemburu:['Rimba','Ratri','Kemuning','Wulan','Kirana'],
+  dukun:['Ningsih','Melati','Lestari','Sri','Anggraini'],
+  pesilat:['Laras','Ayu','Citra','Sari','Puspita'],
+};
 
-function defaultName(clsId) {
-  return randomName(clsId);
+export function randomName(clsId, gender='male') {
+  const list = (gender==='female'?FEMALE_NAMES:NAMES)[clsId] || ['Namaku'];
+  return list[Math.floor(Math.random() * list.length)];
 }

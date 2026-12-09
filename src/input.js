@@ -1,3 +1,4 @@
+import { Controller } from './gamepad.js';
 // DIOBLO — Loka Kadhaton · input.
 //
 // Keyboard + mouse for desktop, a simple drag/tap scheme for touch. Actions
@@ -34,12 +35,15 @@ export class Input {
     this.pointerActions = new Map();
     this.stickId = null;
 
+    this.pad = new Controller();
+    this.focused = true;
     this._bind();
   }
 
   _bind() {
     window.addEventListener('keydown', (e) => {
       const a = KEYMAP[e.code];
+      if (a) this.pad.relinquish();
       // Tab must not move focus; the game uses it for the map.
       if (e.code === 'Tab' || e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
       if (!a) return;
@@ -57,7 +61,11 @@ export class Input {
 
     // Losing focus must release everything, otherwise the player walks
     // forever into a wall after alt-tabbing.
-    window.addEventListener('blur', () => this.reset());
+    window.addEventListener('blur', () => { this.focused=false; this.reset(); });
+    window.addEventListener('focus', () => { this.focused=true; });
+    window.addEventListener('gamepaddisconnected', e => {
+      if (e.gamepad.index===this.pad.index) this.pad.disconnect(this);
+    });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.reset(); });
 
     const toLocal = (e) => {
@@ -69,6 +77,7 @@ export class Input {
     };
 
     this.canvas.addEventListener('pointermove', (e) => {
+      this.pad.relinquish();
       const p = toLocal(e);
       if (e.pointerType === 'touch') {
         this.isTouch = true;
@@ -81,6 +90,7 @@ export class Input {
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
+      this.pad.relinquish();
       const p = toLocal(e);
       if (e.pointerType === 'touch') {
         this.isTouch = true;
@@ -128,13 +138,25 @@ export class Input {
     if (this.stickId === id) { this.stickId = null; this.touch.active = false; }
   }
 
+  get gamepadActive() { return this.pad.active; }
+
+  update(app) {
+    if (app && this.focused && !document.hidden) this.pad.update(app,this);
+  }
+
   reset() {
+    this.pad.reset();
     this.down.clear(); this.justPressed.clear(); this.justReleased.clear();
     this.pointerActions.clear(); this.touch.active = false; this.stickId = null;
     this.clicked = false; this.rightClicked = false;
   }
 
-  isDown(a) { return this.down.has(a) || [...this.pointerActions.values()].includes(a); }
+  hasLocalAction(a) {
+    if (this.down.has(a)) return true;
+    for (const action of this.pointerActions.values()) if (action===a) return true;
+    return false;
+  }
+  isDown(a) { return this.pad.held.has(a) || this.hasLocalAction(a); }
   pressed(a) { return this.justPressed.has(a); }
   released(a) { return this.justReleased.has(a); }
 
@@ -152,6 +174,7 @@ export class Input {
       const len = Math.hypot(dx, dy);
       if (len > 8) { x = dx / len; y = dy / len; }
     }
+    if (!x && !y && this.pad.active && this.pad.move.strength) return this.pad.move;
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
     return { x, y };

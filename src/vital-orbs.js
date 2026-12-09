@@ -1,81 +1,206 @@
-// Canvas-native ceremonial vessels. No external assets or extra downloads.
-import { text } from './ui.js';
+// Reuse the engraved frames across the run. Only the liquid and its highlights move.
+import { clamp } from './config.js';
+import { getFontScale } from './ui.js';
+import { t } from './i18n.js';
+
 const TAU = Math.PI * 2;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-function circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); }
-function path(ctx, points, fill, stroke) {
-  ctx.beginPath(); points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.closePath();
-  if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.stroke();}
+const RADIUS = 17.7;
+const DIAMETER = 58;
+const SCALE = 3;
+
+function disc(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
 }
+
+function layer() {
+  const c = document.createElement('canvas');
+  c.width = c.height = DIAMETER * SCALE;
+  const ctx = c.getContext('2d');
+  ctx.scale(SCALE, SCALE);
+  ctx.translate(DIAMETER / 2, DIAMETER / 2);
+  return ctx;
+}
+
+function makeVessel(red) {
+  const ctx = layer();
+  const brass = ctx.createLinearGradient(-14, -22, 18, 23);
+  brass.addColorStop(0, '#ffdfa1');
+  brass.addColorStop(.19, '#b78854');
+  brass.addColorStop(.35, '#453322');
+  brass.addColorStop(.67, '#e4be7a');
+  brass.addColorStop(.85, '#644a35');
+  brass.addColorStop(1, '#ae7f47');
+  disc(ctx, 0, 0, 22.5);
+  ctx.fillStyle = brass;
+  ctx.fill();
+  disc(ctx, 0, 0, 21.5);
+  ctx.fillStyle = '#1a1818';
+  ctx.fill();
+  ctx.strokeStyle = brass;
+  ctx.lineWidth = .5;
+  for (let i = 0; i < 24; i++) {
+    // Paired rice grains, joined at the outer border.
+    ctx.rotate(TAU / 24);
+    ctx.beginPath();
+    ctx.ellipse(0, -20.1, .8, 1.15, .65, 0, TAU);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(1.7, -20, .8, 1.15, -.65, 0, TAU);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(TAU / 4);
+    ctx.beginPath();
+    ctx.moveTo(0, -26);
+    ctx.quadraticCurveTo(1.5,-22,5,-21);
+    ctx.quadraticCurveTo(2.4,-19.4,0,-18.8);
+    ctx.quadraticCurveTo(-2.4,-19.4,-5,-21);
+    ctx.quadraticCurveTo(-1.5,-22,0,-26);
+    ctx.fillStyle = brass;
+    ctx.fill();
+    disc(ctx,0,-21.5,1.3);
+    ctx.fillStyle = red ? '#9e2b24' : '#0e6083';
+    ctx.fill();
+  }
+  disc(ctx,0,0,RADIUS + .5);
+  ctx.strokeStyle = brass;
+  ctx.lineWidth = .75;
+  ctx.stroke();
+  const empty = ctx.createRadialGradient(-5,-7,1,0,1,21);
+  empty.addColorStop(0,'#302d35');
+  empty.addColorStop(1,'#03070a');
+  ctx.fillStyle = empty;
+  ctx.fill();
+
+  const liquid = layer();
+  const paint = liquid.createLinearGradient(-5,-18,5,19);
+  paint.addColorStop(0,red ? '#ffa778' : '#c6f6ff');
+  paint.addColorStop(.23,red ? '#f35a36' : '#43c6ee');
+  paint.addColorStop(.57,red ? '#a50c21' : '#174995');
+  paint.addColorStop(1,red ? '#3a0613' : '#0c133e');
+  liquid.fillStyle = paint;
+  disc(liquid,0,0,RADIUS);
+  liquid.fill();
+
+  const glass = layer();
+  const highlight = glass.createRadialGradient(-4,-6,3,0,0,18);
+  highlight.addColorStop(0,'rgba(255,237,218,.16)');
+  highlight.addColorStop(.57,'rgba(10,5,8,.05)');
+  highlight.addColorStop(.9,'rgba(10,5,8,.5)');
+  highlight.addColorStop(1,'rgba(10,5,8,.88)');
+  glass.fillStyle = highlight;
+  disc(glass,0,0,RADIUS);
+  glass.fill();
+  glass.beginPath();
+  glass.ellipse(-6,-10,6.5,2.25,-.56,0,TAU);
+  glass.fillStyle='rgba(255,250,226,.31)';
+  glass.fill();
+  glass.strokeStyle='rgba(255,253,222,.6)';
+  glass.lineWidth=.72;
+  glass.beginPath();
+  glass.arc(0,0,15,3.35,4.4);
+  glass.stroke();
+  return { frame:ctx.canvas, liquid:liquid.canvas, glass:glass.canvas };
+}
+
+function paint(ctx,image) {
+  ctx.drawImage(image,-DIAMETER/2,-DIAMETER/2,DIAMETER,DIAMETER);
+}
+
+function contents(ctx, s, time, steady, red) {
+  const r = RADIUS;
+  const level = r * (1 - 2*s.level);
+  if (s.level <= .001) return;
+  if (s.level >= .999) {
+    paint(ctx,s.liquid);
+    return;
+  }
+  const amp = steady ? 0 : Math.min(2.5, .45+s.energy+Math.abs(s.tilt)*.35);
+  const surface = x => level + Math.sin(x*.23+time*2.7)*amp + (steady ? 0 : s.tilt*x/r);
+  ctx.save();
+  disc(ctx,0,0,r);
+  ctx.clip();
+  ctx.beginPath();
+  ctx.moveTo(-r,surface(-r));
+  for(let x=-16;x<=18;x+=2)ctx.lineTo(x,surface(x));
+  ctx.strokeStyle = red ? '#ffa779' : '#acecfd';
+  ctx.lineWidth = .95;
+  ctx.stroke();
+  ctx.lineTo(r,r+1);
+  ctx.lineTo(-r,r+1);
+  ctx.closePath();
+  ctx.clip();
+  paint(ctx,s.liquid);
+  ctx.restore();
+}
+
 export class VitalOrbs {
-  constructor() { this.states = {}; }
-  draw(ctx, { key, x, y, value, max, time, px, py, reducedMotion }) {
-    const pct = max > 0 ? clamp(value/max,0,1) : 0;
-    const s = this.states[key] ||= { level:pct, last:pct, time, px, py, energy:0, tilt:0, flash:0 };
-    const dt = clamp(time-s.time,0,0.05);
+  constructor() {
+    this.states = {};
+  }
+
+  draw(ctx, {key,x,y,value,max,time,px,py,reducedMotion}) {
+    const red = key==='hp';
+    const pct = max>0 ? clamp(value/max,0,1) : 0;
+    const s = this.states[key] ||= { ...makeVessel(red),level:pct,last:pct,time,px,py,energy:0,tilt:0,flash:0 };
+    const dt = clamp(time-s.time,0,.05);
     const change = pct-s.last;
-    const movement = dt ? clamp(((px-s.px)-(py-s.py))/dt,-5,5) : 0;
-    s.energy = Math.min(2, s.energy*Math.exp(-dt*3)+Math.abs(change)*7);
-    s.tilt += (movement*0.35-s.tilt)*Math.min(1,dt*7);
-    if(change) { s.flash=1; s.healing=change>0; }
-    s.flash=Math.max(0,s.flash-dt*2);
-    s.level += (pct-s.level)*Math.min(1,dt*9);
-    if(reducedMotion) s.level=pct;
-    Object.assign(s,{last:pct,time,px,py});
-    const red=key==='hp', r=18, t=reducedMotion?0:time;
-    const pulse=red&&pct>0&&pct<0.25?(reducedMotion?0.3:0.35+0.2*Math.sin(t*4)):0;
-    ctx.save();ctx.translate(x,y);ctx.lineWidth=0.8;
-    // Warm metal halo and recessed dark glass.
-    const halo=ctx.createRadialGradient(0,0,16,0,0,28);
-    halo.addColorStop(0,red?`rgba(220,43,30,${0.2+pulse})`:'rgba(41,143,220,0.25)');halo.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=halo;ctx.fillRect(-28,-28,56,56);
-    const metal=ctx.createLinearGradient(-22,-24,20,25);
-    metal.addColorStop(0,'#f2d49b');metal.addColorStop(.24,'#806044');metal.addColorStop(.5,'#2e2721');metal.addColorStop(.78,'#b38a50');metal.addColorStop(1,'#302419');
-    circle(ctx,0,0,23);ctx.fillStyle=metal;ctx.fill();
-    circle(ctx,0,0,20);ctx.fillStyle='#090e12';ctx.fill();
-    // Batik kawung: paired seed-shaped petals around the bronze ring.
-    for(let i=0;i<12;i++) {const a=i*TAU/12;ctx.save();ctx.rotate(a);ctx.strokeStyle='#dfbd78';ctx.beginPath();ctx.ellipse(0,-21.3,1.1,1.8,.6,0,TAU);ctx.stroke();ctx.restore();}
-    ctx.save();circle(ctx,0,0,r);ctx.clip();
-    const empty=ctx.createRadialGradient(-6,-8,1,0,0,23);empty.addColorStop(0,'#283038');empty.addColorStop(1,'#050709');ctx.fillStyle=empty;ctx.fillRect(-r,-r,r*2,r*2);
-    if(s.level>0.001) {
-      const level=r-2*r*s.level;
-      const amp=reducedMotion?0:Math.min(2.6,0.45+s.energy+Math.abs(s.tilt)*.4);
-      const surface = xx => level+Math.sin(xx*.23+t*2.7)*amp+Math.sin(xx*.46-t*3)*amp*.25+(reducedMotion?0:s.tilt*xx/r);
-      ctx.beginPath();ctx.moveTo(-r,r+2);ctx.lineTo(-r,surface(-r));for(let xx=-r;xx<=r;xx++)ctx.lineTo(xx,surface(xx));ctx.lineTo(r,r+2);ctx.closePath();
-      const liquid=ctx.createLinearGradient(-12,-18,9,20);
-      for(const [stop,col] of red?[[0,'#ff9c79'],[.2,'#e74936'],[.5,'#a41326'],[1,'#310615']]:[[0,'#b4f4ff'],[.2,'#3db8ed'],[.5,'#1755ac'],[1,'#080d3d']])liquid.addColorStop(stop,col);
-      ctx.fillStyle=liquid;ctx.fill();
-      ctx.save();ctx.clip();
-      // Interior veins of light drift with the liquid, and bubbles rise.
-      for(let i=0;i<4;i++) {const yy=15-((t*(3+i*.7)+i*8)%35);const xx=Math.sin(t*.8+i*2)*10;circle(ctx,xx,yy,.55+i*.12);ctx.fillStyle=red?'rgba(255,179,133,.22)':'rgba(184,240,255,.32)';ctx.fill();}
-      const glow=ctx.createRadialGradient(-7,-3,0,0,4,23);glow.addColorStop(0,'rgba(255,255,255,.18)');glow.addColorStop(1,'rgba(0,0,0,.4)');ctx.fillStyle=glow;ctx.fillRect(-r,-r,2*r,2*r);ctx.restore();
-      ctx.beginPath();for(let xx=-r;xx<=r;xx++)xx===-r?ctx.moveTo(xx,surface(xx)):ctx.lineTo(xx,surface(xx));ctx.strokeStyle=red?'#ffb093':'#b3f4ff';ctx.lineWidth=.7;ctx.stroke();
+    const velocity = dt ? clamp(((px-s.px)-(py-s.py))/dt,-5,5) : 0;
+    s.energy = Math.min(2,s.energy*Math.exp(-dt*3)+Math.abs(change)*7);
+    s.tilt += (velocity*.35-s.tilt)*Math.min(1,dt*7);
+    if (change) {
+      s.flash=1;
+      s.healing=change>0;
     }
-    // Curved glass reflection, shaded edge, and a restrained recovery flash.
-    const glass=ctx.createRadialGradient(-5,-7,5,0,0,19);glass.addColorStop(0,'rgba(255,255,255,0)');glass.addColorStop(.8,'rgba(0,0,0,.08)');glass.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=glass;ctx.fillRect(-r,-r,2*r,2*r);
-    ctx.beginPath();ctx.ellipse(-6,-10,6,2.5,-.5,0,TAU);ctx.fillStyle='rgba(255,241,220,.28)';ctx.fill();
-    if(!reducedMotion&&s.flash){ctx.fillStyle=`rgba(${s.healing?'198,255,221':'255,168,139'},${s.flash*.18})`;ctx.fillRect(-r,-r,2*r,2*r);}
-    ctx.restore();
-    // Ceremonial silhouette outside the glass keeps the resource readable.
-    if(red) {
-      // Undulating keris blade at the left, hooked kerambit at the right.
-      path(ctx,[[-22,12],[-26,7],[-24,2],[-28,-3],[-25,-8],[-27,-14],[-22,-26],[-23,-15],[-21,-10],[-24,-4],[-21,1],[-23,7],[-19,11]],'#a7aaa0','#e2cf9f');
-      path(ctx,[[-28,12],[-17,9],[-16,12],[-27,15]],'#a37b43','#edc580');
-      path(ctx,[[-24,14],[-21,13],[-18,22],[-22,24]],'#493024','#bc8c50');
-      ctx.beginPath();ctx.moveTo(21,-22);ctx.bezierCurveTo(36,-5,28,10,19,13);ctx.bezierCurveTo(26,4,27,-4,21,-22);ctx.fillStyle='#9ba49d';ctx.fill();ctx.strokeStyle='#e2cf9f';ctx.stroke();
-      circle(ctx,22,18,3);ctx.strokeStyle='#bd975b';ctx.lineWidth=2;ctx.stroke();
-    } else {
-      // Incense bowl and palm-leaf offerings at the foot of the spirit vessel.
-      path(ctx,[[-14,18],[-10,25],[10,25],[14,18]],'#755033','#d7ae6c');
-      path(ctx,[[-18,19],[-23,11],[-12,15],[-7,20]],'#63724b','#a5af76');
-      path(ctx,[[18,19],[23,11],[12,15],[7,20]],'#63724b','#a5af76');
-      for(let i=-1;i<=1;i++){ctx.strokeStyle='#d5ae71';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(i*4,19);ctx.lineTo(i*5,12);ctx.stroke();circle(ctx,i*5,12,.8);ctx.fillStyle='#ffd59a';ctx.fill();}
-      for(let i=0;i<2;i++){ctx.beginPath();ctx.moveTo(23+i*2,7);ctx.bezierCurveTo(16+Math.sin(t+i)*3,-5,30,-8,22+Math.sin(t*.7+i)*3,-25);ctx.strokeStyle=`rgba(201,220,218,${.18+i*.08})`;ctx.lineWidth=1;ctx.stroke();}
+    s.flash = Math.max(0,s.flash-dt*2.6);
+    s.level += (pct-s.level)*Math.min(1,dt*10);
+    if(reducedMotion || pct===0 || time<s.time)s.level=pct;
+    s.last=pct;
+    s.time=time;
+    s.px=px;
+    s.py=py;
+
+    ctx.save();
+    ctx.translate(x,y);
+    paint(ctx,s.frame);
+    contents(ctx,s,time,reducedMotion,red);
+    if(!reducedMotion && s.level>.09) {
+      ctx.fillStyle=red?'rgba(255,208,172,.25)':'rgba(190,244,255,.34)';
+      for(let i=0;i<4;i++) {
+        const yy=13-((time*(3+i*.7)+i*8)%26);
+        if(yy<18*(1-2*s.level)+2)continue;
+        disc(ctx,Math.sin(time*.8+i*2)*8,yy,.45+i*.12);
+        ctx.fill();
+      }
     }
+    paint(ctx,s.glass);
+    if(s.flash && !reducedMotion) {
+      ctx.globalAlpha=s.flash*.27;
+      ctx.fillStyle=s.healing?'#fffbe0':'#ff8060';
+      disc(ctx,0,0,RADIUS);
+      ctx.fill();
+      ctx.globalAlpha=1;
+    }
+    if(red && pct>0 && pct<.25) {
+      ctx.strokeStyle='#ff6747';
+      ctx.lineWidth=.95;
+      ctx.globalAlpha=reducedMotion?.66:.66+.25*Math.sin(time*4.5);
+      disc(ctx,0,0,23.1);
+      ctx.stroke();
+      ctx.globalAlpha=1;
+    }
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    const scale=Math.min(getFontScale(),1.4);
+    ctx.font='600 '+7.2*scale+'px system-ui,sans-serif';
+    ctx.fillStyle='#e9d4af';
+    ctx.fillText(t(red?'DARAH':'ROH'),0,-31,48);
+    ctx.fillStyle='rgba(6,10,14,.54)';
+    ctx.fillRect(-19,2,38,11);
+    ctx.font='bold '+8.1*scale+'px system-ui,sans-serif';
+    ctx.fillStyle=red?'#ffead3':'#d6f9ff';
+    ctx.fillText(Math.ceil(value)+'/'+Math.ceil(max),0,7.5,36);
     ctx.restore();
-    // Dark plaque separates digits from moving highlights.
-    ctx.fillStyle='rgba(7,9,12,.85)';ctx.fillRect(x-23,y+5,46,11);
-    text(ctx,Math.ceil(value)+'/'+max,x,y+6,red?'#ffe4cd':'#d9f3ff',{size:8,align:'center'});
-    text(ctx,red?'DARAH':'ROH',x,y-32,'#e5c593',{size:8,align:'center'});
   }
 }

@@ -304,6 +304,17 @@ export const BASE_ITEMS = {
     armor: 0,
     flavor: 'Jimat dari tulang kecil dan bara dupa yang menyala.'
   },
+  cincin_ro: {
+    id: 'cincin_ro',
+    name: 'Cincin Ro-roh',
+    slot: 'ring',
+    cls: ['dukun'],
+    icon: 'cincin_ro',
+    levelReq: 12,
+    twoHanded: false,
+    armor: 0,
+    flavor: 'Batu biru di antara sulur perunggu bersinar saat roh menjawab.'
+  },
   kalung_ro: {
     id: 'kalung_ro',
     name: 'Kalung Ro-roh',
@@ -846,21 +857,36 @@ export const SET_ITEMS = {
     name: 'Warisan Kadhaton',
     pieces: ['keris_gelap', 'baju_gelap', 'kalung_gelap'],
     bonus2: 'Kuat +20% damage',
-    bonus3: 'Kuat +35% damage, +15% attack speed'
+    bonus3: 'Kuat +35% damage, +15% attack speed',
+    tiers: {
+      2: {dmgPct:20}, 3: {dmgPct:35,atkSpeed:15}
+    },
+    bonus2En: '+20% damage',
+    bonus3En: '+35% damage, +15% attack speed'
   },
   warisan_rimba: {
     id: 'warisan_rimba',
     name: 'Warisan Rimba',
     pieces: ['panah_rimba', 'baju_rimba', 'sandal_rimba'],
     bonus2: 'Pemburu +15% attack speed, +1 proyektil',
-    bonus3: 'Pemburu +30% attack speed, +2 proyektil, +10% kecepatan gerak'
+    bonus3: 'Pemburu +30% attack speed, +2 proyektil, +10% kecepatan gerak',
+    tiers: {
+      2: {atkSpeed:15,projAdd:1}, 3: {atkSpeed:30,projAdd:2,moveSpeed:10}
+    },
+    bonus2En: '+15% attack speed, +1 projectile',
+    bonus3En: '+30% attack speed, +2 projectiles, +10% movement speed'
   },
   warisan_roro_roh: {
     id: 'warisan_roro_roh',
     name: 'Warisan Ro-roh',
-    pieces: ['tongkat_ro', 'jimat_ro', 'kalung_ro'],
+    pieces: ['tongkat_ro', 'jimat_ro', 'kalung_ro', 'cincin_ro'],
     bonus2: 'Dukun +25% Roh maksimum, +15% kebal semua',
-    bonus3: 'Dukun +50% Roh maksimum, +30% kebal semua, +20% cooldown lebih singkat'
+    bonus3: 'Dukun +50% Roh maksimum, +30% kebal semua, +20% cooldown lebih singkat',
+    tiers: {
+      2: {manaPct:25,resAll:15}, 3: {manaPct:50,resAll:30,cdr:20}
+    },
+    bonus2En: '+25% maximum Spirit, +15% all resistance',
+    bonus3En: '+50% maximum Spirit, +30% all resistance, 20% shorter cooldowns'
   }
 };
 

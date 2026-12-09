@@ -1,3 +1,4 @@
+import { W, H } from './config.js';
 // DIOBLO — Loka Kadhaton · deterministic capture mode.
 //
 //   ?shot=1&scene=credits&frames=180
@@ -35,7 +36,9 @@ export function runShot(app, frames, clickSpec, hoverSpec) {
     if (hover && i === hover.frame) dispatchHover(app.canvas, hover.x, hover.y);
     if (click && i === click.frame) dispatchClick(app.canvas, click.x, click.y);
     t += 1000 / 60;
-    app.advance(t);
+    // Keep full input-driven frames for hit tests. Static captures only need
+    // the final image after the same fixed simulation steps.
+    app.advance(t,!!click || !!hover);
     if (app.fatal) break;
   }
   app.draw();
@@ -69,8 +72,8 @@ function parseClick(spec) {
 // Parks the pointer at a canvas coordinate without pressing anything.
 function dispatchHover(canvas, cx, cy) {
   const r = canvas.getBoundingClientRect();
-  const clientX = r.left + (cx / canvas.width) * r.width;
-  const clientY = r.top + (cy / canvas.height) * r.height;
+  const clientX = r.left + (cx / W) * r.width;
+  const clientY = r.top + (cy / H) * r.height;
   try {
     canvas.dispatchEvent(new PointerEvent('pointermove', {
       bubbles: true,
@@ -90,8 +93,8 @@ function dispatchHover(canvas, cx, cy) {
 // scaled by CSS, so the client position has to be mapped through its box.
 function dispatchClick(canvas, cx, cy) {
   const r = canvas.getBoundingClientRect();
-  const clientX = r.left + (cx / canvas.width) * r.width;
-  const clientY = r.top + (cy / canvas.height) * r.height;
+  const clientX = r.left + (cx / W) * r.width;
+  const clientY = r.top + (cy / H) * r.height;
   const opts = {
     bubbles: true,
     cancelable: true,
@@ -161,6 +164,7 @@ function measure(app) {
   return {
     png,
     scene: app.sceneName,
+    renderer: app.scene?.rendererName,
     hp: pl ? Math.round(pl.hp) : null,
     mana: pl ? Math.round(pl.mana * 100) / 100 : null,
     depth: app.scene && app.scene.depth ? app.scene.depth : null,

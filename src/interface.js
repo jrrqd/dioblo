@@ -1,10 +1,14 @@
+import { rhythmValue, rhythmText } from './pesilat-hud.js';
+import { cardIcon } from './reward-art.js';
 import { t, getLanguage, setLanguage } from './i18n.js';
-import { CODEX } from './data/lore.js';
-import { MONSTERS } from './data/monsters.js';
-import { drawPainted } from './painted.js';
-import { drawCell } from './art.js';
+import { Bestiary } from './bestiary.js';
+import { drawSkillIcon, skillSheet, silatSheet } from './painted.js';
+import { SKILLS, MAX_RANK } from './skills.js';
+import { SKILL_TEXT } from './data/skills_text.js';
+import { MOVE } from './config.js';
 import { navigationIcon } from './navigation-icons.js';
-import { itemName, charStats } from './items.js';
+import { itemName, charStats, canEquip } from './items.js';
+import { equipmentChanges } from './inventory-view.js';
 import { CLASSES, makeCharacter } from './classes.js';
 import { offers, grantUpgrade } from './run-upgrades.js';
 import { assets, loadAllAssets } from './painted.js';
@@ -19,75 +23,258 @@ const button = (label, fn) => {
   const el = node('button', label); el.type = 'button';
   el.addEventListener('click', fn); return el;
 };
+function setSkillTile(el,cls,index) {
+  const silat=cls==='pesilat';
+  el.classList.toggle('silat-skill',silat);
+  const col=silat?index%3:index;
+  const row=silat?Math.floor(index/3):['satria','pemburu','dukun'].indexOf(cls);
+  el.style.setProperty('--icon-x',col*(silat?50:20)+'%');
+  el.style.setProperty('--icon-y',row*(silat?100:50)+'%');
+}
 export class Interface {
   constructor(app) {
     this.app = app;
     this.available = typeof document.querySelector === 'function';
     if (!this.available) return;
+    this.coarse = window.matchMedia('(pointer: coarse)');
     this.root = node('div', undefined, 'game-interface'); document.body.appendChild(this.root);
+    const useNativeKey=e=>{
+      if((e.key==='Enter' || e.key===' ') && e.target.closest('.game-tools,.touch-controls,.exit-practice,.recover-loot,.duel-descend'))e.stopPropagation();
+    };
+    this.root.addEventListener('keydown',useNativeKey);
+    this.root.addEventListener('keyup',useNativeKey);
     this.tools = node('nav', undefined, 'game-tools'); this.tools.setAttribute('aria-label', 'Navigasi permainan'); this.root.appendChild(this.tools);
     for (const [label, action] of [['Tas', 'inventory'], ['Peta', 'map'], ['Kraton', 'menu']]) {
       this.tools.appendChild(this.navigationButton(label, action, () => app.input.justPressed.add(action), {inventory:'I',map:'M',menu:'Esc'}[action]));
     }
     this.recoverButton = button('Ambil barang (F)', () => app.input.justPressed.add('interact'));
     this.tools.appendChild(this.navigationButton('Pengaturan', 'settings', () => { this.settingsOpen = !this.settingsOpen; this.signature = ''; app.input.reset(); }));
-    this.tools.appendChild(this.recoverButton);
-    this.panel = node('section', undefined, 'game-panel'); this.panel.setAttribute('role', 'dialog'); this.panel.setAttribute('aria-modal', 'true'); this.root.appendChild(this.panel);
-    this.controls = node('div', undefined, 'touch-controls'); this.root.appendChild(this.controls);
-    for (const [label, action] of [['Serang', 'attack'], ['Dash', 'dash'], ['Obat', 'potion'], ['Roh', 'belt2'], ['Peta', 'map'], ['I', 'skill1'], ['II', 'skill2'], ['III', 'skill3'], ['IV', 'skill4'], ['V', 'skill5']]) {
-      const el = node('button', label); el.type = 'button'; el.dataset.action = action;
+    delete this.recoverButton.dataset.i18n;
+    this.recoverButton.className='recover-loot';
+    this.root.appendChild(this.recoverButton);
+    this.descendButton=button('',()=>app.input.justPressed.add('interact'));
+    delete this.descendButton.dataset.i18n;
+    this.descendButton.className='duel-descend';
+    this.descendButton.hidden=true;
+    this.root.appendChild(this.descendButton);
+    this.exitPractice = button('Keluar latihan',()=>app.input.justPressed.add('menu'));
+    this.exitPractice.className='exit-practice';
+    this.exitPractice.hidden=true;
+    this.root.appendChild(this.exitPractice);
+    this.panel = node('section', undefined, 'game-panel'); this.panel.hidden=true; this.panel.setAttribute('role', 'dialog'); this.panel.setAttribute('aria-modal', 'true'); this.root.appendChild(this.panel);
+    this.panel.tabIndex = -1;
+    this.panel.addEventListener('keydown',e=>this.dialogKey(e));
+    this.panel.addEventListener('keyup',e=>e.stopPropagation());
+    this.root.addEventListener('pointerdown',e=>{
+      if(!this.panel.hidden && e.target===this.root)e.preventDefault();
+    });
+    this.bossAlert=node('div',undefined,'boss-alert');
+    this.bossAlert.setAttribute('role','status');
+    this.bossAlert.setAttribute('aria-atomic','true');
+    this.root.appendChild(this.bossAlert);
+    this.rhythmMeter=node('div',undefined,'boss-alert');
+    this.rhythmMeter.setAttribute('role','meter');
+    this.rhythmMeter.setAttribute('aria-valuemin','0');
+    this.rhythmMeter.setAttribute('aria-valuemax','4');
+    this.rhythmMeter.hidden=true;
+    this.root.appendChild(this.rhythmMeter);
+    this.controls = node('div', undefined, 'touch-controls');
+    this.controls.setAttribute('role','group');
+    this.root.appendChild(this.controls);
+    for (const [label, action] of [['Serang', 'attack'], ['Dash', 'dash'], ['Obat', 'potion'], ['Roh', 'belt2'], ['I', 'skill1'], ['II', 'skill2'], ['III', 'skill3'], ['IV', 'skill4'], ['V', 'skill5']]) {
+      const el = node('button'); el.type = 'button'; el.dataset.action = action; el.style.gridArea = action;
+      el.setAttribute('aria-label',t(label));
+      const tile={attack:4,dash:5,potion:6,belt2:7}[action];
+      if(tile!==undefined){
+        el.appendChild(this.emblem(tile));
+        el.dataset.label=label;
+      }
+      el.caption=node('span',label,'control-caption');
+      el.appendChild(el.caption);
+      el.addEventListener('click',e=>{
+        // Keyboard and assistive switches send a click without a pointer.
+        if(e.detail===0 && !el.disabled)app.input.justPressed.add(action);
+      });
       el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* Pointer was cancelled. */ } app.input.pressPointer(e.pointerId, action); });
       for (const event of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(event, e => app.input.releasePointer(e.pointerId));
       this.controls.appendChild(el);
     }
     this.hint = node('div', undefined, 'tutorial-hint'); this.root.appendChild(this.hint);
-    this.rotate = node('div', 'Putar perangkat ke posisi landscape untuk menjelajah Kadhaton.', 'rotate-hint'); this.root.appendChild(this.rotate);
+    this.rotate = node('dialog', undefined, 'rotate-hint');
+    this.rotate.setAttribute('aria-labelledby','rotate-title');
+    this.rotate.addEventListener('cancel',e=>e.preventDefault());
+    const heading=node('strong','Putar perangkat ke posisi mendatar');
+    heading.id='rotate-title';
+    this.rotate.append(node('span','DIOBLO'),heading,node('p','Permainan dijeda hingga layar kembali mendatar.'));
+    document.body.appendChild(this.rotate);
     this.assetNotice = node('div', undefined, 'asset-notice'); this.root.appendChild(this.assetNotice);
+  }
+  prepareEmblems() {
+    if(this.emblemImage)return;
+    const image=this.emblemImage=new Image();
+    image.decoding='async';
+    image.onload=()=>this.root.classList.add('control-art-ready');
+    image.src=new URL('../assets/ui/kraton-controls.webp',import.meta.url).href;
+  }
+  emblem(index) {
+    const el=node('span',undefined,'control-emblem');
+    el.setAttribute('aria-hidden','true');
+    el.style.setProperty('--emblem-x',(index%4)*100/3+'%');
+    el.style.setProperty('--emblem-y',(index<4?0:100)+'%');
+    return el;
   }
   navigationButton(label, key, action, shortcut) {
     const el = button('', action); delete el.dataset.i18n; el.className = 'nav-medallion';
     el.dataset.label = label; el.dataset.shortcut = shortcut || ''; el.setAttribute('aria-label', t(label)); el.title = t(label) + (shortcut ? ' (' + shortcut + ')' : '');
     const icon = node('img'); icon.src = navigationIcon(key); icon.alt = ''; icon.setAttribute('aria-hidden', 'true');
     icon.width = 32; icon.height = 32; icon.draggable = false;
-    el.append(icon, node('span', label === 'Pengaturan' ? 'Setelan' : label, 'nav-label'));
+    el.append(icon, this.emblem(['inventory','map','menu','settings'].indexOf(key)), node('span', label === 'Pengaturan' ? 'Setelan' : label, 'nav-label'));
     return el;
+  }
+  dialogKey(e) {
+    const mode=this.panel.dataset.mode;
+    if (!mode) return;
+    // The grimoire owns its keyboard index, study controls and Escape route.
+    if (mode==='bestiary') return;
+    e.stopPropagation();
+    if ((e.key==='Escape' || (mode==='inventory' && ['KeyI','KeyM'].includes(e.code))) && !e.repeat) {
+      if (mode==='settings') this.closeSettings();
+      if (mode==='inventory') this.closeInventory(this.app.scene);
+      e.preventDefault();
+      return;
+    }
+    if (e.key!=='Tab') return;
+    const fields=[...this.panel.querySelectorAll('button:enabled,select:enabled,input:enabled')];
+    const first=fields[0], last=fields.at(-1);
+    if (first && e.shiftKey && (e.target===first || e.target===this.panel)) {
+      e.preventDefault(); last.focus();
+    } else if (first && !e.shiftKey && e.target===last) {
+      e.preventDefault(); first.focus();
+    }
+  }
+  closeInventory(g) {
+    g.showInv=false;
+    this.app.input.reset();
   }
   get blocking() { return !!this.settingsOpen; }
   update() {
     if (!this.available) return;
     const a = this.app, g = a.scene, game = a.sceneName === 'game';
-    const touch = a.input.isTouch || window.matchMedia('(pointer: coarse)').matches;
-    const dead = game && !!g.deathSummary;
-    const bestiary = a.sceneName === 'hub' && g.panel === 'gema';
+    const touch = a.input.isTouch || this.coarse.matches;
+    const practice=game && !!g.practice;
+    const dead = game && !practice && !!g.deathSummary;
+    const bestiary = (a.sceneName === 'hub' || a.sceneName === 'title') && g.panel === 'gema';
     const mode = this.settingsOpen ? 'settings' : bestiary ? 'bestiary' : dead ? 'death' : game && g.char.pendingUpgrade ? 'upgrade' : game && g.showInv ? 'inventory' : '';
-    this.tools.hidden = !game || !!mode;
+    if(game)this.prepareEmblems();
+    const previousMode=this.panel.dataset.mode;
+    if (mode && !previousMode) this.dialogOpener=document.activeElement;
+    if (mode==='inventory' && previousMode!==mode) this.gearView='bag';
+    this.tools.hidden = !game || !!mode || practice;
+    const mapOpen=!!(game && g.showMap);
+    if(this.mapOpen!==mapOpen || (mapOpen && this.language!==getLanguage())){
+      this.mapOpen=mapOpen;
+      this.tools.classList.toggle('map-open',mapOpen);
+      const mapButton=this.tools.querySelector('[data-label="Peta"]');
+      mapButton.setAttribute('aria-pressed',String(mapOpen));
+      const directions=mapOpen && g.mapDirections?.();
+      if(directions)mapButton.setAttribute('aria-description',directions);
+      else mapButton.removeAttribute('aria-description');
+    }
+    this.exitPractice.hidden=!practice || !!mode;
     this.controls.hidden = !game || !!mode || g.showMap || !touch;
-    this.recoverButton.hidden = !game || !g.nearbyDroppedItem();
+    const descend=game && !mode && !practice && !g.showMap && g.canDescend?.();
+    this.descendButton.hidden=!descend;
+    if(descend) {
+      const key=a.input.gamepadActive?'X':touch?'':'F';
+      const label=t('Turun tangga')+(key?'  ('+key+')':'');
+      if(this.descendButton.textContent!==label)this.descendButton.textContent=label;
+    }
+    const canInteract=game && !mode && !practice && !mapOpen && !descend;
+    const nearbyDrop=canInteract && g.nearbyDroppedItem();
+    this.recoverButton.hidden=!(nearbyDrop || (canInteract && g.canDrinkTirta?.()));
+    if(!this.recoverButton.hidden){
+      const en=getLanguage()==='en';
+      const key=a.input.gamepadActive?'X':touch?'':'F';
+      const action=nearbyDrop ? (en?'Pick up item':'Ambil barang') : (en?'Drink from spring':'Teguk tirta');
+      const label=action+(key?'  ('+key+')':'');
+      if(this.recoverButton.textContent!==label)this.recoverButton.textContent=label;
+    }
     this.panel.hidden = !mode;
+    if(previousMode!==mode)this.root.classList.toggle('has-dialog',!!mode);
+    const boss=game && g.hud?.activeElite;
+    const cue=game && g.bossCue;
+    const cast=boss?.isBoss && boss.state==='wind' && boss.cast;
+    const signal=cast || (cue && g.floorT-cue.at<1.5 ? cue : null);
+    if(this.lastSignal!==signal) {
+      this.lastSignal=signal;
+      const en=getLanguage()==='en';
+      this.bossAlert.textContent=!signal?'':cast ? (en?cast.hintEn:cast.hint) :
+        cue?.kind==='victory' ? (en?'Victory':'Kemenangan') :
+        cue && boss?.isBoss ? boss.def.name+' · '+t('Fase')+' '+cue.phase : '';
+    }
+    const rhythmActive=game && g.player.isPesilat && !mode && !g.showMap && !g.player.dead;
+    const rhythm=rhythmActive?rhythmValue(g.player):-1,language=getLanguage();
+    if(this.rhythm!==rhythm || this.rhythmLang!==language) {
+      this.rhythm=rhythm;this.rhythmLang=language;
+      this.rhythmMeter.hidden=!rhythmActive;
+      if(rhythmActive) {
+        this.rhythmMeter.setAttribute('aria-label',language==='en'?'Four Beats':'Rentak Empat');
+        this.rhythmMeter.setAttribute('aria-valuenow',String(rhythm));
+        this.rhythmMeter.setAttribute('aria-valuetext',rhythmText(rhythm,language==='en'));
+      }
+    }
+    const focused=!!(boss?.isBoss || game && g.relicNotice);
+    if(this.inDuel!==focused){
+      this.inDuel=focused;this.tools.classList.toggle('duel-tools',focused);
+    }
     this.panel.classList.toggle('primbon', mode === 'bestiary');
     a.input.gameplay = game && !mode && !g.showMap && !g.player.dead;
     if(this.language !== getLanguage()) {
       this.language = getLanguage();this.signature='';this.tutorialIndex=-1;this.assetState='';
-      for(const el of this.root.querySelectorAll('[data-i18n]'))el.textContent=t(el.dataset.i18n);
+      for(const el of [...this.root.querySelectorAll('[data-i18n]'),...this.rotate.querySelectorAll('[data-i18n]')])el.textContent=t(el.dataset.i18n);
       for(const el of this.tools.querySelectorAll('[data-label]')) {el.setAttribute('aria-label',t(el.dataset.label));el.title=t(el.dataset.label)+(el.dataset.shortcut?' ('+el.dataset.shortcut+')':'');}
       this.tools.setAttribute('aria-label',t('Navigasi permainan'));
+      this.controls.setAttribute('aria-label',this.language==='en'?'Combat actions':'Aksi pertempuran');
+      for(const el of this.controls.querySelectorAll('[data-label]'))el.setAttribute('aria-label',t(el.dataset.label));
     }
-    const sig = mode + ':' + this.language + ':' + (this.bestiaryId || '') + ':' + (g.char?.inv || []).map(x=>x.uid).join(',') + ':' + JSON.stringify(g.char?.equipped || {}) + ':' + (g.char?.pendingUpgrade || false);
+    const sig = mode ? [mode,this.language,
+      ...(g.char?.inv || []).map(x=>x.uid),g.char?.pendingUpgrade].join(':') : 'play';
     if (sig !== this.signature) {
+      const currentFocus=document.activeElement;
+      const focusKey=mode===previousMode && currentFocus?.dataset.focusKey;
+      const scrollSelector=mode==='settings'?'.settings-body':'.inventory-list';
+      const scroll=mode===previousMode ? this.panel.querySelector(scrollSelector)?.scrollTop : 0;
+      this.panel.dataset.mode=mode;
+      this.archive = null; this.panel.removeAttribute('aria-label');
       this.signature = sig; if(mode) a.input.reset(); this.panel.replaceChildren();
       if (mode === 'inventory') this.inventory(g);
       if (mode === 'death') this.death(g);
       if (mode === 'upgrade') this.upgrade(g);
       if (mode === 'settings') this.settings();
-      if (mode === 'bestiary') this.bestiary(g);
+      if (mode === 'bestiary') this.archive = new Bestiary(this, g);
+      if (mode && mode!=='bestiary') {
+        const fields=[...this.panel.querySelectorAll('button:enabled,select:enabled,input:enabled')];
+        const focus=focusKey && fields.find(el=>el.dataset.focusKey===focusKey);
+        const initial=mode==='settings'?'language':this.gearView;
+        const next=focus || fields.find(el=>el.dataset.focusKey===initial) || fields[0];
+        (next || this.panel).focus({preventScroll:true});
+        const list=this.panel.querySelector(scrollSelector);
+        if(list && scroll)list.scrollTop=scroll;
+      } else if (!mode && previousMode) {
+        const opener=this.dialogOpener;
+        if (opener?.isConnected && opener.getClientRects().length && opener!==document.body) {
+          opener.focus({preventScroll:true});
+        }
+        this.dialogOpener=null;
+      }
     }
-    if(mode === 'bestiary') this.drawBestiary(g);
-    this.assetNotice.hidden = !assets.error && assets.ready;
+    this.archive?.draw(g.t);
+    this.assetNotice.hidden = assets.status==='idle' || (!assets.error && (assets.ready || !!mode || game));
     if (!this.assetNotice.hidden && this.assetState !== assets.status) {
-      this.assetState = assets.status; this.assetNotice.replaceChildren(node('span', assets.error ? 'Aset painted gagal dimuat. Mode klasik aktif. ' : `Memuat aset painted ${assets.completed}/${assets.total}... `));
+      this.assetState = assets.status; this.assetNotice.replaceChildren(node('span', assets.error ? (getLanguage()==='en'?'Some artwork is unavailable. Classic art enabled. ':'Sebagian gambar gagal dimuat. Mode klasik aktif. ') : (getLanguage()==='en'?'Loading artwork ':'Memuat gambar ')+assets.completed+'/'+assets.total));
       if (assets.error) this.assetNotice.appendChild(button('Coba lagi', () => loadAllAssets()));
     }
-    const tutorial = game && g.depth === 1 && !a.data.settings.tutorialDone && !mode;
+    const tutorial = game && !practice && !g.showMap && g.depth === 1 && !a.data.settings.tutorialDone && !focused && !mode;
     this.hint.hidden = !tutorial;
     if (tutorial) {
       const ch = g.char; ch.tutorial ||= {};
@@ -95,58 +282,235 @@ export class Interface {
       const steps = [t.move, t.attack, t.dash, t.skill, t.equip];
       const i = steps.findIndex(x => !x);
       if (i === -1) { a.data.settings.tutorialDone = true; a.persist(); return; }
-      const lines = touch ? ['Geser sisi kiri untuk bergerak.', 'Tahan Serang untuk menyerang.', 'Ketuk Dash untuk menghindar.', 'Pelajari jurus di Kitab, lalu ketuk I-V.', 'Ambil loot, buka Tas, lalu Pasang.'] : ['WASD untuk bergerak.', 'Tahan J / Spasi / mouse untuk menyerang.', 'Shift untuk dash.', 'Pelajari jurus di Kitab, lalu tekan Z-X-C-V-B.', 'Ambil loot, tekan I, lalu Pasang.'];
-      if (this.tutorialIndex !== i || this.tutorialTouch !== touch) {
+      const pad=a.input.gamepadActive;
+      const controls=getLanguage()==='en'
+        ? ['Move with the left stick.','Hold A to attack.','Press B to dash.','Cast with LB, RB, LT, RT or Y.','D-pad left opens your bag. Equip a drop.']
+        : ['Gerakkan stik kiri.','Tahan A untuk menyerang.','Tekan B untuk dash.','Jurus memakai LB, RB, LT, RT atau Y.','D-pad kiri membuka Tas. Pasang barang.'];
+      const lines = pad ? controls : touch ? ['Geser sisi kiri untuk bergerak.', 'Tahan Serang untuk menyerang.', 'Ketuk Dash untuk menghindar.', 'Pelajari jurus di Kitab, lalu ketuk I-V.', 'Ambil loot, buka Tas, lalu Pasang.'] : ['WASD untuk bergerak.', 'Tahan J / Spasi / mouse untuk menyerang.', 'Shift untuk dash.', 'Pelajari jurus di Kitab, lalu tekan Z-X-C-V-B.', 'Ambil loot, tekan I, lalu Pasang.'];
+      if (this.tutorialIndex !== i || this.tutorialTouch !== touch || this.tutorialPad !== pad) {
+        this.tutorialPad=pad;
         this.tutorialIndex = i; this.tutorialTouch = touch;
         this.hint.replaceChildren(node('span', `${i + 1}/5 - ${lines[i]}`), button('Lewati', () => { a.data.settings.tutorialDone = true; a.persist(); }));
       }
     }
     if (!this.controls.hidden) for (const el of this.controls.children) {
-      const idx = Number(el.dataset.action.replace('skill','')) - 1;
-      if (el.dataset.action.startsWith('skill') && game) {
-        const id = CLASSES[g.char.cls].skills[idx]; const cd = g.player.skillCds[id] || 0;
-        const label=`${idx+1}${cd > 0 ? ' / '+Math.ceil(cd)+'s' : ''}`;
-        if(el.textContent!==label)el.textContent=label;
-        el.disabled = !(g.char.skills[id] > 0) || cd > 0;
+      const action=el.dataset.action;
+      if(action==='potion' || action==='belt2') {
+        const count=g.char.potions[action==='potion'?'obat':'bai'] || 0;
+        const label=t(action==='potion'?'Obat':'Roh')+' '+count;
+        if(el.count!==count || el.countLang!==this.language){
+          el.count=count;el.countLang=this.language;
+          el.caption.dataset.fallback=t(el.dataset.label);
+          el.caption.textContent=String(count);
+          el.setAttribute('aria-label',label);el.title=label;
+          el.classList.toggle('empty',count===0);
+        }
+      }
+      if(action==='dash'){
+        const seconds=Math.ceil(g.player.dashCd);
+        if(el.dashSeconds!==seconds || el.dashLang!==this.language){
+          el.dashSeconds=seconds;el.dashLang=this.language;
+          const label=t('Dash')+(seconds>0?' · '+seconds+' s':'');
+          el.setAttribute('aria-label',label);el.title=label;
+        }
+        const remaining=Math.ceil(g.player.dashCd/MOVE.dashCooldown*36);
+        if(el.dashStep!==remaining){
+          el.dashStep=remaining;
+          el.style.setProperty('--ready',(36-remaining)*10+'deg');
+          el.classList.toggle('recovering',remaining>0);
+        }
+      }
+      if(action.startsWith('skill')) {
+        const idx=Number(action.slice(5))-1;
+        const id=CLASSES[g.char.cls].skills[idx],cd=g.player.skillCds[id]||0;
+        const locked=!(g.char.skills[id]>0),seconds=Math.ceil(cd);
+        const step=cd>0?Math.round(36*(1-cd/(g.player.skillDurations[id]||cd))):36;
+        const silat=g.char.cls==='pesilat',ready=!!(silat?silatSheet:skillSheet);
+        if(el.skillId!==id || el.language!==this.language || el.locked!==locked || el.seconds!==seconds || el.art!==ready){
+          el.skillId=id;el.language=this.language;el.locked=locked;el.seconds=seconds;el.art=ready;
+          const en=this.language==='en';
+          const label=t(SKILLS[id].name)+(locked?(en?' · Locked':' · Terkunci'):cd?' · '+seconds+' s':'');
+          el.setAttribute('aria-label',label);el.title=label;
+          el.classList.toggle('painted-skill',ready);
+          el.classList.toggle('locked',locked);
+          el.classList.toggle('recovering',cd>0);
+          setSkillTile(el,g.char.cls,idx);
+          el.caption.textContent=cd?String(seconds):String(idx+1);
+          el.disabled=locked || cd>0;
+        }
+        if(el.skillStep!==step){
+          el.skillStep=step;
+          el.style.setProperty('--ready',step*10+'deg');
+        }
       }
     }
   }
-  heading(title, detail) { this.panel.appendChild(node('h2', title)); if (detail) this.panel.appendChild(node('p', detail, 'muted')); }
+  heading(title, detail) {
+    this.panel.ariaLabel=t(title);
+    this.panel.appendChild(node('h2',title));
+    if(detail)this.panel.appendChild(node('p',detail,'muted'));
+  }
   inventory(g) {
-    this.heading('Lumbung Bawaan', `${g.char.inv.length}/20 barang - ${g.char.gold} koin`);
-    this.panel.appendChild(button('Tutup', () => { g.showInv = false; this.app.input.reset(); }));
-    const list = node('div', undefined, 'inventory-list'); this.panel.appendChild(list);
-    const before = charStats(g.char);
-    for (const item of g.char.inv) {
-      const row = node('article', undefined, 'item-row'); row.dataset.rarity = item.rarity;
-      row.appendChild(node('h3', itemName(item)));
-      row.appendChild(node('p', `${item.rarity} / level ${item.ilvl} / ${{weapon:'Senjata',offhand:'Tangan kiri',chest:'Baju',legs:'Celana',helm:'Kepala',amulet:'Kalung',ring:'Cincin'}[item.slot]||item.slot}`));
-      const wearable = Object.hasOwn(g.char.equipped, item.slot);
-      if (wearable) {
-        const equipped = g.char.equipped[item.slot];
-        row.appendChild(node('p', 'Terpasang: ' + (equipped ? itemName(equipped) : 'Kosong'), 'muted'));
-        const after = charStats({ ...g.char, equipped: { ...g.char.equipped, [item.slot]: item } });
-        for (const [key, name] of [['dmgMin','Damage min'],['dmgMax','Damage max'],['dmgPct','Damage %'],['armor','Armor'],['maxHp','HP'],['maxMana','Roh'],['critChance','Kritis %']]) {
-          const delta = Math.round((after[key]-before[key])*10)/10;
-          if (delta) row.appendChild(node('span', `${name} ${delta>0?'+':''}${delta}  `, delta>0?'positive':'negative'));
-        }
-        row.appendChild(node('div', undefined, 'item-actions'));
-        row.appendChild(button('Pasang', () => {
-          const i = g.char.inv.indexOf(item); if (i < 0) return;
-          g.char.inv.splice(i,1); if (equipped) g.char.inv.push(equipped);
-          g.char.equipped[item.slot] = item; g.player.refreshStats();
-          g.player.hp = Math.min(g.player.hp,g.player.stats.maxHp); g.player.mana = Math.min(g.player.mana,g.player.stats.maxMana);
-          (g.char.tutorial ||= {}).equip = true; this.app.persist(); this.signature = '';
-        }));
+    const ch=g.char, en=getLanguage()==='en';
+    const equippedView=this.gearView==='equipped';
+    const capacity=20;
+    const slots={weapon:'Senjata',offhand:'Tangan kiri',chest:'Baju',legs:'Celana',helm:'Kepala',amulet:'Kalung',ring:'Cincin'};
+    const rarity=en?{putih:'Common',biru:'Magic',kuning:'Rare',merah:'Legendary'}:
+      {putih:'Umum',biru:'Magis',kuning:'Langka',merah:'Legendaris'};
+    this.panel.ariaLabel=t('Lumbung Bawaan');
+    const header=node('header',undefined,'pack-header');
+    header.appendChild(node('h2','Lumbung Bawaan'));
+    header.appendChild(node('span',ch.gold+' '+t('koin'),'pack-gold'));
+    const close=button('Tutup',()=>this.closeInventory(g));
+    close.dataset.focusKey='close';
+    header.appendChild(close);
+    this.panel.appendChild(header);
+    const views=node('div',undefined,'pack-views');
+    views.role='group';views.ariaLabel=en?'Equipment view':'Tampilan perlengkapan';
+    const gear=Object.values(ch.equipped).filter(Boolean);
+    const choices=[['bag',(en?'Bag':'Tas')+'  '+ch.inv.length+'/'+capacity],['equipped',t('Terpasang')+'  '+gear.length],['skills',en?'Skills':'Jurus']];
+    for(const [key,label] of choices) {
+      const tab=button(label,()=>{if((this.gearView||'bag')!==key){this.gearView=key;this.signature='';}});
+      tab.ariaPressed=String((this.gearView||'bag')===key);tab.dataset.focusKey=key;
+      views.appendChild(tab);
+    }
+    this.panel.appendChild(views);
+    const list=node('div',undefined,'inventory-list');
+    this.panel.appendChild(list);
+    if(this.gearView==='skills') {
+      this.skillbook(g,list);
+      return;
+    }
+    const before=charStats(ch);
+    if(equippedView && before.setBonuses.length) {
+      const sets=node('section',undefined,'pack-sets');
+      sets.appendChild(node('h3',en?'Active set bonuses':'Bonus set aktif'));
+      for(const set of before.setBonuses) {
+        const entry=node('p');
+        entry.appendChild(node('strong',set.name+' · '+set.count+'/3'));
+        entry.appendChild(node('span',(en && set.bonusEn) || set.bonus));
+        sets.appendChild(entry);
       }
-      row.appendChild(button('Buang ke lantai', () => { g.dropInventory(item); this.signature = ''; }));
+      list.appendChild(sets);
+    }
+    const refresh=()=>{
+      g.player.refreshStats();
+      this.app.audio.play('equip');
+      this.app.persist();
+      this.signature='';
+    };
+    for (const item of equippedView?gear:ch.inv) {
+      const row=node('article',undefined,'item-row');
+      row.dataset.rarity=item.rarity;
+      const art=cardIcon(item);
+      if(art)row.appendChild(art);
+      row.appendChild(node('p',[rarity[item.rarity]||item.rarity,t(slots[item.slot]||item.slot),'Lv. '+item.ilvl].join(' · '),'gear-meta'));
+      const name=itemName(item);
+      row.appendChild(node('h3',name));
+      const action=(label,fn,key)=>{
+        const el=button(label,fn);
+        el.dataset.focusKey=key+'-'+item.uid;
+        el.ariaLabel=t(label)+' · '+t(name);
+        row.appendChild(el);
+        return el;
+      };
+      const wearable=Object.hasOwn(ch.equipped,item.slot) && canEquip(ch,item);
+      if (wearable || equippedView) {
+        const current=ch.equipped[item.slot];
+        row.appendChild(node('p',equippedView?(en?'If removed':'Jika dilepas'):
+          t('Terpasang')+' · '+(current?itemName(current):t('Kosong')),'gear-compare'));
+        const changes=equipmentChanges(ch,item.slot,equippedView?null:item,before,en);
+        const stats=node('div',undefined,'gear-stats');
+        for(const change of changes) {
+          const stat=node('span');
+          stat.appendChild(node('span',change.label));
+          stat.appendChild(node('b',change.display,change.value>0?'positive':'negative'));
+          stats.appendChild(stat);
+        }
+        if(!changes.length)stats.appendChild(node('span',en?'No stat change':'Stat tetap','gear-neutral'));
+        row.appendChild(stats);
+        if(equippedView) {
+          const full=ch.inv.length>=capacity;
+          const store=action(full?(en?'Bag full':'Tas penuh'):(en?'Move to bag':'Simpan ke tas'),()=>{
+            if(ch.equipped[item.slot]!==item || ch.inv.length>=capacity)return;
+            ch.equipped[item.slot]=null;ch.inv.push(item);refresh();
+          },'stow');
+          store.disabled=full;
+        } else {
+          action('Pasang',()=>{
+            const i=ch.inv.indexOf(item);
+            if(i<0 || !canEquip(ch,item))return;
+            const previous=ch.equipped[item.slot];
+            ch.inv.splice(i,1);
+            if(previous)ch.inv.push(previous);
+            ch.equipped[item.slot]=item;
+            (ch.tutorial ||= {}).equip=true;
+            refresh();
+          },'equip');
+        }
+      } else row.appendChild(node('p',(en?'Unavailable to ':'Tidak dapat dipakai ')+CLASSES[ch.cls].name,'gear-restriction'));
+      if(!equippedView)action('Buang ke lantai',()=>{g.dropInventory(item);this.signature='';},'drop');
       list.appendChild(row);
     }
-    if (!g.char.inv.length) list.appendChild(node('p', 'Tas kosong. Cari pusaka di dungeon.'));
+    if(!(equippedView?gear:ch.inv).length)list.appendChild(node('p',equippedView?
+      (en?'No equipment worn.':'Belum ada perlengkapan terpasang.'):'Tas kosong. Cari pusaka di dungeon.','pack-empty'));
+  }
+  skillbook(g,list) {
+    const ch=g.char,en=getLanguage()==='en';
+    const format=new Intl.NumberFormat(en?'en':'id',{maximumFractionDigits:2});
+    const scheme=this.app.input.gamepadActive?'pad':this.app.input.isTouch || this.coarse.matches?'touch':'keys';
+    const labels={pad:['LB','RB','LT','RT','Y'],keys:['Z','X','C','V','B'],touch:['I','II','III','IV','V']};
+    const ids=CLASSES[ch.cls].skills;
+    list.classList.add('has-spells');
+    const slots=node('div',undefined,'spell-slots');
+    slots.role='group';slots.ariaLabel=en?'Inspect a skill':'Periksa jurus';
+    const detail=node('article',undefined,'pack-spell');
+    detail.ariaLive='polite';detail.ariaAtomic='true';
+    const inspect=index=>{
+      const id=ids[index],def=SKILLS[id],lore=SKILL_TEXT[id],rank=ch.skills[id]||0;
+      const status=rank ? (en?'Rank ':'Tingkat ')+rank+'/'+MAX_RANK :
+        ch.level<(def.unlockAt||1) ? (en?'Requires Lv. ':'Perlu Lv. ')+def.unlockAt : (en?'Learn at Kitab':'Pelajari di Kitab');
+      const {cost,cd}=g.player.skillTerms(def,rank||1);
+      const icon=node('span',undefined,'pack-spell-icon');
+      icon.ariaHidden='true';setSkillTile(icon,ch.cls,index);
+      const values=node('p',undefined,'spell-terms');
+      values.append(node('span',format.format(cost)+' '+t('Roh')),
+        node('span',(en?'Cooldown ':'Jeda ')+format.format(cd)+' s'));
+      detail.replaceChildren(icon,node('span',status,'spell-rank'),node('h3',lore.name),node('p',lore.desc,'spell-desc'),values);
+      for(const [i,slot] of [...slots.children].entries())slot.ariaPressed=String(i===index);
+      this.inspectedSkill=id;
+    };
+    for(const [i,id] of ids.entries()) {
+      const slot=button('',()=>inspect(i));
+      delete slot.dataset.i18n;
+      const name=t(SKILL_TEXT[id].name);
+      slot.ariaLabel=name;slot.title=name;slot.dataset.focusKey=id;
+      const icon=node('span',undefined,'pack-spell-icon');
+      icon.ariaHidden='true';setSkillTile(icon,ch.cls,i);
+      slot.append(icon,node('span',labels[scheme][i],'spell-binding'),node('span',name,'spell-slot-name'));
+      slots.appendChild(slot);
+    }
+    list.append(slots,detail);
+    inspect(Math.max(0,ids.indexOf(this.inspectedSkill)));
+
   }
   upgrade(g) {
     this.heading('Pilih Warisan Run', 'Satu pilihan. Berlaku sampai karakter gugur. Penguat yang sama dapat ditumpuk.');
-    for (const offer of offers(g.char)) this.panel.appendChild(button(`${offer.name} - ${offer.desc}`, () => { grantUpgrade(g, offer.id); this.signature=''; this.app.input.reset(); }));
+    const choices=node('div',undefined,'inheritance');
+    offers(g.char).forEach((offer,i)=>{
+      const option=button('',()=>{
+        if(grantUpgrade(g,offer.id))this.app.audio.play('treasure');
+        this.signature='';
+        this.app.input.reset();
+      });
+      delete option.dataset.i18n;
+      const art=node('canvas');
+      art.width=art.height=160;
+      drawSkillIcon(art.getContext('2d'),g.char.cls,[0,3,5][i],0,0,160);
+      option.append(art,node('strong',offer.name),node('span',offer.desc));
+      choices.appendChild(option);
+    });
+    this.panel.appendChild(choices);
   }
   death(g) {
     const r = g.deathSummary;
@@ -154,51 +518,63 @@ export class Interface {
     this.panel.appendChild(node('p', `Gugur oleh ${r.cause}. Lantai ${r.deepest} / ${r.kills} musuh / ${Math.floor(r.time/60)}m ${Math.floor(r.time%60)}s.`));
     this.panel.appendChild(node('p', 'Warisan: ' + (r.upgrades.map(id=>offers({cls:r.cls}).find(x=>x.id===id)?.name || id).join(', ') || 'Belum ada')));
     this.panel.appendChild(button('Mulai lagi - ' + CLASSES[r.cls].name, () => {
-      this.app.character = makeCharacter(r.cls, r.name); this.app.go('hub'); this.app.input.reset();
+      this.app.character = makeCharacter(r.cls, r.name, r.gender); this.app.go('hub'); this.app.input.reset();
     }));
     this.panel.appendChild(button('Pilih kelas lain', () => this.app.go('classSelect')));
     this.panel.appendChild(button('Menu utama', () => this.app.go('title')));
   }
-  bestiary(g) {
-    const masthead=node('header',undefined,'primbon-masthead');
-    const title=node('div');title.append(node('span','Arsip Kadhaton','primbon-eyebrow'),node('h2','Gema — Primbon Roh'),node('p','Catatan dari balik batas manusia.'));
-    const close=button('Tutup',()=>{g.closePanel();this.signature='';this.app.input.reset();});close.className='primbon-close';masthead.append(title,close);this.panel.appendChild(masthead);
-    const ids=Object.keys(MONSTERS); if(!ids.includes(this.bestiaryId))this.bestiaryId=ids[0];
-    const layout=node('div',undefined,'bestiary-layout');
-    const list=node('nav',undefined,'bestiary-list'); list.setAttribute('aria-label',t('Catatan Hantu'));
-    list.appendChild(node('h3','Daftar Roh'));
-    for(const [i,id] of ids.entries()) {const b=button('',()=>{this.bestiaryId=id;this.signature='';});delete b.dataset.i18n;b.append(node('span',String(i+1).padStart(2,'0'),'primbon-index'),node('span',MONSTERS[id].name));b.setAttribute('aria-pressed',String(id===this.bestiaryId));list.appendChild(b);}
-    const detail=node('article',undefined,'bestiary-detail');const entry=CODEX[this.bestiaryId],monster=MONSTERS[this.bestiaryId];
-    const folio=node('div',undefined,'primbon-folio');folio.append(node('span','Catatan Hantu'),node('span',String(ids.indexOf(this.bestiaryId)+1).padStart(2,'0')+' / '+ids.length));detail.append(folio,node('h3',monster.name));
-    this.previewCanvas=node('canvas',undefined,'bestiary-preview');this.previewCanvas.width=440;this.previewCanvas.height=320;
-    this.previewCanvas.setAttribute('role','img');this.previewCanvas.setAttribute('aria-label',t('Animasi')+': '+monster.name);detail.appendChild(this.previewCanvas);
-    const controls=node('div',undefined,'bestiary-animation');
-    for(const [state,label] of [['idle','Diam'],['walk','Berjalan'],['attack','Menyerang']]) {const b=button(label,()=>{this.previewState=state;for(const c of controls.children)c.setAttribute('aria-pressed',String(c===b));});b.setAttribute('aria-pressed',String((this.previewState||'walk')===state));controls.appendChild(b);}
-    detail.appendChild(controls);detail.appendChild(node('p','Asal: '+(entry?.region||monster.source),'muted'));detail.appendChild(node('p',entry?.lore||'','primbon-lore'));
-    const pages=node('footer',undefined,'primbon-pages');const turn=delta=>{this.bestiaryId=ids[(ids.indexOf(this.bestiaryId)+delta+ids.length)%ids.length];this.signature='';};pages.append(button('← Sebelumnya',()=>turn(-1)),node('span','Gema · Loka Kadhaton'),button('Berikutnya →',()=>turn(1)));detail.appendChild(pages);
-    layout.append(list,detail);this.panel.appendChild(layout);
-    if(this.app.data.cakra?.length){this.panel.appendChild(node('h3','Cakra'));for(const r of this.app.data.cakra.slice(0,6))this.panel.appendChild(node('p',r.name+' · '+CLASSES[r.cls]?.name+' · L'+r.deepest));}
-  }
-  drawBestiary(g) {
-    if(!this.previewCanvas)return;
-    const ctx=this.previewCanvas.getContext('2d');ctx.clearRect(0,0,440,320);ctx.save();ctx.scale(2,2);
-    const glow=ctx.createRadialGradient(110,100,4,110,100,85);glow.addColorStop(0,'#d8be86');glow.addColorStop(1,'#b69b66');ctx.fillStyle=glow;ctx.fillRect(0,0,220,160);
-    ctx.strokeStyle='#79603d';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(110,140,52,12,0,0,Math.PI*2);ctx.stroke();
-    const reduced=this.app.data.settings.reducedMotion;const state=reduced?'idle':this.previewState||'walk';const frame=reduced?0:Math.floor(g.t*8)%8;
-    if(!drawPainted(ctx,this.bestiaryId,state,frame,110,141,false,null,112)){ctx.translate(110,141);ctx.scale(3,3);drawCell(ctx,this.bestiaryId,state,frame,0,0);}
-    ctx.restore();
+  closeSettings() {
+    this.settingsOpen=false;
+    this.signature='';
+    this.app.input.reset();
   }
   settings() {
-    this.heading('Pengaturan');
-    const s = this.app.data.settings;
-    const languageLabel = node('label', undefined, 'language-select');languageLabel.appendChild(node('span','Bahasa'));
-    const select = node('select'); select.setAttribute('aria-label','Bahasa / Language');
-    for(const [value,label] of [['id','Bahasa Indonesia'],['en','English']]){const option=node('option');option.textContent=label;option.value=value;select.appendChild(option);}
-    select.value=getLanguage();select.addEventListener('change',()=>{s.language=select.value;setLanguage(select.value);this.app.persist();this.signature='';});
-    languageLabel.appendChild(select);this.panel.appendChild(languageLabel);
-    for (const [key,label] of [['reducedMotion','Kurangi guncangan dan kilatan'],['lowQuality','Kualitas ringan'],['muted','Matikan suara']]) {
-      const b = button(`${label}: ${s[key]?'Aktif':'Nonaktif'}`, () => { s[key]=!s[key]; this.app.audio.setMuted(!!s.muted); this.app.persist(); this.app.resize(); this.signature=''; }); this.panel.appendChild(b);
+    this.panel.ariaLabel=t('Pengaturan');
+    const en=getLanguage()==='en',s=this.app.data.settings;
+    const header=node('header',undefined,'pack-header');
+    header.append(node('h2','Pengaturan'),button('Tutup',()=>this.closeSettings()));
+    this.panel.appendChild(header);
+    const body=node('div',undefined,'settings-body');
+    this.panel.appendChild(body);
+    const group=label=>{
+      const section=node('fieldset');
+      section.appendChild(node('legend',label));body.appendChild(section);
+      return section;
+    };
+    const sound=group(en?'Sound':'Suara');
+    const display=group(en?'Display and language':'Tampilan dan bahasa');
+    for (const [channel,caption] of [['music','Volume musik'],['effects','Volume efek']]) {
+      const label=node('label',undefined,'sound-mix');
+      const slider=node('input'),value=node('output');
+      slider.type='range';slider.min='0';slider.max='100';slider.step='1';
+      slider.dataset.focusKey=channel;
+      slider.value=String(Math.round((this.app.audio.mix?.[channel] ?? 1)*100));
+      slider.ariaLabel=t(caption);
+      const show=()=>{value.textContent=slider.value+'%';slider.ariaValueText=value.textContent;};
+      slider.addEventListener('input',()=>{show();this.app.audio.setMix(channel,Number(slider.value)/100);});
+      show();label.append(node('span',caption),slider,value);sound.appendChild(label);
     }
-    this.panel.appendChild(button('Tutup', () => { this.settingsOpen=false; this.signature=''; this.app.input.reset(); }));
+    const languageLabel=node('label',undefined,'language-select');
+    const select=node('select');select.ariaLabel='Bahasa / Language';select.dataset.focusKey='language';
+    for(const [value,label] of [['id','Bahasa Indonesia'],['en','English']]) {
+      const option=node('option');option.textContent=label;option.value=value;select.appendChild(option);
+    }
+    select.value=getLanguage();
+    select.addEventListener('change',()=>{
+      s.language=select.value;setLanguage(select.value);this.app.persist();this.signature='';
+    });
+    languageLabel.append(node('span','Bahasa'),select);display.appendChild(languageLabel);
+    for (const [key,caption] of [['muted','Matikan suara'],['reducedMotion','Kurangi guncangan dan kilatan'],['lowQuality','Kualitas ringan']]) {
+      const toggle=button('',()=>{
+        s[key]=!s[key];
+        if(key==='muted')this.app.audio.setMuted(!!s.muted);
+        this.app.persist();this.app.resize();this.signature='';
+      });
+      delete toggle.dataset.i18n;
+      toggle.dataset.focusKey=key;toggle.className='settings-toggle';
+      toggle.ariaPressed=String(!!s[key]);toggle.ariaLabel=t(caption);
+      toggle.append(node('span',caption),node('b',s[key]?'Aktif':'Nonaktif'));
+      (key==='muted'?sound:display).appendChild(toggle);
+    }
   }
 }

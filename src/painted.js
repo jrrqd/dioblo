@@ -1,26 +1,34 @@
-import { SATRIA_FRAMES } from './actor-metadata.js';
+import { heroDirection, heroFrame } from './hero-motion.js';
+import { motionFrame } from './monster-motion.js';
+import { cast, spiritFrame } from './nusantara-art.js';
 // Source atlas stays untouched. All slicing is described here, never inferred per frame.
 export const ACTORS = Object.fromEntries(['satria','pemburu','dukun','pocong','genderuwo'].map((id,row)=>[id,{row, cols:8, rows:5, height:id==='genderuwo'?38:33, pivot:[0.5,0.98]}]));
 const extraSheets = new Map();
-const heroSheets = new Map();
-const heroIds=['satria','pemburu','dukun'];
-const heroRowCuts={satria:[0,173,334,494,650,805,968,1134,1254]};
-const heroFootY={satria:[166,155,154,149,148,156,151,113]};
-const heroFootX={satria:[98,94,92,86,83,80,74,78]};
-const heroPivots={dukun:[0.986,0.970,0.954,0.983,0.970,0.986,0.957,0.829],pemburu:[0.99,0.98,0.97,0.96,0.96,0.96,0.95,0.86]};
+const heroColumns = { satria: 0, pemburu: 2, dukun: 4, pesilat: 6 };
+let idleHeroes = null;
 const packs = [
+  {file:'kera-companion.webp',cols:3,rows:1,ids:['kera']},
+  ...cast.map((ids,i)=>({file:'nusantara-'+i+'.webp',cols:4,rows:3,ids})),
   {file:'bestiary-a.webp',cols:6,rows:6,ids:['tuyul','jenglot','penanggalan','mamat','sintren','susuk']},
   {file:'bestiary-b.webp',cols:6,rows:6,ids:['wewe_gombel','keong_emas','sundel_bolong','bujang_ganong','nyai_roro_kidul','batara_kala']},
   {file:'npc.webp',cols:4,rows:6,ids:['empu','kiai','lumbung','kitab','pintujelajah','gema']},
 ];
 for(const pack of packs) pack.ids.forEach((id,row)=>ACTORS[id]={row,cols:pack.cols,rows:pack.rows,height:['tuyul','jenglot'].includes(id)?22:id==='batara_kala'?45:34,pivot:[0.5,0.98],file:pack.file});
-function fetchImage(file) {
+cast.flat().forEach((id,spirit)=>{ACTORS[id].spirit=spirit;});
+function fetchImage(file, decode=false) {
   if(typeof Image==='undefined')return Promise.resolve(null);
   return new Promise(resolve=>{
     const img=new Image(); let done=false;
+    if(decode){img.fetchPriority='high';img.decoding='async';}
     const timer=setTimeout(()=>finish(null),60000);
     function finish(value){if(done)return;done=true;clearTimeout(timer);resolve(value);}
-    img.onload=()=>finish(img);img.onerror=()=>finish(null);
+    img.onload=async()=>{
+      try {
+        if(decode && img.decode)await img.decode();
+        finish(img);
+      } catch { finish(null); }
+    };
+    img.onerror=()=>finish(null);
     img.src=new URL('../assets/painted/'+file,import.meta.url).href;
   });
 }
@@ -29,23 +37,62 @@ export async function loadCast() {
     const img=await fetchImage(pack.file);if(img)extraSheets.set(pack.file,img);return !!img;
   }));return results.every(Boolean);
 }
-export const assets={ready:false,error:false,status:'idle',image:null,completed:0,total:9};
+export const assets={ready:false,error:false,status:'idle',image:null,completed:0,total:4+packs.length};
 export async function loadAllAssets() {
   actorFrameCache.clear();assets.ready=false;assets.error=false;assets.status='loading';assets.completed=0;
   if(typeof Image==='undefined'){assets.ready=true;assets.status='headless';return;}
   const jobs=[
+    fetchImage('cinematic-idle.webp',true).then(img=>{
+      if(!img || img.width!==1024 || img.height!==480)return false;
+      idleHeroes=img;
+      return true;
+    }),
     fetchImage('characters-master.webp').then(img=>{if(img)assets.image=img;return !!img;}),
     ...packs.map(async pack=>{const img=await fetchImage(pack.file);if(img)extraSheets.set(pack.file,img);return !!img;}),
-    ...heroIds.map(async id=>{const img=await fetchImage(id+'-directions.webp');if(img)heroSheets.set(id,img);return !!img;}),
+
     loadEnvironment(),loadProps()
   ];
   const result=await Promise.all(jobs.map(p=>p.then(ok=>{assets.completed++;assets.status=`loading ${assets.completed}/${assets.total}`;return ok;})));
   assets.ready=true;assets.error=result.some(ok=>!ok);assets.status=assets.error?'error':'ready';
 }
 const actorFrameCache = new Map();
-export function drawPainted(ctx,id,state,frame,x,y,flip=false,face=null,size=null) {
-  const directional=heroSheets.get(id);
-  const a=directional?{...ACTORS[id],cols:8,rows:8}:ACTORS[id]; const sheet=directional|| (a?.file?extraSheets.get(a.file):assets.image); if(!a||!sheet)return false;
+export function paintedFrame(id,state,frame,flip=false,face=null,size=null,actor=null) {
+  if(Object.hasOwn(heroColumns,id)) {
+    if(!size) {
+      const active=heroFrame(id,state,frame,face,actor);
+      if(active)return active;
+    }
+    if(!idleHeroes)return false;
+    const gender=actor?.char?.gender ?? actor?.game?.char?.gender;
+    const column=heroColumns[id]+Number(gender==='female');
+    let facing=face || (flip?{x:0,y:1}:{x:1,y:0});
+    if(actor?.dashT>0 && state!=='dead')facing={x:actor.dashX,y:actor.dashY};
+    else if(actor?.heroCast && state!=='dead' && state!=='hurt')facing=actor.heroCast.face;
+    else if(state==='attack' && actor?.swingFace)facing=actor.swingFace;
+    const {row,mirror}=heroDirection(facing);
+    // The sheet holds 80px standing figures, all grounded at (64, 92).
+    const scale=(size||32)/80;
+    return {
+      sheet:idleHeroes,sourceX:column*128,sourceY:row*96,sw:128,sh:96,
+      dw:128*scale,dh:96*scale,pivotX:.5,pivot:92/96,
+      mirror,bob:0,key:'idle:'+id+':'+column+':'+row+':'+scale,
+      motion:state!=='dead',
+    };
+  }
+  if(id==='kera'){
+    const sheet=extraSheets.get('kera-companion.webp');
+    if(!sheet)return false;
+    const col=state==='attack'?2:state==='walk'?frame%2:0;
+    const sw=sheet.width/3,sh=sheet.height,dh=size||21;
+    return {sheet,sourceX:col*sw,sourceY:0,sw,sh,dw:dh*sw/sh,dh,pivotX:.5,pivot:.94,
+      mirror:face?face.x<face.y:flip,bob:0,motion:true};
+  }
+  const motion=motionFrame(id,state,frame,flip,face,size,actor);
+  if(motion)return motion;
+  const a=ACTORS[id];
+  const sheet=a?.file?extraSheets.get(a.file):assets.image;
+  if(!a || !sheet)return false;
+  if(a.spirit!=null)return spiritFrame(a,sheet,id,state,frame,flip,face,size);
   let col=0;
   if(face) {
     const sx=face.x-face.y, sy=face.x+face.y;
@@ -54,25 +101,28 @@ export function drawPainted(ctx,id,state,frame,x,y,flip=false,face=null,size=nul
   const back=col>=2;
   if(!back && state==='walk' && a.cols===8)col=4+(Math.floor(frame/2)%2);
   if(!back && (state==='attack'||state==='cast') && a.cols>=6)col=frame<3?a.cols-2:a.cols-1;
-  let row=a.row;
-  if(directional){
-    const sx=face?face.x-face.y:1,sy=face?(face.x+face.y)*0.5:1;
-    col=face?(Math.round(Math.atan2(-sx,sy)/(Math.PI/4))+8)%8:flip?1:7;
-    row=state==='walk'||state==='dash'?1+Math.floor(frame/2)%2:state==='attack'?(frame<2?3:4):state==='cast'?5:state==='hurt'?6:state==='dead'?7:0;
-  }
-  const mirror=!directional && flip && col>=4;
-  const measured=directional && id==='satria'?SATRIA_FRAMES[row][col]:null;
-  const sourceX=measured?measured.source[0]:col*sheet.width/a.cols;
-  const sw=measured?measured.source[2]:sheet.width/a.cols;
-  const cuts=directional?heroRowCuts[id]:null;
-  const sourceY=measured?measured.source[1]:cuts?cuts[row]:row*sheet.height/a.rows;
-  const sh=measured?measured.source[3]:cuts?cuts[row+1]-cuts[row]:sheet.height/a.rows;
-  const dh=(size||a.height)*(cuts?sh/cuts[1]:1), dw=dh*sw/sh;
+  const row=a.row, mirror=flip && col>=4;
+  const sw=sheet.width/a.cols, sh=sheet.height/a.rows;
+  const sourceX=col*sw, sourceY=row*sh;
+  const dh=size||a.height, dw=dh*sw/sh;
+  const bob=state==='walk'?Math.sin(frame*Math.PI/2)*.5:0;
+  const pivot=a.pivot[1], pivotX=.5;
+  const key='base:'+id+':'+row+':'+col+':'+dh;
+  return {sheet,sourceX,sourceY,sw,sh,dw,dh,mirror,pivot,pivotX,bob,key};
+}
+
+export function drawPainted(ctx,id,state,frame,x,y,flip=false,face=null,size=null,actor=null) {
+  const pose=paintedFrame(id,state,frame,flip,face,size,actor);
+  if(!pose)return false;
+  const {sheet,sourceX,sourceY,sw,sh,dw,dh,mirror,pivot,pivotX,bob,key}=pose;
   ctx.save(); ctx.imageSmoothingEnabled=true;
   if(state==='hurt')ctx.globalAlpha*=0.65;
   if(state==='dead')ctx.globalAlpha*=Math.max(0.1,1-frame/8);
   ctx.translate(x,y); if(mirror)ctx.scale(-1,1);
-  const key=`${directional?'directional':'base'}:${id}:${row}:${col}:${dh}`;
+  if(pose.motion || Object.hasOwn(heroColumns,id)) {
+    ctx.drawImage(sheet,sourceX,sourceY,sw,sh,-dw*pivotX,-dh*pivot+bob,dw,dh);
+    ctx.restore();return true;
+  }
   let cached=actorFrameCache.get(key);
   if(!cached){
     cached=document.createElement('canvas');cached.width=Math.ceil(dw*2);cached.height=Math.ceil(dh*2);
@@ -80,9 +130,6 @@ export function drawPainted(ctx,id,state,frame,x,y,flip=false,face=null,size=nul
     g.drawImage(sheet,sourceX,sourceY,sw,sh,0,0,cached.width,cached.height);
     actorFrameCache.set(key,cached);
   }
-  const bob=state==='walk' && !directional?Math.sin(frame*Math.PI/2)*0.5:0;
-  const pivot=measured?measured.pivot[1]/sh:directional?(heroPivots[id]?.[row]??0.97):a.pivot[1];
-  const pivotX=measured?measured.pivot[0]/sw:0.5;
   ctx.drawImage(cached,-dw*pivotX,-dh*pivot+bob,dw,dh);
   ctx.restore();return true;
 }
@@ -123,9 +170,25 @@ export function paintedTile(ctx,biome,variant,x,y,wall=false) {
   ctx.drawImage(tile,x-10,y-5-(wall?26:0),20,wall?36:10);return true;
 }
 
-let propsSheet=null;
+export let propsSheet=null,silatSheet=null,skillSheet=null;
+let skillLoad=null;
+export function loadSkillArt() {
+  if(skillSheet && silatSheet)return Promise.resolve(true);
+  if(skillLoad)return skillLoad;
+  skillLoad=Promise.all([
+    skillSheet || fetchImage('kraton-skills.webp'),
+    silatSheet || fetchImage('silat-icons.webp'),
+  ]).then(([skills,silat])=>{
+    skillSheet=skills;
+    silatSheet=silat;
+    return !!(skills && silat);
+  }).finally(()=>{skillLoad=null;});
+  return skillLoad;
+}
 export async function loadProps() {
-  const img=await fetchImage('props-skills.webp');if(img)propsSheet=img;return !!img;
+  const [img,skillsReady]=await Promise.all([fetchImage('props-skills.webp'),loadSkillArt()]);
+  if(img)propsSheet=img;
+  return !!img && skillsReady;
 }
 export function drawPaintedProp(ctx,kind,x,y) {
   if(!propsSheet)return false;
@@ -136,7 +199,16 @@ export function drawPaintedProp(ctx,kind,x,y) {
   ctx.drawImage(propsSheet,col*256,0,256,256,x-height/2,y-height,height,height);ctx.restore();return true;
 }
 export function drawSkillIcon(ctx,cls,index,x,y,size) {
-  if(!propsSheet)return false;
-  const row=['satria','pemburu','dukun'].indexOf(cls)+1;
-  ctx.drawImage(propsSheet,index*256,row*256,256,256,x,y,size,size);return true;
+  if(cls==='pesilat'){
+    if(!silatSheet)return false;
+    const w=silatSheet.width/3,h=silatSheet.height/2;
+    ctx.save();ctx.beginPath();ctx.arc(x+size/2,y+size/2,size*.49,0,Math.PI*2);ctx.clip();
+    ctx.drawImage(silatSheet,(index%3)*w,Math.floor(index/3)*h,w,h,x,y,size,size);
+    ctx.restore();return true;
+  }
+  const row=['satria','pemburu','dukun'].indexOf(cls);
+  const sheet=skillSheet || propsSheet;
+  if(!sheet || row<0 || index<0 || index>5)return false;
+  const cell=sheet.width/6,sy=(row+Number(!skillSheet))*cell;
+  ctx.drawImage(sheet,index*cell,sy,cell,cell,x,y,size,size);return true;
 }

@@ -5,10 +5,45 @@
 .cinematic-overlay button:disabled {opacity:.45;cursor:wait}
 .cinematic-overlay button[aria-pressed=true] {border-color:#d5b783;color:#fff0d3;background:#493925}
 .cinematic-skip {position:absolute;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right))}
-.cinematic-gate {pointer-events:auto;width:min(540px,88vw);padding:22px;text-align:center;background:#0b0b0bd9;border:1px solid #5d4c37;box-shadow:0 15px 80px #0009}
-.cinematic-gate h1 {font:clamp(30px,6vw,64px)/1 Georgia,serif;letter-spacing:5px;color:#d6bb85;margin:0 0 12px;text-shadow:0 3px 8px #000}
-.cinematic-gate p {margin:10px 0}.cinematic-status {font:13px/1.5 system-ui,sans-serif;color:#c3b8a6;min-height:20px}
-.cinematic-languages {display:flex;justify-content:center;gap:10px;margin:16px 0}
+.cinematic-gate {
+  pointer-events:auto; position:relative; box-sizing:border-box;
+  width:min(470px,84vw); padding:24px 30px 25px; text-align:center;
+  border:5px ridge #765937; outline:1px solid #241a13;
+  background:radial-gradient(ellipse at top,#8a693323,transparent 58%),
+    linear-gradient(90deg,#0b090742,#100f0fba 42%,#100e0ebc 60%,#0b090752),
+    url('./assets/ui/kraton-bronze.webp') center/245px;
+  box-shadow:inset 0 0 0 2px #211811,inset 0 0 0 3px #a180474f,inset 0 0 36px #000,0 9px 36px #000c;
+}
+.cinematic-gate::before {
+  content:""; display:block; width:min(70%,230px); height:clamp(50px,9vh,80px);
+  margin:0 auto 4px; background:url('./assets/ui/kayon-crest.webp') center/contain no-repeat;
+}
+.cinematic-gate h1 {
+  font:bold clamp(36px,5.6vw,66px)/1 Georgia,serif; letter-spacing:.085em; margin:0;
+  color:#e6c78a; background:linear-gradient(#fff0c5 12%,#d7b477 48%,#9d7143 55%,#efcd91 90%);
+  background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent; filter:drop-shadow(1px 3px 1px #050403);
+}
+.cinematic-gate p {margin:5px 0 0;color:#e0ceb0}
+.cinematic-gate .cinematic-status {font:13px/1.4 system-ui,sans-serif;color:#d8c9ae}
+.cinematic-status:empty {display:none}
+.cinematic-languages {display:flex;justify-content:center;gap:8px;margin:18px 0 12px}
+.cinematic-gate button {
+  position:relative; min-height:44px; padding:8px 18px; border:2px ridge #8e714c;
+  background:linear-gradient(#382e24bf,#100e0ed9),url('./assets/ui/kraton-bronze.webp') center/136px;
+  color:#ecdbbb; box-shadow:inset 0 0 0 1px #22190e,0 2px 4px #050403; text-shadow:0 1px 2px #000;
+}
+.cinematic-gate button[aria-pressed=true],.cinematic-gate>button {
+  border-color:#c09b60; color:#fff0cf;
+  background:linear-gradient(#7c5133a8,#3b2018da),url('./assets/ui/kraton-bronze.webp') center/136px;
+}
+.cinematic-gate button[aria-pressed=true]::after {
+  content:"";position:absolute;width:5px;height:5px;bottom:-3px;left:50%;
+  transform:translateX(-50%) rotate(45deg);background:#f0cc83;box-shadow:0 0 0 1px #735329;
+}
+.cinematic-gate>button {min-width:48%;letter-spacing:.045em}
+.cinematic-gate button:hover,.cinematic-gate button:focus-visible {border-color:#f1d393;filter:brightness(1.16)}
 .cinematic-caption {position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(850px,84vw);margin:0;padding:12px 20px;text-align:center;font:clamp(15px,2.2vw,24px)/1.5 Georgia,serif;color:#f2e8d5;text-shadow:0 2px 3px #000;background:#080808cc;border-top:1px solid #8a6e414d;box-sizing:border-box}
 .cinematic-preview {position:absolute;top:20px;left:20px;max-width:50vw;font:12px/1.4 system-ui,sans-serif;color:#d2c5b1;background:#0c0c0cba;padding:5px 10px;margin:0}
 @media(max-height:480px){.cinematic-gate{padding:14px}.cinematic-gate h1{font-size:30px}.cinematic-languages{margin:8px 0}.cinematic-caption{bottom:12px;padding:8px 12px;font-size:15px}.cinematic-preview{top:8px;font-size:10px}}
+
+@media(max-height:480px){.cinematic-gate{width:min(365px,78vw);padding:7px 14px 11px}.cinematic-gate::before{height:42px}.cinematic-skip{top:4px;right:max(5px,env(safe-area-inset-right))}.cinematic-gate h1{font-size:34px}.cinematic-languages{margin:9px 0}.cinematic-gate button{padding-block:5px}}

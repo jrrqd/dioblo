@@ -4,6 +4,10 @@ export const UPGRADES = {
     { id: 'wide', name: 'Lingkar Baja', desc: 'Jangkauan sabetan +25%.', value: 0.25 },
     { id: 'finisher', name: 'Pamor Pemutus', desc: 'Pukulan ketiga memberi +60% damage.', value: 0.6 },
   ],
+  pesilat: [
+    { id:'wide', name:'Gelang Embun', desc:'Jangkauan empat ketukan +18%.', value:.18 },
+    { id:'finisher', name:'Dentang Keempat', desc:'Ketukan keempat memberi +45% kerusakan.', value:.45 },
+  ],
   pemburu: [
     { id: 'pierce', name: 'Bilah Tembus', desc: 'Proyektil utama menembus satu musuh tambahan.', value: 1 },
     { id: 'venom', name: 'Racun Menetap', desc: 'Racun berlangsung 2 detik lebih lama.', value: 2 },

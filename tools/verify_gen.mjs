@@ -7,13 +7,15 @@
 // inside a wall, the boss room reachable, and the generator always
 // terminates.
 
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { generateFloor, validateFloor, isFloorAt, bfsDistances } from '../src/dungeon.js';
+import { MONSTERS } from '../src/data/monsters.js';
+import { generateFloor, validateFloor, FLOOR, WALL, bfsDistances } from '../src/dungeon.js';
 import { biomeFor, floorKind } from '../src/data/biomes.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(__dirname, '..');
+const featured = {
+  1:'babi_ngepet', 2:'kuntilanak', 3:'hantu_jeruk_purut', 4:'cindaku', 5:'buto_ijo',
+  6:'ahool', 7:'orang_bati', 8:'banaspati', 9:'leak', 10:'sundel_bolong',
+  11:'kuyang', 12:'palasik', 15:'rangda', 20:'bujang_ganong', 30:'nyai_roro_kidul', 40:'batara_kala',
+};
 
 const COUNT = Number(process.argv[2] || 500);
 const problems = [];
@@ -44,6 +46,24 @@ for (let i = 0; i < COUNT; i++) {
   if (bossRoom && d[bossRoom.cy * floor.w + bossRoom.cx] < 0) {
     problems.push(`depth ${depth} seed ${seed}: boss room unreachable`);
   }
+
+  const check = (ok,msg) => { if (!ok) problems.push(`depth ${depth} seed ${seed}: ${msg}`); };
+  check(!floor.tiles.some((t,k)=>t===FLOOR && d[k]<0),'isolated floor tile');
+  const used = new Set();
+  for (const entity of [floor.entrance,floor.stairs,...floor.monsters,...floor.items,...floor.props]) {
+    const key = entity.y*floor.w+entity.x;
+    check(!used.has(key),'overlapping spawn');
+    used.add(key);
+  }
+  for (const m of floor.monsters) {
+    check(!!MONSTERS[m.type],`missing definition ${m.type}`);
+    check(d[m.y*floor.w+m.x]>=8,'enemy inside entry buffer');
+  }
+  for (const t of floor.torches) check(floor.tiles[t.y*floor.w+t.x]===WALL,'floating torch');
+  if (featured[depth]) check(floor.monsters.some(m=>m.type===featured[depth]),'missing featured monster');
+  const lords = floor.monsters.filter(m=>m.lord);
+  check(lords.length===(floor.kind==='lord' ? 1 : 0),'wrong lord count');
+  if (lords.length) check(MONSTERS[lords[0].type]?.boss,'invalid lord');
 
   // Floors must not be trivially empty.
   if (floor.monsters.length === 0) problems.push(`depth ${depth} seed ${seed}: no monsters`);

@@ -1,7 +1,19 @@
+import { drawTirta, placeTirta, tirtaArt } from '../tirta.js';
+import { drawFloorChart, routeDescription } from '../floor-chart.js';
+import { strike, castSilat, resetSilat } from '../pesilat.js';
+import { drawFarewell } from '../guardian-farewell.js';
+import { warmRewards, drawDropLight } from '../reward-art.js';
+import { warmHero } from '../hero-motion.js';
+import { CanvasCourt } from '../court-canvas.js';
+import { drawSorcery, loadSorcery } from '../sorcery.js';
+import { warmFloor } from '../monster-motion.js';
+import { showMark } from '../floor-marks.js';
+import { templeRenderer } from '../temple-renderer.js';
 import { torchAtmosphere, stairBeacon } from '../environment.js';
 import { CombatVfx, ELEMENT_COLORS } from '../combat-vfx.js';
-import { VitalOrbs } from '../vital-orbs.js';
-import { drawSkillIcon } from '../painted.js';
+import { awardRelic, drawRelicNotice } from '../boss-relics.js';
+import { drawCast, releaseCast } from '../encounter.js';
+import { CombatHud } from '../combat-hud.js';
 import { CONSUMABLES } from '../data/items.js';
 import { upgradeValue } from '../run-upgrades.js';
 // DIOBLO — Loka Kadhaton · the dungeon scene.
@@ -22,18 +34,13 @@ import { drawFloor, drawWall, drawPropAt, drawSprite, drawShadow, tileHash } fro
 import { moveWithSlide, pushOut, blockedAt } from '../collision.js';
 import { drawCell, drawFootShadow, makeCanvas, FRAMES } from '../art.js';
 import { CLASSES } from '../classes.js';
-import { SKILLS } from '../skills.js';
-import { BLESSINGS } from '../data/blessings.js';
-import { generateDrop, rollItem, itemName, xpForLevel } from '../items.js';
+import { generateDrop, generateChestDrop, itemName, xpForLevel } from '../items.js';
 import { ZONE_LORE, AMBIENT } from '../data/lore.js';
-import { text, textLines, textWidth, panel, bar, vignette } from '../ui.js';
+import { text, textLines, panel, vignette } from '../ui.js';
 
 const MOVE_R = 0.30;
 // How far from the player a creature is still simulated and drawn.
 const ACTIVE_RANGE = 17;
-
-// The five skill hotkeys, matching src/input.js exactly.
-const SKILL_KEYS = ['Z', 'X', 'C', 'V', 'B'];
 
 // The skill row in the HUD.
 //
@@ -59,8 +66,9 @@ export class Game {
     this.floor = generateFloor(this.depth, this.seed);
     this.cam = new Camera();
     this.fx = new Fx();
-    this.combatVfx = new CombatVfx();
+    this.combatVfx = new CombatVfx(this.audio);
     this.lighting = new Lighting();
+    this.hud = new CombatHud();
     this.enemies = [];
     this.projectiles = [];
     this.pickups = [];
@@ -77,7 +85,13 @@ export class Game {
     this._scratch = { x: 0, y: 0 };
     this._scratch2 = { x: 0, y: 0 };
 
+    if(!app.practiceId)this.rewardReady=warmRewards();
+    this.heroReady=warmHero(this.char.cls,this.char.gender);
     this.player = new Player(this, this.char);
+    if(!app.practiceId && this.char.hasSavedVitals) {
+      if(Number.isFinite(this.char.hp))this.player.hp=clamp(this.char.hp,1,this.player.stats.maxHp);
+      if(Number.isFinite(this.char.mana))this.player.mana=clamp(this.char.mana,0,this.player.stats.maxMana);
+    }
     this.player.x = this.floor.entrance.x + 0.5;
     this.player.y = this.floor.entrance.y + 0.5;
     this.cam.x = this.player.x;
@@ -89,7 +103,7 @@ export class Game {
     this.messageT = 0;
     this.deathT = 0;
     this.floorT = 0;
-    this.lastMouseMove = 0;
+    this.lastMouseMove = -Infinity;
     // Which skill slot the mouse is on, or -1. The slots are buttons.
     this.hoverSlot = -1;
     this._slotRect = { x: 0, y: 0, w: 0, h: 0 };
@@ -99,12 +113,13 @@ export class Game {
     this.difficulty = DIFFICULTIES[this.app.data.settings.difficulty] || DIFFICULTIES.biasa;
     this.spawnFloor();
 
-    this.audio.setMusic('dungeon', this.floor.kind === 'lord' ? 2 : 1);
+    this.audio.setMusic('dungeon', this.floor.kind === 'lord' ? 2 : 1, this.floor.biome.id);
   }
 
   // ── setup ────────────────────────────────────────────────────────────────
 
   spawnFloor() {
+    if(this.player.isPesilat)resetSilat(this.player);
     const f = this.floor;
     this.enemies = [];
     this.projectiles = [];
@@ -112,17 +127,36 @@ export class Game {
     this.zones = [];
     this.allies = [];
     this.decoys = [];
+    this.hud.activeElite = null;
+    this.discovery=null;
+    this.bossCue=null;
+    this.goldGain=null;
+    this.canvasCourt=null;
+    this.tirta=placeTirta(f);
+    this.tirtaSpent=this.char.tirtaFloors?.includes(this.depth) || false;
+    if(this.tirta)tirtaArt();
     this.fx.reset();
     this.combatVfx.reset();
+    this.pursuit = null;
+    this.perfectDodgeT = 0;
+    this.player.attackBuffer = this.player.dashBuffer = 0;
+    this.player.pendingAttack = null;
+    this.player.heroCast = null;
+    if(this.player.anim==='cast')this.player.anim='idle';
+    this.player.perfectWindow = this.player.dashT = 0;
+    this.cam.bounds = {minX:0, maxX:f.w-1, minY:0, maxY:f.h-1};
 
     for (const m of f.monsters) {
       if (!isFloorAt(f, m.x, m.y)) continue;
       this.enemies.push(new Enemy(this, m));
     }
+    // Fetch only the active cast near spawn and the guardian on this floor.
+    if(!this.app.data.settings.reducedMotion)for(const e of this.enemies)if(e.isBoss)loadSorcery(e.type);
+    warmFloor(this.enemies.filter(e=>e.isBoss || (e.x-this.player.x)**2+(e.y-this.player.y)**2<100));
     for (const it of f.items) {
       if (!isFloorAt(f, it.x, it.y)) continue;
       if (it.chest) {
-        const box = rollItem('baju', it.ilvl, Math.random, 'biru');
+        const box = generateChestDrop(it.ilvl,this.char);
         this.pickups.push(new Pickup(this, { x: it.x + 0.5, y: it.y + 0.5, kind: 'item', item: box }));
         this.pickups.push(new Pickup(this, { x: it.x + 0.5, y: it.y + 0.9, kind: 'gold', value: randInt(40, 140) * it.ilvl }));
       } else {
@@ -131,6 +165,7 @@ export class Game {
       }
     }
     this.floorT = 0;
+    this.pelita = 0;
   }
 
   // ── helpers ──────────────────────────────────────────────────────────────
@@ -201,6 +236,7 @@ export class Game {
   // ── combat: the player ───────────────────────────────────────────────────
 
   playerAttack(p, aim) {
+    if(p.isPesilat)return strike(p,aim);
     const cls = CLASSES[p.char.cls];
     const st = p.stats;
     const base = rand(st.dmgMin, st.dmgMax) * (1 + st.dmgPct / 100);
@@ -209,23 +245,24 @@ export class Game {
       this.audio.play('swing');
       const reach = (cls.base.reach + 0.45 + st.radius * 0.1) * (1+upgradeValue(this.char,'wide'));
       const arc = cls.primary.arc;
-      const dot = aim.x * p.faceX + aim.y * p.faceY;
+      const direction = Math.atan2(aim.y, aim.x);
       const wide = p.combo === 0 ? arc * 1.25 : arc;
+      const threshold = Math.cos(Math.min(Math.PI, wide));
       for (const e of this.enemies) {
         if (e.dead) continue;
         const dx = e.x - p.x, dy = e.y - p.y;
         const d = Math.hypot(dx, dy);
         if (d > reach) continue;
         if (d > 0.01) {
-          const c = (dx / d) * p.faceX + (dy / d) * p.faceY;
-          if (c < Math.cos(wide)) continue;
+          const c = (dx / d) * aim.x + (dy / d) * aim.y;
+          if (c < threshold) continue;
         }
         this.damageEnemy(e, base * (p.combo===0?1+upgradeValue(this.char,'finisher'):1), { kind: 'physical' });
       }
-      this.combatVfx.emit('slash',p.x,p.y,{radius:reach,angle:Math.atan2(p.faceY,p.faceX),arc:wide,life:.26});
+      this.combatVfx.emit('slash',p.x,p.y,{radius:reach,angle:direction,arc:Math.min(Math.PI, wide),life:.26,color:p.combo===0?'#ffc376':'#faebce'});
       // Swing arc visual.
-      const pp = this.cam.project(p.x, p.y);
-      this.fx.sparks(pp.x + p.faceX * 10, pp.y - 8, 3, '#d8d2c4');
+      const pp = this.cam.project(p.x + aim.x * reach, p.y + aim.y * reach);
+      this.fx.sparks(pp.x, pp.y - 8, 3, '#d8d2c4');
     } else {
       this.audio.play(cls.primary.type === 'spell' ? 'magic' : 'bow');
       const count = 1 + (st.projAdd || 0);
@@ -259,9 +296,12 @@ export class Game {
     const dealt = e.damage(dmg, opts);
     if(dealt>0)this.combatVfx.emit('impact',e.x,e.y,{radius:crit?.7:.4,color:ELEMENT_COLORS[opts.kind]||ELEMENT_COLORS.physical,life:crit?.35:.22});
     const pp = this.cam.project(e.x, e.y);
-    this.fx.number(pp.x, pp.y - 24, Math.round(dealt), crit ? '#ffd86a' : '#efe7cf', crit);
-    this.fx.blood(pp.x, pp.y - 10, crit ? 12 : 6);
-    this.audio.play(crit ? 'crit' : 'hit');
+    this.fx.number(pp.x, pp.y - 29*this.cam.zoom, Math.round(dealt), crit ? '#ffd86a' : '#efe7cf', crit);
+    const attacker = this.cam.project(p.x,p.y);
+    const distance = Math.hypot(pp.x-attacker.x,pp.y-attacker.y) || 1;
+    this.fx.blood(pp.x, pp.y - 10, crit ? 12 : 6, (pp.x-attacker.x)/distance, (pp.y-attacker.y)/distance);
+    if(crit && !e.dead)this.fx.decal(e.x,e.y,3);
+    if(crit || !opts.silat)this.audio.play(crit ? 'crit' : 'hit');
     if (crit) this.fx.shake(2.2);
 
     if (st.lifeOnHit > 0) p.heal(st.lifeOnHit);
@@ -295,6 +335,7 @@ export class Game {
   }
 
   enemyAttack(e) {
+    if (e.cast) return releaseCast(e);
     const atk = e.def.attack;
     const p = this.player;
 
@@ -310,7 +351,7 @@ export class Game {
     } else if (atk.type === 'ranged') {
       this.audio.play('magic');
       this.projectiles.push(new Projectile(this, {
-        x: e.x, y: e.y, dx: nx, dy: ny, speed: 5.2,
+        x: e.x, y: e.y, dx: e.aimX ?? nx, dy: e.aimY ?? ny, speed: 5.2,
         dmg: rand(e.dmgMin, e.dmgMax), owner: 'enemy', color: '#b07bd6',
         kind: 'poison', sourceName: e.def.name,
       }));
@@ -321,20 +362,21 @@ export class Game {
       }
     } else if (atk.type === 'immobilise') {
       if (d <= atk.range + 0.6) {
-        p.hurt(rand(e.dmgMin, e.dmgMax), e.x, e.y, e.def.name);
-        p.slowT = 1.6;
+        if (p.hurt(rand(e.dmgMin, e.dmgMax), e.x, e.y, e.def.name)) p.slowT = 1.6;
       }
     }
   }
 
   enemyHitPlayer(proj) {
     const p = this.player;
-    p.hurt(proj.dmg, proj.x, proj.y, proj.sourceName || 'Kutukan');
+    const dealt=p.hurt(proj.dmg, proj.x, proj.y, proj.sourceName || 'Kutukan');
+    if(dealt && proj.drillCast)this.recordHit(proj.drillCast);
   }
 
   // ── skills ───────────────────────────────────────────────────────────────
 
   useSkill(p, def, rank) {
+    if(p.isPesilat)return castSilat(p,def,rank);
     const st = p.stats;
     const scale = 1 + (rank - 1) * 0.22;
     const aim = { x: p.faceX, y: p.faceY };
@@ -362,6 +404,7 @@ export class Game {
       }
       case 'lunging_kaki': {
         this.audio.play('swing');
+        const start = {x:p.x,y:p.y};
         const len = 4.2 * scale;
         const steps = 14;
         for (let i = 0; i < steps; i++) {
@@ -373,6 +416,7 @@ export class Game {
             }
           }
         }
+        this.combatVfx.emit('wake',start.x,start.y,{angle:Math.atan2(aim.y,aim.x),radius:Math.hypot(p.x-start.x,p.y-start.y),color:'#ffdb98',life:.4});
         p.iframes = Math.max(p.iframes, 12);
         this.fx.dust(pp.x, pp.y, 8);
         break;
@@ -420,7 +464,7 @@ export class Game {
         this.audio.play('swing');
         const len = 4.5;
         this.moveEntity(p, -aim.x * len, -aim.y * len);
-        this.decoys.push({ x: p.x + aim.x * 2, y: p.y + aim.y * 2, t: def.decoy, art: CLASSES[p.char.cls].art });
+        this.decoys.push({ x: p.x + aim.x * 2, y: p.y + aim.y * 2, t: def.decoy, art: CLASSES[p.char.cls].art, char:p.char,faceX:aim.x,faceY:aim.y });
         this.fx.dust(pp.x, pp.y, 8);
         break;
       }
@@ -443,11 +487,12 @@ export class Game {
         break;
       }
       case 'kawanan_kera': {
+        this.combatVfx.emit('rise',p.x,p.y+1,{radius:1.3,color:'#b1e688',life:.55});
         this.audio.play('magic');
         for (let i = 0; i < 2; i++) {
           this.allies.push({
             kind: 'kera', x: p.x + (i - 0.5) * 1.2, y: p.y + 1,
-            t: def.dur, dur: def.dur, cd: 0, frame: 0, animT: 0,
+            t: def.dur, dur: def.dur, cd: 0, frame: i, animT: i*9,faceX:aim.x,faceY:aim.y,
           });
         }
         break;
@@ -471,7 +516,7 @@ export class Game {
       }
       case 'teluk': {
         this.combatVfx.emit('ring',p.x+aim.x*2.6,p.y+aim.y*2.6,{radius:def.pool*scale,color:ELEMENT_COLORS.poison,life:.8});
-        this.audio.play('magic');
+        this.audio.play('poison');
         this.zones.push({
           x: p.x + aim.x * 2.6, y: p.y + aim.y * 2.6, r: def.pool * scale, t: def.dur, dur: def.dur,
           kind: 'mud', slow: def.slow, dmg: 2 * scale, color: '#6a9a3c',
@@ -501,20 +546,24 @@ export class Game {
         break;
       }
       case 'jangkar': {
-        this.audio.play('magic');
+        this.audio.play('spirit');
         for (const e of this.enemies) {
           if (e.dead) continue;
           const d = Math.hypot(e.x - p.x, e.y - p.y);
           if (d > 7) continue;
           this.combatVfx.emit('bolt',p.x,p.y,{to:e,color:ELEMENT_COLORS.spirit,life:.5});
           e.rootT = def.root;
-          this.moveEntity(e, (p.x - e.x) * 0.18, (p.y - e.y) * 0.18);
-          this.damageEnemy(e, rand(st.dmgMin, st.dmgMax) * 0.7 * scale, { kind: 'physical' });
+          // Pull through the same interruption path as other displacements.
+          // Otherwise a volley could fire from outside its displayed lanes.
+          this.damageEnemy(e, rand(st.dmgMin, st.dmgMax) * 0.7 * scale, {
+            kind:'physical', kx:p.x-e.x, ky:p.y-e.y, knockback:d*.18,
+          });
         }
         break;
       }
       case 'panggil_penanggalan': {
-        this.audio.play('magic');
+        this.audio.play('spirit');
+        this.combatVfx.emit('ring',p.x,p.y,{radius:1.9,color:ELEMENT_COLORS.spirit,life:.7});
         this.allies.push({
           kind: 'penanggalan', x: p.x, y: p.y, t: def.dur, dur: def.dur,
           cd: 0, frame: 0, animT: 0, orbit: Math.random() * Math.PI * 2,
@@ -530,6 +579,13 @@ export class Game {
 
   onEnemyDeath(e) {
     const p = this.player;
+    this.pelita += 1;
+    if (this.pelita >= 5) {
+      this.pelita = 0;
+      p.mana = Math.min(p.stats.maxMana, p.mana + Math.ceil(p.stats.maxMana * 0.25));
+      this.combatVfx.emit('impact', p.x, p.y, {radius: 1.4, color: '#ffd68c', life: 0.5});
+      this.say('Pelita menyala · +25% Roh', '#ffd68c');
+    }
     this.char.kills = (this.char.kills || 0) + 1;
     if (e.isBoss) this.char.bosses = (this.char.bosses || 0) + 1;
 
@@ -542,19 +598,38 @@ export class Game {
 
     if (p.stats.lifeOnKill > 0) p.heal(p.stats.lifeOnKill);
 
+    // A ranged kill can precede aggro. The first victory still earns a seal.
+    const {encounters,defeated}=this.app.data;
+    if(defeated && !defeated.includes(e.type)) {
+      if(!encounters.includes(e.type))encounters.push(e.type);
+      defeated.push(e.type);
+      if(!e.isBoss)this.app.persist();
+    }
+    if (e.isBoss) awardRelic(this, e);
+
+    // Fan the two magnetic pickups to the sides of the equipment. Both
+    // rendering paths and the magnet use the same walkable landing point.
+    const spread=e.isBoss?.72:.49;
+    const landing=(side)=>{
+      for(let k=spread;k>.1;k*=.5){
+        const x=e.x+k*side,y=e.y-k*side;
+        if(this.canStand(x,y))return {x,y};
+      }
+      return {x:e.x,y:e.y};
+    };
     // Experience shard.
-    this.pickups.push(new Pickup(this, { x: e.x, y: e.y, kind: 'xp', value: e.xpValue }));
+    this.pickups.push(new Pickup(this, { fresh:true, ...landing(1), kind: 'xp', value: e.xpValue }));
 
     // Gold.
     const g = Math.round(rand(e.def.gold[0], e.def.gold[1]) * (1 + p.stats.goldBonus / 100));
-    if (g > 0) this.pickups.push(new Pickup(this, { x: e.x, y: e.y + 0.3, kind: 'gold', value: g }));
+    if (g > 0) this.pickups.push(new Pickup(this, { fresh:true, ...landing(-1), kind: 'gold', value: g }));
 
     // Item drop.
     const luck = p.stats.luck || 0;
     const chance = 0.14 + luck / 400 + (e.isChampion ? 0.5 : 0) + (e.isBoss ? 1 : 0);
     if (Math.random() < chance) {
       const drop = generateDrop(this.depth, Math.random, this.char.cls);
-      if (drop) this.pickups.push(new Pickup(this, { x: e.x, y: e.y - 0.3, kind: 'item', item: drop }));
+      if (drop) this.pickups.push(new Pickup(this, { fresh:true, x: e.x, y: e.y, kind: 'item', item: drop }));
     }
   }
 
@@ -562,6 +637,8 @@ export class Game {
     const ch = this.char;
     if (pick.kind === 'gold') {
       ch.gold = (ch.gold || 0) + pick.value;
+      const last=this.goldGain;
+      this.goldGain={at:this.floorT,value:pick.value+(last && this.floorT-last.at<.72?last.value:0)};
       this.audio.play('coin');
     } else if (pick.kind === 'xp') {
       this.gainXp(pick.value);
@@ -569,13 +646,14 @@ export class Game {
     } else if (pick.kind === 'item') {
       if (ch.inv.length < 20) {
         ch.inv.push(pick.item);
-        this.audio.play('pickup');
+        this.audio.play(pick.item.rarity==='putih' ? 'equip' : 'treasure');
         this.say('Didapat: ' + itemName(pick.item), RARITY_COLOR[pick.item.rarity] || '#cfc4a0');
       } else {
         this.say('Lumbung penuh (20/20).');
         return false;
       }
     }
+    this.combatVfx.emit('gather',this.player.x,this.player.y,{radius:.75,color:pick.color || '#efcc82',life:.32});
     this.app.persist();
     return true;
   }
@@ -594,7 +672,7 @@ export class Game {
       p.mana = p.stats.maxMana;
       this.audio.play('levelup');
       this.say('Naik ke level ' + ch.level + '!', '#f0d070');
-      this.fx.flash('#f0d070', 0.28);
+      this.combatVfx.emit('rise',p.x,p.y,{radius:1.8,color:'#ffdc85',life:.9});
     }
   }
 
@@ -610,7 +688,7 @@ export class Game {
     if (this.deathSummary) return;
     const ch = this.char;
     const run = {
-      cls: ch.cls, name: ch.name, deepest: ch.deepest || this.depth,
+      cls: ch.cls, gender: ch.gender==='female'?'female':'male', name: ch.name, deepest: ch.deepest || this.depth,
       kills: ch.kills || 0, bosses: ch.bosses || 0, gold: ch.gold || 0,
       time: ch.time || 0, clean: !ch.died,
     };
@@ -639,7 +717,7 @@ export class Game {
     this.spawnFloor();
     this.app.persist();
     this.audio.play('descend');
-    this.audio.setMusic('dungeon', this.floor.kind === 'lord' ? 2 : 1);
+    this.audio.setMusic('dungeon', this.floor.kind === 'lord' ? 2 : 1, this.floor.biome.id);
     this.say('Lantai ' + this.depth + ' — ' + (ZONE_LORE[this.floor.biome.id]?.name || this.floor.biome.name));
     this.pendingFloor = false;
   }
@@ -650,7 +728,11 @@ export class Game {
     const dt = 1 / 60;
     this.combatVfx.update(dt);
 
-    if (input.mouse.inside) this.lastMouseMove = performance.now();
+    if (input.mouse.inside && (input.clicked || input.mouse.x !== this.lastMouseX || input.mouse.y !== this.lastMouseY)) {
+      this.lastMouseMove = performance.now();
+      this.lastMouseX = input.mouse.x;
+      this.lastMouseY = input.mouse.y;
+    }
 
     if (this.deathT > 0) {
       this.deathT += dt * 60;
@@ -665,6 +747,7 @@ export class Game {
     if (input.pressed('map')) { if (this.showInv) this.showInv=false; else this.showMap = !this.showMap; }
     if (input.pressed('inventory')) this.showInv = !this.showInv;
     if (input.pressed('menu')) {
+      if(this.showMap){this.showMap=false;return;}
       this.app.go('hub');
       return;
     }
@@ -687,10 +770,17 @@ export class Game {
     }
 
     this.floorT += dt;
+    if (this.messageT > 0) this.messageT--;
+    if (this.relicNotice && (this.relicNotice.time -= dt) <= 0) this.relicNotice = null;
+    this.perfectDodgeT = Math.max(0, this.perfectDodgeT - dt);
     this.char.time = (this.char.time || 0) + dt;
 
     if (input.pressed('potion') || input.pressed('belt1')) this.drink('obat');
-    if (input.pressed('interact')) this.recoverDroppedItem();
+    if (input.pressed('interact')) {
+      if (this.canDescend()) return this.nextFloor();
+      if(this.nearbyDroppedItem())this.recoverDroppedItem();
+      else this.drinkTirta();
+    }
     if (input.pressed('belt2')) this.drink('bai');
     this.player.update(input, dt);
     this.player.slowT = Math.max(0, (this.player.slowT || 0) - dt);
@@ -704,7 +794,7 @@ export class Game {
       if (Math.abs(e.x - p.x) > ACTIVE_RANGE || Math.abs(e.y - p.y) > ACTIVE_RANGE) continue;
       e.update(dt);
     }
-    for (const pr of this.projectiles) pr.update(dt);
+    for (const pr of this.projectiles) if(!pr.dead) pr.update(dt);
     for (const pk of this.pickups) pk.update(dt);
 
     // Zones.
@@ -744,14 +834,19 @@ export class Game {
         a.x = this.player.x + Math.cos(a.orbit) * 1.6;
         a.y = this.player.y + Math.sin(a.orbit) * 1.6;
       } else {
+        a.anim=a.cd>.68?'attack':'idle';
         const e = this.nearestEnemy(a.x, a.y, 8);
         if (e) {
           const dx = e.x - a.x, dy = e.y - a.y;
           const len = Math.hypot(dx, dy) || 1;
+          a.faceX=dx/len;a.faceY=dy/len;
+          if(a.anim!=='attack')a.anim='walk';
           a.x += (dx / len) * 2.2 * dt;
           a.y += (dy / len) * 2.2 * dt;
           if (a.cd <= 0 && len < 5) {
             a.cd = 0.9;
+            a.anim='attack';
+            this.combatVfx.emit('dart',a.x,a.y,{to:e,life:.16,color:'#ebd294'});
             e.damage(3 + this.depth * 0.6, { kind: 'physical' });
           }
         }
@@ -759,7 +854,7 @@ export class Game {
       // The Kera picks up loot.
       if (a.kind === 'kera') {
         for (const pk of this.pickups) {
-          if (pk.dead || pk.manualPickup) continue;
+          if (pk.dead || pk.manualPickup || pk.blockedBagSize != null) continue;
           if (Math.hypot(pk.x - a.x, pk.y - a.y) < 0.6) {
             pk.x = a.x; pk.y = a.y;
             pk.magnet = true;
@@ -786,13 +881,17 @@ export class Game {
     }
     this.pickups.length = w;
 
-    // Camera follows.
-    this.cam.x += (this.player.x - this.cam.x) * 0.14;
-    this.cam.y += (this.player.y - this.cam.y) * 0.14;
-    this.cam.bounds = {
-      minX: 0, maxX: this.floor.w - 1,
-      minY: 0, maxY: this.floor.h - 1,
-    };
+    this.hud.update(this, dt);
+
+    // Measure the camera delta once for every transient particle.
+    const before = this.cam.project(p.x,p.y,this._scratch);
+    // Lead toward the opponent enough to see the start of each move.
+    // Keep the hero inside the central third, even during a long dash.
+    const boss=this.hud.activeElite;
+    const lead=boss?.isBoss && !boss.dead && !this.app.data.settings.reducedMotion
+      ? Math.min(.34,2.3/(Math.hypot(boss.x-p.x,boss.y-p.y)||1)) : 0;
+    this.cam.x += (p.x+(lead?(boss.x-p.x)*lead:0)-this.cam.x)*.14;
+    this.cam.y += (p.y+(lead?(boss.y-p.y)*lead:0)-this.cam.y)*.14;
     this.cam.clampTo(this.floor.w, this.floor.h);
 
     // Screen shake.
@@ -805,21 +904,64 @@ export class Game {
 
     if (this.app.data.settings.reducedMotion) this.fx.flashAmt=0;
     if (this.app.data.settings.lowQuality) this.fx.parts.splice(80);
-    this.fx.update();
+    const after = this.cam.project(p.x,p.y,this._scratch2);
+    this.fx.update(after.x-before.x,after.y-before.y);
 
-    // Stairs.
-    const st = this.floor.stairs;
-    if (Math.hypot(this.player.x - (st.x + 0.5), this.player.y - (st.y + 0.5)) < 0.8) {
-      this.nextFloor();
-    }
+    // A dodge or a knockback onto the stairs must not end an active duel.
+    if (p.dead) return this.die();
+    if (this.nearStairs(.8) && !this.engagedLord()) this.nextFloor();
+  }
 
-    if (this.player.dead) this.die();
+  nearStairs(reach) {
+    const st=this.floor.stairs;
+    return (this.player.x-st.x-.5)**2+(this.player.y-st.y-.5)**2 < reach*reach;
+  }
+
+  engagedLord() {
+    return this.floor.kind==='lord' && this.enemies.some(e=>e.isBoss && !e.dead && e.state!=='idle');
+  }
+
+  // Context action for keyboard, controller and touch. Ordinary floors and
+  // defeated lords retain automatic descent. Practice cannot enter a floor.
+  canDescend() {
+    return !this.practice && !this.pendingFloor && !this.player.dead && !this.showMap &&
+      !this.showInv && !this.char.pendingUpgrade && this.nearStairs(1.1) && this.engagedLord();
   }
 
   // ── draw ─────────────────────────────────────────────────────────────────
 
   draw(ctx) {
     const f = this.floor;
+    const gpu = templeRenderer();
+    this.cam.zoom = gpu && !gpu.gl.isContextLost() ? 1.65 : 1;
+    this.cam.canvasScale=1;
+    if (gpu?.render(ctx, f, this.cam, this.player, this.floorT, this)) {
+      this.rendererName = 'WebGL';
+      this.fx.drawParticles(ctx);
+      this.combatVfx.draw(ctx,this.cam,this.app.data.settings,true);
+      drawDropLight(ctx,this);
+      drawFarewell(ctx,this);
+      this.fx.drawNumbers(ctx,text);
+    }else{
+      // Keep the fallback painter in native tile units. Only the world is
+      // enlarged. Interface controls, safe insets and type stay at 1:1.
+      this.rendererName='Canvas';
+      const scale=this.cam.canvasScale=1.48;
+      ctx.save();
+      ctx.translate(W*.5,H*.5);ctx.scale(scale,scale);ctx.translate(-W*.5,-H*.5);
+      this.drawCanvas(ctx,f);
+      this.combatVfx.draw(ctx,this.cam,this.app.data.settings,false);
+      drawDropLight(ctx,this);
+      drawFarewell(ctx,this);
+      this.fx.drawNumbers(ctx,text);
+      ctx.restore();
+    }
+    this.drawCombatOverlay(ctx);
+  }
+
+  drawCanvas(ctx,f) {
+    const court=this.canvasCourt ||= new CanvasCourt(f);
+    court.begin(ctx,this.cam);
     const r = this.cam.visibleRange(f.w, f.h, this._range);
     const biome = f.biome.tile;
 
@@ -881,15 +1023,28 @@ export class Game {
       it.p.x = p.x; it.p.y = p.y;
       list.push(it);
     }
+    if(court.near)for(const s of f.sentinels || []){
+      const it=take();
+      it.d=s.x+s.y+.01;it.kind='sentinel';
+      this.cam.project(s.x+.5,s.y+.5,it.p);
+      list.push(it);
+    }
+    if(this.tirta){
+      const spring=this.tirta;
+      const it=take();
+      it.d=spring.x+spring.y-.15;it.kind='tirta';
+      this.cam.project(spring.x,spring.y,it.p);
+      list.push(it);
+    }
     // Torches.
     for (const t of f.torches) {
-      if (!isFloorAt(f, t.x, t.y)) continue;
+      if (!f.tiles[t.y*f.w+t.x]) continue;
       if (t.x < r.minX || t.x > r.maxX || t.y < r.minY || t.y > r.maxY) continue;
       const p = this.cam.project(t.x + 0.5, t.y + 0.5, this._scratch);
       if (p.x < -TILE_W / 2 || p.x > W + TILE_W / 2) continue;
       if (p.y < -TILE_H * 3 || p.y > H + TILE_H / 2) continue;
       const it = take();
-      it.d = t.x + t.y + 0.02; it.kind = 'torch';
+      it.d = t.x + t.y + 0.02; it.kind = 'torch';it.x=t.x;it.y=t.y;
       it.p.x = p.x; it.p.y = p.y;
       list.push(it);
     }
@@ -939,7 +1094,9 @@ export class Game {
         if (it.t === FLOOR) drawFloor(ctx, biome, it.x, it.y, it.p.x, it.p.y);
       }
     }
+    court.seal(ctx,this);
     this.fx.drawDecals(ctx, this.cam);
+    this.drawTelegraphs(ctx);
     for (const it of list) {
       switch (it.kind) {
         case 'tile':
@@ -947,13 +1104,21 @@ export class Game {
             const pp=this.cam.project(this.player.x,this.player.y);
             const hides= Math.abs(it.p.x-pp.x)<30 && it.p.y>pp.y-5 && it.p.y<pp.y+WALL_H;
             ctx.globalAlpha=hides?0.22:1;
-            drawWall(ctx, biome, it.x, it.y, it.p.x, it.p.y); ctx.globalAlpha=1;
+            if(court.local(it.x,it.y)){
+              ctx.save();ctx.translate(it.p.x,it.p.y);ctx.scale(1,.55);
+              drawWall(ctx,biome,it.x,it.y,0,4);ctx.restore();
+            }else drawWall(ctx, biome, it.x, it.y, it.p.x, it.p.y);
+            ctx.globalAlpha=1;
           }
           break;
         case 'prop':
           drawPropAt(ctx, it.prop.kind, it.p.x, it.p.y);
           break;
+        case 'sentinel':
+          court.stand(ctx,it.p,true);
+          break;
         case 'torch': {
+          if(court.local(it.x,it.y) && court.stand(ctx,it.p,false,this.floorT,this.app.data.settings,it.x*2.37+it.y*5.18))break;
           drawPropAt(ctx, 'torch', it.p.x, it.p.y);
           torchAtmosphere(ctx,it.p.x,it.p.y-23,this.floorT,it.p.x*.03,this.app.data.settings);
           const ph = this.floorT * 7 + it.p.x * 0.3;
@@ -980,6 +1145,9 @@ export class Game {
           ctx.fill();
           break;
         }
+        case 'tirta':
+          drawTirta(ctx,it.p.x,it.p.y,this.tirtaSpent);
+          break;
         case 'enemy':
           it.e.draw(ctx, this.cam);
           break;
@@ -987,21 +1155,13 @@ export class Game {
           const a = it.a;
           const p = this.cam.project(a.x, a.y, this._scratch);
           drawFootShadow(ctx, 'penanggalan', p.x, p.y);
-          const art = a.kind === 'kera' ? 'kera' : 'penanggalan';
-          if (art === 'kera') {
-            ctx.fillStyle = PAL_KERA;
-            ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y) - 8, 6, 5);
-            ctx.fillStyle = '#cfc4a0';
-            ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 10, 4, 3);
-          } else {
-            drawCell(ctx, 'penanggalan', 'idle', a.frame % FRAMES, p.x, p.y, false);
-          }
+          drawCell(ctx,a.kind,a.anim||'idle',a.frame,p.x,p.y,false,{x:a.faceX??1,y:a.faceY??0},a);
           break;
         }
         case 'decoy': {
           const p = this.cam.project(it.dc.x, it.dc.y, this._scratch2);
           ctx.globalAlpha = 0.45;
-          drawCell(ctx, it.dc.art, 'idle', 0, p.x, p.y, false);
+          drawCell(ctx,it.dc.art,'idle',0,p.x,p.y,false,{x:it.dc.faceX,y:it.dc.faceY},it.dc);
           ctx.globalAlpha = 1;
           break;
         }
@@ -1034,15 +1194,17 @@ export class Game {
     // The ambient map is a MULTIPLY over the scene, so its value is the
     // darkest the dungeon can ever be. At #3a3328 the floor was 23% lit and
     // most of the screen read as solid black.
-    this.lighting.begin(this.ambientColour());
+    this.lighting.begin(court.near?'#787687':this.ambientColour());
+    if(court.near)this.lighting.add(court.p.x,court.p.y,132,court.sky,.52);
     const pp = this.cam.project(this.player.x, this.player.y, this._scratch);
-    this.lighting.add(pp.x, pp.y - 10, 126, 'rgba(255,196,132,0.62)', 1);
+    this.lighting.add(pp.x, pp.y - 10, 118 + 8 * this.pelita, 'rgba(255,196,132,0.62)', 1);
     for (const t of f.torches) {
       if (t.x < r.minX - 2 || t.x > r.maxX + 2 || t.y < r.minY - 2 || t.y > r.maxY + 2) continue;
       const tp = this.cam.project(t.x + 0.5, t.y + 0.5, this._scratch2);
       const ph = this.floorT * 7 + t.x * 0.3;
       const c = torchColor(ph);
-      this.lighting.add(tp.x, tp.y - 20, 90, c + '0.9)', 1);
+      if(court.local(t.x,t.y))this.lighting.add(tp.x,tp.y-23,55,court.tint,.49);
+      else this.lighting.add(tp.x, tp.y - 20, 90, c + '0.9)', 1);
     }
     for (const e of this.enemies) {
       if (e.isChampion || e.isBoss) {
@@ -1055,11 +1217,12 @@ export class Game {
     this.combatVfx.addLights(this.lighting,this.cam,this.app.data.settings);
     if(!this.app.data.settings.reducedMotion)for(const z of this.zones.slice(-6)){const q=this.cam.project(z.x,z.y);this.lighting.add(q.x,q.y,z.r*18,z.color,.16*Math.min(1,z.t));}
     this.lighting.apply(ctx);
-    this.combatVfx.draw(ctx,this.cam,this.app.data.settings);
-    this.drawTelegraphs(ctx);
-    vignette(ctx, 0.40);
+    drawSorcery(ctx,this.cam,this);
+    court.atmosphere(ctx,this.cam,this.floorT,this.app.data.settings);
+  }
 
-    this.fx.drawNumbers(ctx, (c, v, x, y, col, o) => text(c, v, x, y, col, o));
+  drawCombatOverlay(ctx) {
+    vignette(ctx, 0.40);
 
     // ── HUD ─────────────────────────────────────────────────────────────────
     this.drawHud(ctx);
@@ -1086,119 +1249,8 @@ export class Game {
   }
 
   drawHud(ctx) {
-    const p = this.player;
-    const ch = this.char;
-
-    // Floor name, then the XP bar under it. The bar used to sit directly
-    // above the title and read as a blue slab across the top of the screen.
-    const need = xpForLevel(ch.level);
-    const pct = clamp(ch.xp / need, 0, 1);
-    text(ctx, 'Lantai ' + this.depth + '  ·  ' + (ZONE_LORE[this.floor.biome.id]?.name || this.floor.biome.name), W / 2, 5, '#cfc4a0', { size: 9, align: 'center' });
-    const bx = W / 2 - 88;
-    bar(ctx, bx, 21, 176, 4, pct, '#7fe8f2', '#101a1e');
-    // The readouts are digits, and digits need nine pixels: at eight the
-    // round bowls of 0, 3, 4 and 5 close up and "0/43" reads as one blob.
-    text(ctx, 'Lv ' + ch.level, bx - 6, 19, '#cfc4a0', { size: 9, align: 'right' });
-    text(ctx, Math.floor(ch.xp) + '/' + need, bx + 182, 19, '#8fb0b8', { size: 9 });
-
-    // Reactive glass vessels, framed with Indonesian ceremonial ornaments.
-    this.vitalOrbs ||= new VitalOrbs();
-    const vessel = {time:this.floorT,px:p.x,py:p.y,reducedMotion:!!this.app.data.settings.reducedMotion};
-    this.vitalOrbs.draw(ctx,{...vessel,key:'hp',x:33,y:H-29,value:p.hp,max:p.stats.maxHp});
-    this.vitalOrbs.draw(ctx,{...vessel,key:'mp',x:W-33,y:H-29,value:p.mana,max:p.stats.maxMana});
-
-    // Gold.
-    text(ctx, (ch.gold || 0) + ' Koin', 8, H - 75, '#e0b93c', { size: 9 });
-
-    // Belt.
-    const beltY = H - 20;
-    for (let i = 0; i < 4; i++) {
-      const bx = W / 2 - 44 + i * 22;
-      const kind = ch.belt[i] || ['obat','bai'][i];
-      const count = kind ? (ch.potions[kind] || 0) : 0;
-      ctx.fillStyle = 'rgba(10,9,8,0.85)';
-      ctx.fillRect(bx, beltY, 18, 18);
-      ctx.fillStyle = '#6b5a2c';
-      ctx.fillRect(bx, beltY, 18, 1);
-      ctx.fillRect(bx, beltY + 17, 18, 1);
-      if (kind) {
-        const col = kind === 'obat' ? '#e04a30' : kind === 'bai' ? '#4a9ad8' : '#c9a0ff';
-        ctx.fillStyle = col;
-        ctx.fillRect(bx + 6, beltY + 4, 6, 9);
-        ctx.fillStyle = '#f0d070';
-        ctx.fillRect(bx + 7, beltY + 3, 4, 2);
-        text(ctx, String(count), bx + 14, beltY + 12, '#cfc4a0', { size: 8, align: 'right' });
-      } else {
-        text(ctx, String(i + 1), bx + 9, beltY + 5, '#a39c8b', { size: 9, align: 'center' });
-      }
-    }
-
-    // Skills row.
-    //
-    // These are buttons. Clicking one casts that skill, so the slot has to
-    // LOOK like a button under the cursor: the border brightens and the face
-    // warms up. A slot for a skill the character has not learned stays dark,
-    // because clicking it cannot do anything.
-    const cls = CLASSES[ch.cls];
-    for (let i = 0; i < 5; i++) {
-      const sid = cls.skills[i];
-      const rank = ch.skills[sid] || 0;
-      const r = this.skillSlotRect(i, this._slotRect);
-      const sx = r.x, sy = r.y;
-      const hot = this.hoverSlot === i && rank > 0;
-      const known = rank > 0;
-      ctx.fillStyle = hot ? 'rgba(46,36,16,0.95)' : 'rgba(10,9,8,0.8)';
-      ctx.fillRect(sx, sy, SLOT_W, SLOT_H);
-      ctx.fillStyle = hot ? '#f0d070' : known ? '#6b5a2c' : '#2a2214';
-      ctx.fillRect(sx, sy, SLOT_W, 1);
-      ctx.fillRect(sx, sy + SLOT_H - 1, SLOT_W, 1);
-      ctx.fillRect(sx, sy, 1, SLOT_H);
-      ctx.fillRect(sx + SLOT_W - 1, sy, 1, SLOT_H);
-      // The real bindings are Z X C V B. fromCharCode(90 + i) produced
-      // Z [ \ ] ^ instead, so the HUD advertised keys that did nothing.
-      //
-      // The hotkey is drawn at ten pixels because the bold cut at eight has
-      // no waist: the raster is ####/##.##/##.##/##.##/##.##/####, which is
-      // a D with a bar, not a B. The rank badge moved to the bottom-right
-      // corner so the two never fight for the same pixels.
-      drawSkillIcon(ctx,ch.cls,i,sx+1,sy+1,18);
-      text(ctx, SKILL_KEYS[i], sx + 4, sy + 2,
-        hot ? '#f7e6b0' : known ? '#c8a03c' : '#a39c8b', { size: 10, align: 'center' });
-      if (known) {
-        const cd = p.skillCds[sid] || 0;
-        if (cd > 0) {
-          ctx.fillStyle = 'rgba(0,0,0,0.6)';
-          ctx.fillRect(sx + 1, sy + 1, SLOT_W - 2, SLOT_H - 2);
-        }
-        text(ctx, String(rank), sx + 19, sy + 12, '#cfc4a0', { size: 8, align: 'right' });
-      }
-    }
-
-    // Blessings.
-    if (ch.blessings && ch.blessings.length) {
-      let bx = 8;
-      for (const bid of ch.blessings) {
-        const b = BLESSINGS[bid];
-        if (!b) continue;
-        const w = textWidth(b.name, 8) + 8;
-        ctx.fillStyle = 'rgba(60,46,18,0.7)';
-        ctx.fillRect(bx, 36, w, 11);
-        text(ctx, b.name, bx + 4, 38, '#f0d070', { size: 8 });
-        bx += w + 3;
-      }
-    }
-
-    // Message.
-    if (this.messageT > 0) {
-      this.messageT--;
-      ctx.globalAlpha = Math.min(1, this.messageT / 30);
-      text(ctx, this.message, W / 2, 52, this.messageColor || '#cfc4a0', { size: 10, align: 'center' });
-      ctx.globalAlpha = 1;
-    }
-
-    // Minimap.
-    this.drawMinimap(ctx);
-
+    this.hud.draw(ctx,this);
+    if (this.relicNotice) drawRelicNotice(ctx,this.relicNotice);
     if (this.showMap) this.drawBigMap(ctx);
     if (this.app.input.isTouch && this.app.input.touch.active) {
       const t=this.app.input.touch;const dx=t.mx-t.originX,dy=t.my-t.originY,len=Math.hypot(dx,dy)||1;
@@ -1232,43 +1284,31 @@ export class Game {
     return c;
   }
 
-  drawMinimap(ctx) {
-    const f = this.floor;
-    const size = 64;
-    const x0 = W - size - 6, y0 = 6;
-    ctx.fillStyle = 'rgba(6,5,4,0.85)';
-    ctx.fillRect(x0, y0, size, size);
-    ctx.strokeStyle = '#2a2214';
-    ctx.strokeRect(x0 + 0.5, y0 + 0.5, size - 1, size - 1);
-    const step = size / Math.max(f.w, f.h);
-    if (this._miniFloor !== f) {
-      this._miniFloor = f;
-      this._miniCanvas = this.buildMapCanvas(f, size, size, '#3e382c', '#26221a', step, 0, 0);
-    }
-    ctx.drawImage(this._miniCanvas, x0, y0);
-    ctx.fillStyle = '#c8402f';
-    ctx.fillRect(x0 + f.stairs.x * step, y0 + f.stairs.y * step, 2, 2);
-    ctx.fillStyle = '#7fe8f2';
-    ctx.fillRect(x0 + this.player.x * step - 1, y0 + this.player.y * step - 1, 2, 2);
-  }
+  mapDirections() { return routeDescription(this); }
 
   drawBigMap(ctx) {
-    const f = this.floor;
-    panel(ctx, 60, 24, 360, 200, { title: 'Peta Lantai ' + this.depth });
-    const step = Math.min(340 / f.w, 170 / f.h);
-    const ox = 70 + (340 - f.w * step) / 2;
-    const oy = 46 + (170 - f.h * step) / 2;
-    if (this._bigFloor !== f) {
-      this._bigFloor = f;
-      this._bigCanvas = this.buildMapCanvas(f, 340, 170, '#7d766a', '#2e2a22', step,
-        (340 - f.w * step) / 2, (170 - f.h * step) / 2);
-    }
-    ctx.drawImage(this._bigCanvas, 70, 46);
-    ctx.fillStyle = '#c8402f';
-    ctx.fillRect(ox + f.stairs.x * step - 2, oy + f.stairs.y * step - 2, 4, 4);
-    ctx.fillStyle = '#7fe8f2';
-    ctx.fillRect(ox + this.player.x * step - 2, oy + this.player.y * step - 2, 4, 4);
-    text(ctx, 'Masuk: ' + f.entrance.x + ',' + f.entrance.y, 70, 218, '#cfc4a0', { size: 8 });
+    drawFloorChart(ctx,this);
+  }
+
+  canDrinkTirta() {
+    const p=this.player,s=this.tirta;
+    return !!s && !this.tirtaSpent && !p.dead && !this.practice && !this.showInv && !this.showMap &&
+      !this.char.pendingUpgrade && Math.hypot(p.x-s.x,p.y-s.y)<1.6 &&
+      (p.hp<p.stats.maxHp || p.mana<p.stats.maxMana);
+  }
+
+  drinkTirta() {
+    if(!this.canDrinkTirta())return false;
+    const p=this.player;
+    p.heal(Math.ceil(p.stats.maxHp*.3));
+    p.mana=Math.min(p.stats.maxMana,p.mana+Math.ceil(p.stats.maxMana*.3));
+    (this.char.tirtaFloors ||= []).push(this.depth);
+    this.tirtaSpent=true;
+    this.combatVfx.emit('gather',p.x,p.y,{color:'#9aefdb',life:.55});
+    this.audio.play('tirta');
+    this.say('Tirta memulihkan Darah dan Roh.','#b3efda');
+    this.app.persist();
+    return true;
   }
 
   drink(kind) {
@@ -1276,7 +1316,8 @@ export class Game {
     if(!def || !(this.char.potions[kind]>0)) {this.say('Obat habis.');return false;}
     if(kind==='obat' && p.hp>=p.stats.maxHp || kind==='bai' && p.mana>=p.stats.maxMana)return false;
     if(kind==='obat')p.heal(def.amount);else p.mana=Math.min(p.stats.maxMana,p.mana+def.amount);
-    this.char.potions[kind]--;this.audio.play('pickup');this.app.persist();return true;
+    this.combatVfx.emit('rise',p.x,p.y,{radius:.8,color:kind==='obat'?'#83e3a0':'#85d5ff',life:.58});
+    this.char.potions[kind]--;this.audio.play('potion');this.app.persist();return true;
   }
 
   nearbyDroppedItem() {
@@ -1298,20 +1339,55 @@ export class Game {
 
   drawTelegraphs(ctx) {
     for(const e of this.enemies) {
-      if(e.dead || e.state!=='wind')continue;
-      const atk=e.def.attack, p=this.cam.project(e.x,e.y);
-      const progress=1-e.wind/atk.windup;
-      ctx.save(); ctx.strokeStyle='#ffb36b';ctx.fillStyle='rgba(170,38,22,0.22)';ctx.lineWidth=0.7+progress;
+      if(!showMark(e))continue;
+      const atk=e.def.attack;
+      const progress=clamp(1-e.wind/(e.cast?.windup ?? atk.windup),0,1);
+      if(e.cast) {
+        drawCast(ctx,this.cam,e,progress,this._scratch);
+        continue;
+      }
+      const p=this.cam.project(e.x,e.y,this._scratch);
+      const zoom=this.cam.zoom;
+      const color={melee:'#ffc080',ranged:'#ff9677',drain:'#eaa5ff',immobilise:'#9fdedb'}[atk.type];
+      ctx.save();
+      ctx.strokeStyle=color;
+      ctx.lineWidth=1;
+      ctx.fillStyle='rgba(40,15,20,.20)';
       ctx.beginPath();
       if(atk.type==='ranged') {
-        const target=this.cam.project(this.player.x,this.player.y);
+        const length=e.aimDistance ?? 1;
+        const target=this.cam.project(e.x+(e.aimX??e.faceX)*length,e.y+(e.aimY??e.faceY)*length);
         ctx.moveTo(p.x,p.y);ctx.lineTo(target.x,target.y);ctx.stroke();
-        ctx.beginPath();ctx.arc(target.x,target.y,3,0,Math.PI*2);
+        // Converging sight corners show the instant the committed shot releases.
+        const r=(3+4*(1-progress))*zoom;
+        ctx.beginPath();
+        for(const x of [-1,1])for(const y of [-1,1]){
+          ctx.moveTo(target.x+x*r*.5,target.y+y*r);
+          ctx.lineTo(target.x+x*r,target.y+y*r);
+          ctx.lineTo(target.x+x*r,target.y+y*r*.5);
+        }
+        ctx.stroke();
       } else {
-        const radius=atk.range+(atk.type==='melee'?0.5:0.6);
-        ctx.ellipse(p.x,p.y,radius*14.142,radius*7.071,0,0,Math.PI*2);
+        const radius=atk.range+(atk.type==='melee'?.5:.6);
+        const rx=radius*14.142*zoom, ry=radius*7.071*zoom;
+        ctx.ellipse(p.x,p.y,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+        // The fixed rim marks reach; the thicker segment counts down to contact.
+        ctx.lineWidth=2;
+        ctx.beginPath();
+        ctx.ellipse(p.x,p.y,rx,ry,0,-Math.PI/2,-Math.PI/2+progress*Math.PI*2);
+        ctx.stroke();
+        if(atk.type==='immobilise' || atk.type==='drain'){
+          ctx.beginPath();
+          for(const sign of [-1,1]){
+            const edge=p.x+rx*sign;
+            ctx.moveTo(edge-sign*4,p.y-3);
+            ctx.lineTo(edge-sign*(atk.type==='drain'?8:4),p.y);
+            ctx.lineTo(edge-sign*4,p.y+3);
+          }
+          ctx.stroke();
+        }
       }
-      ctx.fill();ctx.stroke();ctx.restore();
+      ctx.restore();
     }
   }
 
@@ -1330,5 +1406,3 @@ export class Game {
     text(ctx, 'I / Tab untuk menutup', 100, 216, '#a39c8b', { size: 8 });
   }
 }
-
-const PAL_KERA = '#8a6a3c';

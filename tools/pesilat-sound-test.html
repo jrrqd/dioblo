@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pesilat • Sound and motion review</title>
+<style>
+body { background:#100e16; color:#eddab5; font:14px system-ui; margin:15px }
+canvas { display:block; max-width:100%; border:1px solid #47384e }
+pre { white-space:pre-wrap; font: 12px/1.5 monospace }
+audio { width:min(920px,100%) }
+</style>
+<canvas width="1040" height="535" id="sheet"></canvas>
+<pre id="status">Rendering the 15-stage sound check…</pre>
+<p>Isolated effects</p><audio id="preview" controls></audio>
+<p>Class sequence with Rangda and combat music</p><audio id="duel" controls></audio>
+<script type="module">
+import {reviewDuel} from './pesilat-duel-audio.mjs';
+import {cases,testEvent} from './pesilat-sound-cases.mjs';
+import {beginReelAudio,tickReelAudio,finishReelAudio,reelAudioStats} from './reel-audio.mjs';
+import {Audio as GameAudio} from '../src/audio.js';
+import {CombatVfx} from '../src/combat-vfx.js';
+import {Camera} from '../src/iso.js';
+
+const ctx=document.getElementById('sheet').getContext('2d');
+const el=document.getElementById('status');
+const audio=new GameAudio(), vfx=new CombatVfx(audio), cam=new Camera();
+cam.zoom=1.65;
+audio.setMuted(true);
+const q=new URLSearchParams(location.search);
+const settings={lowQuality:q.has('simple'),reducedMotion:q.has('steady')};
+function tile(index) {
+  const x=index%5*208, y=Math.floor(index/5)*178;
+  const [move,stage]=cases[index];
+  const e=testEvent(vfx,index);
+  e.t=e.life*Number(q.get('t')||.35);
+  ctx.save();
+  ctx.translate(x,y);
+  const shade=ctx.createRadialGradient(105,86,3,105,86,119);
+  shade.addColorStop(0,'#312739');
+  shade.addColorStop(1,'#141720');
+  ctx.fillStyle=shade;
+  ctx.fillRect(1,1,206,176);
+  ctx.fillStyle='#efd6ab';
+  ctx.font='13px system-ui';
+  ctx.textAlign='center';
+  ctx.fillText(move.replaceAll('_',' ')+'   ·   '+stage,104,159);
+  ctx.translate(104-240-(move==='langkah_kabut'?36:0),90-135);
+  vfx.draw(ctx,cam,settings);
+  ctx.restore();
+  vfx.reset();
+}
+function bench(simple,steady) {
+  const opts={lowQuality:simple,reducedMotion:steady};
+  // Use a detached canvas. This measures Javascript and drawing submission,
+  // without folding GPU synchronization into every frame.
+  const surface=document.createElement('canvas');
+  surface.width=480;surface.height=270;
+  const c=surface.getContext('2d');
+  testEvent(vfx,3);testEvent(vfx,14);testEvent(vfx,9);
+  const frames=240;
+  const times=[];
+  for(let frame=0;frame<frames;frame++){
+    for(const e of vfx.events)e.t=e.life*((frame%30)/30);
+    const start=performance.now();
+    vfx.draw(c,cam,opts);
+    times.push(performance.now()-start);
+  }
+  vfx.reset();
+  times.sort((a,b)=>a-b);
+  return {meanMs:+(times.reduce((a,b)=>a+b,0)/frames).toFixed(3),p95Ms:+times[Math.floor(frames*.95)].toFixed(3)};
+}
+try {
+  await beginReelAudio(audio,{music:0,seed:9917});
+  for(let i=0;i<cases.length;i++){
+    tile(i);
+    tickReelAudio(60);
+  }
+  const wav=await finishReelAudio({format:'bytes'});
+  document.getElementById('preview').src=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
+  const pcm=new Int16Array(wav.buffer,44);
+  const levels=cases.map((row,i)=>{
+    let peak=0,sum=0,side=0;
+    for(let k=i*96000;k<i*96000+24000;k+=2){
+      peak=Math.max(peak,Math.abs(pcm[k]),Math.abs(pcm[k+1]));
+      sum+=pcm[k]**2+pcm[k+1]**2;
+      side+=Math.abs(pcm[k]-pcm[k+1]);
+    }
+    if(peak===0 || peak>30000 || !side)throw Error(row[0]+' invalid signal');
+    return [+((peak/32768).toFixed(3)),+(Math.sqrt(sum/24000)/32768).toFixed(3)];
+  });
+  const costs={full:bench(false,false),light:bench(true,false),steady:bench(false,true)};
+  const stats=reelAudioStats();
+  if(stats.events!==15)throw Error('Duplicate sound');
+  const mix=await reviewDuel(audio,vfx);
+  document.getElementById('duel').src=URL.createObjectURL(new Blob([mix.bytes],{type:'audio/wav'}));
+  const duel={voices:mix.stats.peakVoices,peak:+mix.stats.peak.toFixed(3),rms:+mix.stats.rms.toFixed(3)};
+  el.textContent='PASS '+JSON.stringify({levels,costs,peakVoices:stats.peakVoices,rms:stats.rms,duel});
+} catch(e) {
+  el.textContent='FAIL '+e.stack;
+}
+el.className='done';
+</script>

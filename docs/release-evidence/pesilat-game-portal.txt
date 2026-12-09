@@ -1,0 +1,1 @@
+Public GameRADR card and embedded player passed. Portrait blocks gameplay, landscape resumes and the single Peta opens and closes.

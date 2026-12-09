@@ -91,6 +91,15 @@ export const SKILLS = {
   jimat_aktif: {
     id: 'jimat_aktif', name: 'Jimat Aktif', cls: 'dukun', kind: 'passive',
   },
+
+  // PESILAT
+  rentak_empat: {id:'rentak_empat',name:'Rentak Empat',cls:'pesilat',kind:'primary',cd:.32},
+  gema_telapak: {id:'gema_telapak',name:'Gema Telapak',cls:'pesilat',kind:'active',cd:2.35,mana:7,unlockAt:1},
+  langkah_kabut: {id:'langkah_kabut',name:'Langkah Kabut',cls:'pesilat',kind:'active',cd:5.6,mana:8,unlockAt:4},
+  cermin_batin: {id:'cermin_batin',name:'Cermin Batin',cls:'pesilat',kind:'active',cd:7,mana:9,dur:.68,unlockAt:9},
+  pusar_bayu: {id:'pusar_bayu',name:'Pusar Bayu',cls:'pesilat',kind:'active',cd:9,mana:13,unlockAt:14},
+  gong_langit: {id:'gong_langit',name:'Gong Langit',cls:'pesilat',kind:'active',cd:24,mana:22,unlockAt:20},
+  napas_laras: {id:'napas_laras',name:'Napas Laras',cls:'pesilat',kind:'passive'},
 };
 
 export function skillById(id) {
