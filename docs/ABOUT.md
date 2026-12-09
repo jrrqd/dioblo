@@ -9,15 +9,19 @@
 
 DIOBLO brings the immediacy of an isometric action RPG into a world inspired by Javanese and wider Indonesian folklore. Its identity comes from the contrast between warm torchlight and cold stone, human ritual and supernatural danger, sacred heirlooms and corruption.
 
-You choose a Satria, Pemburu, or Dukun, prepare in the Kraton, and descend into generated dungeon floors. Combat, equipment, and learned skills shape each attempt. Death ends a run; the Kraton records its legacy through Cakra.
+You choose a Satria, Pemburu, Dukun, or Pesilat, prepare in the Kraton, and descend into generated dungeon floors. Combat, equipment, and learned skills shape each attempt. Death ends a run; the Kraton records its legacy through Cakra.
+
+## Heroes in motion
+
+All four classes have male and female appearances. Each has its own painted travel, battle, casting and evasion poses. Watch how Dukun releases a spirit projectile or follow the four sockets on Pesilat’s rhythm meter. [Cinematic heroes and combat HUD](https://github.com/jrrqd/dioblo/releases/download/dioblo-1.5-media/cinematic-heroes-hud.mp4) · [Two Pesilat duels](https://github.com/jrrqd/dioblo/releases/download/dioblo-1.5-media/pesilat-duels.mp4)
 
 ## Explore, prepare, descend
 
-![The Kraton in the current playable build](shots/current/hub_satria.webp)
+![The Kraton in the November 2026 build](shots/current/hub_satria.webp)
 
 The hub offers a pause between dangerous expeditions. Consult its inhabitants, manage your equipment, learn skills, and read the stories of the creatures you encounter. Gema presents those stories as a primbon: a weathered book with animated creature studies and English/Indonesian text.
 
-![Dungeon exploration in the current playable build](shots/current/game1.webp)
+![Dungeon exploration in the November 2026 build](shots/current/game1.webp)
 
 Dungeon layouts combine rooms and corridors with alternate connections. Recent updates widened routes to three tiles, expanded rooms, improved player visibility behind walls, and added a clearer visual marker for descending stairs.
 
@@ -25,11 +29,11 @@ Dungeon layouts combine rooms and corridors with alternate connections. Recent u
 
 ![Three paths into the darkness](../assets/cinematic/04-heroes.webp)
 
-A 35-second introduction establishes the corrupted pusaka and the three playable paths through five original paintings. Indonesian narration accompanies either English or Indonesian subtitles. The sequence can be skipped or replayed from the title screen.
+A 35-second introduction establishes the corrupted pusaka and the original three heroes through five original paintings. Indonesian narration accompanies either English or Indonesian subtitles. The sequence can be skipped or replayed from the title screen.
 
 ## Built for the browser
 
-DIOBLO uses Canvas 2D, JavaScript ES modules, procedural systems, and locally stored saves. It combines painted assets with code-driven animation, lighting, and effects. Reduced-motion and lightweight-graphics settings help adapt the experience to different players and devices.
+DIOBLO renders the Kraton and its dungeons in WebGL with a Canvas 2D fallback. Both renderers use the same hero artwork and combat HUD. JavaScript ES modules drive procedural generation and browser saves. It combines painted assets with code-driven animation, lighting, and effects. Reduced-motion and lightweight-graphics settings help adapt the experience to different players and devices.
 
 ## Play and contribute
 
@@ -37,4 +41,4 @@ DIOBLO uses Canvas 2D, JavaScript ES modules, procedural systems, and locally st
 
 When reporting a bug, include the browser/device, floor depth, selected class, steps to reproduce, and a screenshot if possible. Avoid including private browser data or credentials.
 
-**Development status:** noncommercial prototype. Screenshots above show the current playable build; cinematic images are artwork, not gameplay screenshots.
+DIOBLO is a noncommercial prototype. The environment screenshots show the November 2026 build. The linked recordings show the Pesilat release and the cinematic hero update.

@@ -4,29 +4,23 @@ This is the build-side companion to [`PROPOSAL.md`](PROPOSAL.md). The proposal
 says *what* the game is; this file says *how it is built*, what each module
 owns, and which traps were already paid for so they are not paid again.
 
-Everything here describes code that actually ships.
+The original implementation notes below document the first release. The current browser build supports four classes, eight appearances and two renderers. Current combat details are in the [HUD notes](COMBAT-HUD.md) and [Pesilat combat notes](PESILAT-COMBAT.md).
 
 ---
 
 ## 1. Shape of the thing
 
-- **Vanilla ES modules + Canvas 2D.** No framework, no bundler, no runtime
-  dependency. `index.html` loads `src/main.js` as a module and the game runs.
-  A build step would have added a failure mode for no benefit at this size.
-- **480 × 270 internal resolution**, scaled up by an integer factor to fill the
-  window. The whole game is authored in that pixel grid, which is what makes
-  the art coherent and the text legible.
-- **2:1 dimetric projection.** A tile is 20 × 10 px on screen with a 26 px wall
-  face. This is the exact scheme Diablo 1 used; it is proven and it is not
-  being reinvented here.
-- **All in-game text is Indonesian.** The design documents are in English.
+- The browser runs vanilla JavaScript ES modules directly from index.html. WebGL renders the courts and dungeons. Canvas 2D provides a fallback and draws the shared HUD.
+- The game lays out the world and UI on a 480 × 270 logical grid. The display canvas scales the grid to the viewport. Gradients, text and painted sprites can draw at a higher backing resolution.
+- The camera uses a 2:1 dimetric projection with a base tile measuring 20 × 10 logical pixels.
+- Players can choose Indonesian or English text. The cinematic narration is in Indonesian.
 
 ### Module map
 
 | File | Owns |
 |---|---|
 | `src/config.js` | Resolution, tile sizes, palette, combat/movement tuning, difficulty table |
-| `src/art.js` | Parametric pixel rigs for 3 heroes, 14 monsters, 6 NPCs, props; per-character sheet atlases; silhouette shadows; sprite cache |
+| `src/art.js` | Sprite dispatch, painted art, procedural fallback sprites and footprint shadows |
 | `src/iso.js` | `isoX`/`isoY`, `Camera` (project, unproject, pick, clamp), depth key |
 | `src/gfx.js` | Pre-rendered biome tiles (24 floor + 8 wall variants per biome), wall faces, props, depth-sorted draw pass |
 | `src/ui.js` | Pixel font rasteriser, panels, buttons, bars, vignette, `wrapText` |
@@ -47,7 +41,11 @@ Everything here describes code that actually ships.
 | `src/data/` | `items`, `lore`, `flavor`, `skills_text`, `monsters`, `biomes`, `blessings` |
 | `src/diag.js`, `src/shot.js` | In-browser diagnostic runner and deterministic capture mode |
 
-### Art pipeline
+### Current hero artwork
+
+Each of the eight appearances has four 25-pose sheets in assets/painted/heroes-cinematic/. The renderer warms the active hero’s travel, battle, evade and cast sheets. Instant skills start in their release pose. Dukun’s projectile and Pesilat’s delayed ground effects use the same release signal for the effect and its animation. Both renderers use the same facing and frame selection.
+
+### Original procedural art pipeline
 
 The reference project `mitallast/diablo-js` was studied for its **technique**. Its
 sprites and tiles are extracted Blizzard Diablo 2 artwork, so they are not usable

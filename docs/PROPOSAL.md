@@ -1,7 +1,7 @@
 # DIOBLO — Loka Kadhaton · Design Proposal
 
 > A Diablo-style action-RPG roguelite set in the sealed heart of Javanese myth.
-> **Status:** proposal for approval · **Date:** 2026-10-24 · **Target:** web (desktop + touch)
+> Original design proposal, 24 October 2026. For the current four classes, combat HUD and gameplay videos, see the [project README](../README.md).
 
 ---
 
