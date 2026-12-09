@@ -23,3 +23,13 @@ A 99,416-byte startup sheet supplies forty standing views while detailed animati
 The Dioblo GitHub release hosts the current four-class recording and the earlier Pesilat duel recording. The game page streams its demo directly from GitHub. The previous RADR clip address redirects to the archived GitHub asset.
 
 [Open the gameplay film release](https://github.com/jrrqd/dioblo/releases/tag/dioblo-1.5-media).
+
+## Painted spell medallions
+
+The Satria, Pemburu and Dukun skill bars, touch buttons and class previews use the same painted medallions. Each row below shows the five active skills in slot order, followed by the class emblem.
+
+![Satria, Pemburu and Dukun spell medallions](../assets/painted/kraton-skills.webp)
+
+Kawanan Kera is the fifth Pemburu medallion. Its two macaques wear jade sashes and carry bamboo blowpipes. The Canvas and WebGL renderers share the crouch, bound and firing poses.
+
+![Kawanan Kera companion poses](../assets/painted/kera-companion.webp)
