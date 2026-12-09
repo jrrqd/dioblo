@@ -67,7 +67,21 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     await pages[0].keyboard.press('z');
     await pages[1].waitForFunction(()=>onlineQA.scene.snapshot.events.some(e=>e.kind==='cast'&&e.skill==='biji_ular'));
     await pages[0].waitForFunction(()=>document.querySelector('.online-skill-time').textContent.endsWith('s'));
-    await pages[1].locator('.online-actions button').nth(5).tap();
+    const touch=pages[1];
+    const positions=()=>touch.locator('.touch-controls button').evaluateAll(buttons=>buttons.map(b=>{
+      const {x,y,width,height}=b.getBoundingClientRect();return [b.dataset.action,x,y,width,height];
+    }));
+    const onlineLayout=await positions();
+    assert.equal(await touch.locator('.touch-controls button:visible').count(),9);
+    assert.equal(await touch.locator('.online-actions button:visible,.online-party-vitals:visible,.online-map:visible').count(),0);
+    assert.equal(await touch.locator('.touch-controls [data-action^="skill"]:disabled').count(),4);
+    await touch.locator('.game-tools [data-label="Peta"]').tap();
+    await touch.waitForFunction(()=>onlineQA.scene.showMap && document.querySelector('.touch-controls').hidden);
+    await touch.locator('.game-tools [data-label="Peta"]').tap();
+    await touch.locator('.game-tools [data-label="Tas"]').tap();
+    await touch.locator('.online-party[open]').waitFor();
+    await touch.locator('.game-tools [data-label="Tas"]').tap();
+    await touch.locator('.touch-controls [data-action="attack"]').tap();
     await pages[0].waitForFunction(()=>onlineQA.scene.snapshot.events.some(e=>e.kind==='attack' && e.actor===onlineQA.scene.allies[0].id));
     // Place the two-player room near the stairs; F still travels through the
     // real controller, authenticated HTTP input and server simulation.
@@ -89,6 +103,15 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     });
     await pages[0].waitForFunction(()=>onlineQA.scene.depth===2&&onlineQA.scene.own.name==='Bayu');
     assert.equal(await pages[0].evaluate(()=>onlineQA.character),null);
+    await touch.locator('.game-tools [data-label=Kraton]').tap();
+    await touch.waitForFunction(()=>onlineQA.sceneName==='title');
+    await touch.evaluate(async()=>{
+      const {makeCharacter}=await import('./src/classes.js');
+      onlineQA.character=makeCharacter('pesilat','Ratri','female');
+      onlineQA.goNow('game',{depth:1,seed:119});
+    });
+    await touch.locator('.touch-controls').waitFor();
+    assert.deepEqual(await positions(),onlineLayout,'Nine offline and online touch controls share exact bounds');
     assert.deepEqual(errors,[]);
     console.log('Two independent browsers shared player names, movement, spell and touch attack; both backends rendered and leaving removed controls; shared floor, death, saved-session resume and campaign isolation passed.');
   }finally{

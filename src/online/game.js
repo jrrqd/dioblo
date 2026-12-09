@@ -1,4 +1,5 @@
 import { Game } from '../scenes/game.js';
+import { SKILLS } from '../skills.js';
 import { CLASSES, makeCharacter } from '../classes.js';
 import { generateFloor } from '../dungeon.js';
 import { Enemy } from '../entities/enemy.js';
@@ -102,6 +103,12 @@ export class OnlineGame extends Game {
     position(this.player,own,snap);
     this.player.mana=own.mana;this.player.stats.maxHp=own.maxHp;this.player.stats.maxMana=own.maxMana;
     this.char.level=own.level;this.char.gold=own.gold;this.char.xp=own.xp;
+    this.char.potions=own.potions;
+    for(const skill of own.skills){
+      this.char.skills[skill.id]=own.level>=skill.unlockAt?1:0;
+      this.player.skillCds[skill.id]=Math.max(0,(skill.readyAt-s.tick)/20);
+      this.player.skillDurations[skill.id]=SKILLS[skill.id].cd;
+    }
     this.tirtaSpent=!!own.springUsed;
     const revision=++this.viewRevision;
     if(snap || s.players!==previous.players)syncList(s.players,this.peers,this.allies,revision,snap,p=>{
@@ -142,6 +149,7 @@ export class OnlineGame extends Game {
         break;
       }
       case 'dash':case 'summon':case 'windup':case 'spring':
+        if(e.kind==='dash' && e.actor===this.session.id)this.dashReadyAt=e.tick+20;
         this.combatVfx.emit(e.kind==='dash'?'wake':e.kind==='windup'?'gather':'rise',e.x,e.y,
           {color:e.kind==='windup'?'#e9986f':color,radius:1.05,life:.4});break;
       case 'kill':case 'death':this.fx.blood(point.x,point.y-5,7);break;
@@ -162,6 +170,7 @@ export class OnlineGame extends Game {
   }
   update(input) {
     if(!this.connection||this.closed)return;
+    if(input.pressed('inventory'))this.controls.party.open=!this.controls.party.open;
     if(input.pressed('map')||(this.showMap&&input.pressed('menu')))this.toggleMap();
     else if(input.pressed('menu')){this.leave();return;}
     const mv=input.moveVector(),dx=mv.x+mv.y,dy=mv.y-mv.x,len=Math.hypot(dx,dy)||1;
@@ -184,6 +193,8 @@ export class OnlineGame extends Game {
     if(input.pressed('potion')||input.pressed('belt1'))this.act({potion:'obat'});
     if(input.pressed('belt2'))this.act({potion:'bai'});
     for(let i=0;i<5;i++)if(input.pressed('skill'+(i+1)))this.act({skill:i});
+    this.player.dashCd=Math.max(0,((this.dashReadyAt||0)-this.lastTick)/20);
+    if(this.host.interface.touchLayout)this.hud.update(this,1/60);
     this.floorT+=1/60;this.combatVfx.update(1/60);this.fx.update();
     // A local confirmed step reaches 90% in four frames. Remote figures
     // continue through their longer interpolation window between packets.
@@ -192,7 +203,13 @@ export class OnlineGame extends Game {
     for(const p of this.pickups)p.t+=1/60;
     this.cam.x+=(this.player.x-this.cam.x)*.28;this.cam.y+=(this.player.y-this.cam.y)*.28;
   }
+  canDescend(){
+    const stairs=this.floor.stairs,p=this.own;
+    return !!p && !p.dead && Math.hypot(p.x-stairs.x-.5,p.y-stairs.y-.5)<1.25 &&
+      !this.enemies.some(e=>e.isBoss&&!e.dead);
+  }
   toggleMap(){
+    this.controls.party.open=false;
     this.showMap=!this.showMap;this.controls.map.setAttribute('aria-pressed',String(this.showMap));
     this.controls.actions.hidden=this.showMap||this.player.dead;
     this.onVisibility();
@@ -218,13 +235,8 @@ export class OnlineGame extends Game {
       ctx.fillStyle='#6c3930';ctx.fillRect(x-w/2,y+1,w,1);
       ctx.fillStyle=actor.dead?'#777':'#92ab78';ctx.fillRect(x-w/2,y+1,w*actor.hp/(actor.maxHp||1),1);
     }
-    const stick=this.app.input.touch;
-    if(stick.active){
-      ctx.lineWidth=1;ctx.strokeStyle='#d3bc8e';ctx.beginPath();ctx.arc(stick.originX,stick.originY,17,0,Math.PI*2);ctx.stroke();
-      const dx=stick.mx-stick.originX,dy=stick.my-stick.originY,k=Math.min(1,13/(Math.hypot(dx,dy)||1));
-      ctx.fillStyle='#e2c99d99';ctx.beginPath();ctx.arc(stick.originX+dx*k,stick.originY+dy*k,6,0,Math.PI*2);ctx.fill();
-    }
     ctx.restore();
+    if(this.host.interface.touchLayout)super.drawCombatOverlay(ctx);
   }
   leave(){if(!this.closed)this.host.goNow('title');}
   dispose(){if(this.closed)return;this.closed=true;document.removeEventListener('visibilitychange',this.hidden);this.controls.dispose();void this.connection?.close();}

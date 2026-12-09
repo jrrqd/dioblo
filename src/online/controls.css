@@ -18,3 +18,9 @@
 .online-skill small{position:absolute;bottom:0;right:1px;background:#201711;color:#e4cc9b;font:10px Georgia}
 .online-skill-time:not(:empty){position:absolute;inset:0;display:grid;place-items:center;background:#170d0680;color:#fff0d1;font-size:.86em;text-shadow:0 1px 2px #000}.online-party-gear{border-top:1px solid #6f5139;max-width:28em}.online-notice{position:absolute;top:24%;left:50%;translate:-50% 0;text-align:center;background:#211412eb;border:1px solid #a67a49;padding:.6em .85em}
 @media(pointer:coarse){.online-action{min-width:42px;min-height:42px}.online-skill small{display:none}}
+
+.shared-touch-hud :is(.online-actions,.online-party-vitals,.online-map,.online-exit),
+.shared-touch-hud .online-party:not([open]){display:none}
+.shared-touch-hud .online-party-head{top:28%;left:50%;right:auto;transform:translateX(-50%);z-index:1}
+.shared-touch-hud .online-party[open]{max-height:52vh;overflow:auto}
+.shared-touch-hud .online-notice{top:17%;font-size:.92em}

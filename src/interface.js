@@ -41,7 +41,7 @@ export class Interface {
       this.tools.appendChild(this.navigationButton(label, action, () => app.input.justPressed.add(action), {inventory:'I',map:'M',menu:'Esc'}[action]));
     }
     this.recoverButton = button('Ambil barang (F)', () => app.input.justPressed.add('interact'));
-    this.tools.appendChild(this.navigationButton('Pengaturan', 'settings', () => { this.settingsOpen = !this.settingsOpen; this.signature = ''; app.input.reset(); }));
+    this.tools.appendChild(this.navigationButton('Pengaturan', 'settings', () => { if(app.sceneName==='online')app.scene.onVisibility(); this.settingsOpen = !this.settingsOpen; this.signature = ''; app.input.reset(); }));
     delete this.recoverButton.dataset.i18n;
     this.recoverButton.className='recover-loot';
     this.root.appendChild(this.recoverButton);
@@ -149,21 +149,25 @@ export class Interface {
     g.showInv=false;
     this.app.input.reset();
   }
+  get touchLayout() { return this.app.input.isTouch || this.coarse.matches; }
   get blocking() { return !!this.settingsOpen; }
   update() {
     if (!this.available) return;
     const a = this.app, g = a.scene, game = a.sceneName === 'game';
-    const touch = a.input.isTouch || this.coarse.matches;
+    const touch = this.touchLayout;
+    const onlineTouch = a.sceneName==='online' && touch;
+    const combat = game || onlineTouch;
+    if (a.sceneName==='online') g.controls.root.classList.toggle('shared-touch-hud',touch);
     const practice=game && !!g.practice;
     const dead = game && !practice && !!g.deathSummary;
     const bestiary = (a.sceneName === 'hub' || a.sceneName === 'title') && g.panel === 'gema';
     const mode = this.settingsOpen ? 'settings' : bestiary ? 'bestiary' : dead ? 'death' : game && g.char.pendingUpgrade ? 'upgrade' : game && g.showInv ? 'inventory' : '';
-    if(game)this.prepareEmblems();
+    if(combat)this.prepareEmblems();
     const previousMode=this.panel.dataset.mode;
     if (mode && !previousMode) this.dialogOpener=document.activeElement;
     if (mode==='inventory' && previousMode!==mode) this.gearView='bag';
-    this.tools.hidden = !game || !!mode || practice;
-    const mapOpen=!!(game && g.showMap);
+    this.tools.hidden = !combat || !!mode || practice;
+    const mapOpen=!!(combat && g.showMap);
     if(this.mapOpen!==mapOpen || (mapOpen && this.language!==getLanguage())){
       this.mapOpen=mapOpen;
       this.tools.classList.toggle('map-open',mapOpen);
@@ -173,17 +177,26 @@ export class Interface {
       if(directions)mapButton.setAttribute('aria-description',directions);
       else mapButton.removeAttribute('aria-description');
     }
+    if(this.onlineTools!==onlineTouch || this.toolsLang!==getLanguage()){
+      this.onlineTools=onlineTouch;this.toolsLang=getLanguage();
+      const en=getLanguage()==='en';
+      for(const [base,label] of [['Tas',en?'Party':'Grup'],['Kraton',en?'Leave':'Keluar']]){
+        const el=this.tools.querySelector('[data-label="'+base+'"]');
+        const caption=onlineTouch?label:t(base);
+        el.querySelector('.nav-label').textContent=caption;el.title=caption;el.setAttribute('aria-label',caption);
+      }
+    }
     this.exitPractice.hidden=!practice || !!mode;
-    this.controls.hidden = !game || !!mode || g.showMap || !touch;
-    const descend=game && !mode && !practice && !g.showMap && g.canDescend?.();
+    this.controls.hidden = !combat || !!mode || g.showMap || !touch || (onlineTouch && (g.player.dead || g.controls.expired));
+    const descend=combat && !mode && !practice && !g.showMap && g.canDescend?.();
     this.descendButton.hidden=!descend;
     if(descend) {
       const key=a.input.gamepadActive?'X':touch?'':'F';
       const label=t('Turun tangga')+(key?'  ('+key+')':'');
       if(this.descendButton.textContent!==label)this.descendButton.textContent=label;
     }
-    const canInteract=game && !mode && !practice && !mapOpen && !descend;
-    const nearbyDrop=canInteract && g.nearbyDroppedItem();
+    const canInteract=combat && !mode && !practice && !mapOpen && !descend;
+    const nearbyDrop=game && canInteract && g.nearbyDroppedItem();
     this.recoverButton.hidden=!(nearbyDrop || (canInteract && g.canDrinkTirta?.()));
     if(!this.recoverButton.hidden){
       const en=getLanguage()==='en';
@@ -229,6 +242,15 @@ export class Interface {
       this.tools.setAttribute('aria-label',t('Navigasi permainan'));
       this.controls.setAttribute('aria-label',this.language==='en'?'Combat actions':'Aksi pertempuran');
       for(const el of this.controls.querySelectorAll('[data-label]'))el.setAttribute('aria-label',t(el.dataset.label));
+    }
+    if(this.onlineTools!==onlineTouch || this.toolsLang!==getLanguage()){
+      this.onlineTools=onlineTouch;this.toolsLang=getLanguage();
+      const en=getLanguage()==='en';
+      for(const [base,label] of [['Tas',en?'Party':'Grup'],['Kraton',en?'Leave':'Keluar']]){
+        const el=this.tools.querySelector('[data-label="'+base+'"]');
+        const caption=onlineTouch?label:t(base);
+        el.querySelector('.nav-label').textContent=caption;el.title=caption;el.setAttribute('aria-label',caption);
+      }
     }
     const sig = mode ? [mode,this.language,
       ...(g.char?.inv || []).map(x=>x.uid),g.char?.pendingUpgrade].join(':') : 'play';
@@ -290,6 +312,7 @@ export class Interface {
       const action=el.dataset.action;
       if(action==='potion' || action==='belt2') {
         const count=g.char.potions[action==='potion'?'obat':'bai'] || 0;
+        if(el.disabled!==Boolean(onlineTouch && !count))el.disabled=Boolean(onlineTouch && !count);
         const label=t(action==='potion'?'Obat':'Roh')+' '+count;
         if(el.count!==count || el.countLang!==this.language){
           el.count=count;el.countLang=this.language;
@@ -300,13 +323,13 @@ export class Interface {
         }
       }
       if(action==='dash'){
-        const seconds=Math.ceil(g.player.dashCd);
+        const seconds=Math.ceil(g.player.dashCd/(onlineTouch?1:60));
         if(el.dashSeconds!==seconds || el.dashLang!==this.language){
           el.dashSeconds=seconds;el.dashLang=this.language;
           const label=t('Dash')+(seconds>0?' · '+seconds+' s':'');
           el.setAttribute('aria-label',label);el.title=label;
         }
-        const remaining=Math.ceil(g.player.dashCd/MOVE.dashCooldown*36);
+        const remaining=Math.ceil(g.player.dashCd/(onlineTouch?1:MOVE.dashCooldown)*36);
         if(el.dashStep!==remaining){
           el.dashStep=remaining;
           el.style.setProperty('--ready',(36-remaining)*10+'deg');
@@ -329,8 +352,9 @@ export class Interface {
           el.classList.toggle('recovering',cd>0);
           setSkillTile(el,g.char.cls,idx);
           el.caption.textContent=cd?String(seconds):String(idx+1);
-          el.disabled=locked || cd>0;
         }
+        const disabled=locked || cd>0 || (onlineTouch && g.own.mana<g.own.skills[idx].mana);
+        if(el.disabled!==disabled)el.disabled=disabled;
         if(el.skillStep!==step){
           el.skillStep=step;
           el.style.setProperty('--ready',step*10+'deg');

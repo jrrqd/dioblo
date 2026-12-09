@@ -100,7 +100,8 @@ export class OnlineControls {
   }
   connection(status){
     textIfChanged(this.status,status==='retry'?(this.en?'Reconnecting…':'Menyambung kembali…'):status==='expired'?(this.en?'Session ended':'Sesi berakhir'):'');
-    if(status==='expired')this.actions.hidden=true;
+    this.expired=status==='expired';
+    if(this.expired)this.actions.hidden=true;
   }
   dispose(){this.root.remove();}
 }

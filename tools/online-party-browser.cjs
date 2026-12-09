@@ -25,11 +25,11 @@ async function main(){
       },{profile,room,names:profiles.map(p=>p.name)});
       await page.goto(new URL('?mode=online',base).href);
       await page.locator('.online-lobby .online-primary').click();
-      await page.locator('.online-party-vitals').waitFor({timeout:25000});
+      await page.locator(i?'.touch-controls':'.online-party-vitals').waitFor({timeout:25000});
     }
-    for(const page of pages){
+    for(const [i,page] of pages.entries()){
       await page.waitForFunction(()=>Object.keys(window.paintedNames).length===2,null,{timeout:20000});
-      assert.equal(await page.locator('.online-skill:disabled').count(),4);
+      assert.equal(await page.locator(i?'.touch-controls [data-action^=skill]:disabled':'.online-skill:disabled').count(),4);
     }
     const presence=async()=>(await (await pages[0].request.get(new URL('api/multi/presence',base).href)).json()).online;
     assert.ok(await presence()>=2);
@@ -67,9 +67,10 @@ async function main(){
     },profiles[0].name,{timeout:20000,polling:100});
     await observer.reload();
     await observer.locator('.online-primary').click();
-    await observer.locator('.online-party-vitals').waitFor();
+    await observer.locator('.touch-controls').waitFor();
     assert.deepEqual(await identity(observer),original);
-    for(const page of pages)await page.locator('.online-exit').click();
+    await pages[0].locator('.online-exit').click();
+    await observer.locator('.game-tools [data-label=Kraton]').tap();
     assert.deepEqual(errors,[]);
     console.log('Two browser profiles passed: join, presence, skill locks, both painted names, remote movement and attack, identity on reload, exit.');
   }finally{await browser.close();}
