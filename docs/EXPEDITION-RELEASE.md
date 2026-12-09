@@ -6,7 +6,7 @@
 
 A bronze thread takes a walkable route to the stairs. The compass shows the corridor ahead. The expanded map uses the same orientation as movement, labels the entrance and stairs, and shows the current distance in tiles. The Peta button describes the first direction for assistive technology. Escape closes the map. Both maps reuse one reverse distance field per floor. The route updates when the player crosses a tile boundary.
 
-![Isometric floor map with the highlighted route](shots/floor-chart-desktop.webp)
+![Isometric floor map with the highlighted route](../assets/gallery/expedition-chart.webp)
 
 Existing shrine chambers now contain a **Tirta spring**. Approach the basin and press the contextual action to restore 30% of maximum Health and Spirit, capped at their maxima. On touch the same button is labelled “Teguk tirta” or “Drink from spring.” A full hero leaves the spring available. Re-entering a used floor keeps its basin dry. The spring occupies an unused reachable tile after population so existing seeds preserve enemy and treasure placement. Practice arenas have no springs. The full and dry paintings share a silhouette and foot anchor in both renderers. Water drops and a bronze chime sound when the player drinks.
 
