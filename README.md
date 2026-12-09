@@ -49,7 +49,7 @@ The Kraton is your refuge between descents. Prepare your character, learn skills
 - **Action combat:** attacks, dashes, skills, area effects, dynamic lighting, and impact animation.
 - **Character progression:** equipment, loot, learned skills, and build choices.
 - **A living bestiary:** 26 folklore-inspired creatures, animated previews, and bilingual lore in a weathered primbon interface.
-- **A cinematic opening:** five painted scenes, Indonesian narration, English/Indonesian subtitles, skip, and replay.
+- **A cinematic opening:** a lone pahlawan answers the pusaka across five painted scenes, with Indonesian narration, English/Indonesian subtitles, skip, and replay.
 - **Indonesian-inspired HUD:** reactive health and spirit vessels with traditional ornamentation.
 - **Accessibility options:** reduced motion, lightweight graphics, sound controls, and English/Indonesian UI.
 - **Local saves:** progress is stored in the browser. Clearing site data removes those saves.

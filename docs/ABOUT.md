@@ -27,9 +27,15 @@ Dungeon layouts combine rooms and corridors with alternate connections. Recent u
 
 ## A painted opening
 
-![Three paths into the darkness](../assets/cinematic/04-heroes.webp)
+![A lone hero at the threshold](../assets/cinematic/04-pahlawan.webp)
 
-A 35-second introduction establishes the corrupted pusaka and the original three heroes through five original paintings. Indonesian narration accompanies either English or Indonesian subtitles. The sequence can be skipped or replayed from the title screen.
+A 35-second introduction establishes the corrupted pusaka and a lone hero answering its call through five original paintings. Indonesian narration accompanies either English or Indonesian subtitles. The sequence can be skipped or replayed from the title screen.
+
+The opening language tablet and character selection share an aged bronze finish and a kayon crest. On the chooser, the crest marks the active portrait.
+
+![Opening language tablet](shots/kraton-language-gate.jpg)
+
+![Four playable classes with Pesilat selected](shots/kraton-class-chooser.jpg)
 
 ## Built for the browser
 
