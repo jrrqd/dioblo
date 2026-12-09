@@ -376,3 +376,13 @@ export function flash(ctx, color, alpha) {
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
 }
+
+export function drawTouchStick(ctx,input) {
+  const stick=input.touch;
+  if(!input.isTouch || !stick?.active)return;
+  const dx=stick.mx-stick.originX,dy=stick.my-stick.originY;
+  const scale=Math.min(1,15/(Math.hypot(dx,dy)||1));
+  ctx.save();ctx.strokeStyle='#d4b67b';ctx.fillStyle='rgba(30,35,32,0.55)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(stick.originX,stick.originY,18,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.arc(stick.originX+dx*scale,stick.originY+dy*scale,7,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+}

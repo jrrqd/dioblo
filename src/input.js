@@ -81,7 +81,10 @@ export class Input {
       const p = toLocal(e);
       if (e.pointerType === 'touch') {
         this.isTouch = true;
-        if (this.touch.active && this.stickId === e.pointerId) { this.touch.mx = p.x; this.touch.my = p.y; }
+        if (this.touch.active && this.stickId === e.pointerId) {
+          this.touch.mx = p.x; this.touch.my = p.y;
+          if (Math.hypot(p.x-this.touch.originX,p.y-this.touch.originY)>8) this.hubTap=false;
+        }
         return;
       }
       this.isTouch = false;
@@ -98,8 +101,9 @@ export class Input {
         this.mouse.inside = false;
         e.preventDefault();
         try { this.canvas.setPointerCapture?.(e.pointerId); } catch { /* A cancelled pointer may already be gone. */ }
-        if (this.gameplay && p.x < 180 && this.stickId === null) {
+        if ((this.gameplay || this.hubWalk) && p.x < 180 && this.stickId === null) {
           this.stickId = e.pointerId;
+          this.hubTap = !!this.hubWalk;
           Object.assign(this.touch, { active: true, originX: p.x, originY: p.y, mx: p.x, my: p.y });
         } else if (!this.gameplay) {
           Object.assign(this.mouse, p, { inside: true });
@@ -117,7 +121,16 @@ export class Input {
       this.anyPressed = true;
     });
 
-    const release = (e) => this.releasePointer(e.pointerId);
+    const release = (e) => {
+      if (e.type==='pointerup' && this.hubWalk && this.hubTap && this.stickId===e.pointerId) {
+        const p=toLocal(e);
+        if (Math.hypot(p.x-this.touch.originX,p.y-this.touch.originY)<=8) {
+          Object.assign(this.mouse,p,{inside:true});
+          this.clicked=true;
+        }
+      }
+      this.releasePointer(e.pointerId);
+    };
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     this.canvas.addEventListener('lostpointercapture', release);

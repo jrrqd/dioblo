@@ -29,7 +29,7 @@ import { CODEX, NPC_LORE, AMBIENT } from '../data/lore.js';
 import { BLESSING_FLAVOR } from '../data/flavor.js';
 import { MONSTERS } from '../data/monsters.js';
 import { CONSUMABLES, itemName, sellValue, canEquip, BASE_ITEMS, charStats } from '../items.js';
-import { text, textLines, textWidth, panel, button, bar, vignette, wrapText, effectiveSize } from '../ui.js';
+import { text, textLines, textWidth, panel, button, bar, vignette, wrapText, effectiveSize, drawTouchStick } from '../ui.js';
 
 const FLOOR = 1;
 const WALL = 2;
@@ -264,6 +264,8 @@ export class Hub {
   }
 
   openPanel(id, rng) {
+    const input=this.app.input;
+    if(input?.stickId!=null)input.releasePointer(input.stickId);
     if(id==='kitab')loadSkillArt();
     this.audio.play('click');
     this.panel = id;
@@ -348,6 +350,7 @@ export class Hub {
     if(near && !this.panel)this.drawStationLabel(ctx,this.cam.project(near.x,near.y),near);
     this.drawHud(ctx);
     if (this.panel) this.drawPanel(ctx);
+    else drawTouchStick(ctx,this.app.input);
   }
 
   // The courtyard stands on a dark stone yard. Drawn at full brightness on
@@ -525,7 +528,8 @@ export class Hub {
     bar(ctx,11,20,55,3,ch.hp/stats.maxHp,'#b83935');
     bar(ctx,72,20,55,3,ch.mana/stats.maxMana,'#397fb2');
     const station=this.nearestStation();
-    const hint=station ? (pad?'[X] ':'[F] ')+station.label :
+    const touch=this.app.interface?.touchLayout && !pad;
+    const hint=touch ? (en?'Drag on the left to walk':'Geser sisi kiri untuk berjalan') : station ? (pad?'[X] ':'[F] ')+station.label :
       pad ? (en?'Approach a station and press X':'Dekati tempat tujuan lalu tekan X') :
       (en?'Select a destination or walk up and press F':'Pilih tujuan atau dekati lalu tekan F');
     const w=textWidth(hint,9)+24;
@@ -540,7 +544,7 @@ export class Hub {
       ctx.globalAlpha = 1;
     }
 
-    text(ctx, pad?'B  ·  Menu':'ESC  ·  Menu', 10, H - 17, '#d6c6ab', { size: 8 });
+    text(ctx, touch?'Menu':pad?'B  ·  Menu':'ESC  ·  Menu', 10, H - 17, '#d6c6ab', { size: 8 });
   }
 
   // ── panels ───────────────────────────────────────────────────────────────

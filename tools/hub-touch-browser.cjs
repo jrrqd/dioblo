@@ -1,0 +1,42 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome'});
+  try{
+    const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(new URL('?scene=hub&class=satria',process.env.BASE_URL||'http://127.0.0.1:19273/').href);
+    await page.evaluate(async()=>{window.appTest=(await import('./src/main.js')).app;});
+    await page.waitForFunction(()=>appTest.input.hubWalk);
+    const rect=await page.evaluate(()=>appTest.canvas.getBoundingClientRect().toJSON());
+    const point=(x,y)=>({x:rect.x+x*rect.width/480,y:rect.y+y*rect.height/270});
+    const cdp=await page.context().newCDPSession(page);
+    const touch=(type,...points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+    const initial=await page.evaluate(()=>appTest.scene.py);
+    await touch('touchStart',point(90,185));
+    await touch('touchMove',point(120,155));
+    await page.waitForFunction(y=>appTest.scene.py<y-.25 && appTest.scene.nearestStation()?.id==='gema',initial);
+    await touch('touchEnd');
+    await page.waitForFunction(()=>!appTest.input.touch.active && appTest.scene.anim==='idle');
+    assert.equal(await page.evaluate(()=>appTest.scene.panel),null);
+    await page.locator('.recover-loot').tap();
+    await page.waitForFunction(()=>appTest.scene.panel==='gema');
+    await page.locator('.primbon-close').tap();
+    await page.waitForFunction(()=>!appTest.scene.panel && appTest.input.hubWalk);
+    const kitab=await page.evaluate(()=>{
+      const g=appTest.scene;
+      for(let y=5;y<240;y++)for(let x=5;x<180;x+=2)
+        if(g.stationAt({x,y,inside:true})?.id==='kitab')return {x,y};
+    });
+    assert.ok(kitab,'Kitab should be in the left movement area');
+    const npc=point(kitab.x,kitab.y);
+    await touch('touchStart',npc);
+    await touch('touchCancel');
+    assert.equal(await page.evaluate(()=>appTest.scene.panel),null);
+    await page.touchscreen.tap(npc.x,npc.y);
+    await page.waitForFunction(()=>appTest.scene.panel==='kitab');
+    assert.deepEqual(errors,[]);
+    console.log('Kraton touch passed: walk, release, nearby interaction, cancelled gesture and direct left-side NPC tap.');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

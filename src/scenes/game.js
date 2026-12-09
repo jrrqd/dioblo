@@ -38,7 +38,7 @@ import { drawCell, drawFootShadow, makeCanvas, FRAMES } from '../art.js';
 import { CLASSES } from '../classes.js';
 import { generateDrop, generateChestDrop, itemName, xpForLevel } from '../items.js';
 import { ZONE_LORE, AMBIENT } from '../data/lore.js';
-import { text, textLines, panel, vignette } from '../ui.js';
+import { text, textLines, panel, vignette, drawTouchStick } from '../ui.js';
 
 const MOVE_R = 0.30;
 const PROP_RADIUS = {rubble:.19, pillar:.32, chest:.30, urn:.23, banner:.13};
@@ -1313,12 +1313,7 @@ export class Game {
     this.hud.draw(ctx,this);
     if (this.relicNotice) drawRelicNotice(ctx,this.relicNotice);
     if (this.showMap) this.drawBigMap(ctx);
-    if (this.app.input.isTouch && this.app.input.touch.active) {
-      const t=this.app.input.touch;const dx=t.mx-t.originX,dy=t.my-t.originY,len=Math.hypot(dx,dy)||1;
-      ctx.save();ctx.strokeStyle='#d4b67b';ctx.fillStyle='rgba(30,35,32,0.55)';ctx.lineWidth=1;
-      ctx.beginPath();ctx.arc(t.originX,t.originY,18,0,Math.PI*2);ctx.fill();ctx.stroke();
-      ctx.beginPath();ctx.arc(t.originX+dx/len*Math.min(15,len),t.originY+dy/len*Math.min(15,len),7,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
-    }
+    drawTouchStick(ctx,this.app.input);
     if (this.showInv && !this.app.interface?.available) this.drawInventory(ctx);
   }
 

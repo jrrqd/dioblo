@@ -197,11 +197,12 @@ export class Interface {
     }
     const canInteract=combat && !mode && !practice && !mapOpen && !descend;
     const nearbyDrop=game && canInteract && g.nearbyDroppedItem();
-    this.recoverButton.hidden=!(nearbyDrop || (canInteract && g.canDrinkTirta?.()));
+    const station=touch && a.sceneName==='hub' && !g.panel && !mode && g.nearestStation();
+    this.recoverButton.hidden=!(station || nearbyDrop || (canInteract && g.canDrinkTirta?.()));
     if(!this.recoverButton.hidden){
       const en=getLanguage()==='en';
       const key=a.input.gamepadActive?'X':touch?'':'F';
-      const action=nearbyDrop ? (en?'Pick up item':'Ambil barang') : (en?'Drink from spring':'Teguk tirta');
+      const action=station ? t(station.label) : nearbyDrop ? (en?'Pick up item':'Ambil barang') : (en?'Drink from spring':'Teguk tirta');
       const label=action+(key?'  ('+key+')':'');
       if(this.recoverButton.textContent!==label)this.recoverButton.textContent=label;
     }
