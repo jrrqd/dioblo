@@ -178,7 +178,7 @@ export class Title {
     logo(ctx,75);
     rule(ctx,182,107,116);
     this.buttons[0].label=character?(en?'Resume offline':'Lanjutkan luring'):(en?'Play offline':'Main luring');
-    this.buttons.at(-1).label=en?'Play online':'Main daring';
+    this.buttons.at(-1).label=en?'Play online (beta)':'Main daring (beta)';
     this.buttons.find(b=>b.id==='intro').label=en?'Replay Intro':'Putar Intro';
     for(const [i,b] of this.buttons.entries()) {
       const active=i===this.sel;
@@ -190,12 +190,13 @@ export class Title {
         gradient.addColorStop(1,'rgba(207,134,57,0)');
         ctx.fillStyle=gradient;
         ctx.fillRect(b.x,b.y,b.w,b.h);
-        const gap=48+(still?0:Math.sin(this.t*2.6)*1.2);
+        const gap=(b.id==='online'?68:48)+(still?0:Math.sin(this.t*2.6)*1.2);
         diamond(ctx,cx-gap,y,3);
         diamond(ctx,cx+gap,y,3);
       }
-      lettering(ctx,t(b.label),cx,y,active?12:10.8,active?IVORY:'#dfd5c7',{serif:true,width:86});
+      lettering(ctx,t(b.label),cx,y,active?12:10.8,active?IVORY:'#dfd5c7',{serif:true,width:b.id==='online'?124:86});
     }
+    lettering(ctx,en?'Online multiplayer is still in development.':'Mode multipemain daring masih dalam pengembangan.',240,224,8,GOLD,{width:340});
     if(character) {
       const role=CLASSES[character.cls]?.name||character.cls;
       lettering(ctx,`${character.name}  ·  ${role}  ·  ${t('Lantai')} ${character.floor||1}`,240,237,8,GOLD,{width:184});

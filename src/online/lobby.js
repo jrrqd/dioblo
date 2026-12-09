@@ -6,16 +6,18 @@ import {readOnlineProfile,saveOnlineProfile,forgetOnlineSession} from './profile
 import {publicPresence} from './presence.js';
 
 const words={
-  id:{title:'Gerbang Nusantara',public:'Dunia publik',choose:'Pilih pahlawan',join:'Masuk dunia',resume:'Lanjutkan bersama',
+  id:{title:'Gerbang Nusantara',public:'Dunia publik (beta)',choose:'Pilih pahlawan',join:'Masuk dunia',resume:'Lanjutkan bersama',
     change:'Ubah pahlawan',back:'Kembali',checking:'Memeriksa jumlah pemain…',offline:'Jumlah pemain belum tersedia',
     count:n=>n+' pemain online',busy:'Memasuki dunia…',failed:'Gerbang belum terhubung. Coba lagi.',
     full:'Dunia sedang penuh. Coba lagi sebentar.',expired:'Sesi sebelumnya telah berakhir. Masuk untuk memulai lagi.',
+    beta:'Mode multipemain daring masih dalam pengembangan.',
     rule:'Kematian bersifat permanen. Setelah keluar, pahlawanmu masih dapat diserang selama 30 detik.',
     prompt:'Pilih kelas dan nama pahlawanmu untuk bermain bersama.',badName:'Nama tidak valid. Ubah nama pahlawan lalu coba lagi.'},
-  en:{title:'Nusantara Gate',public:'Public world',choose:'Choose hero',join:'Enter world',resume:'Resume online',
+  en:{title:'Nusantara Gate',public:'Public world (beta)',choose:'Choose hero',join:'Enter world',resume:'Resume online',
     change:'Change hero',back:'Back',checking:'Checking player count…',offline:'Player count unavailable',
     count:n=>n+' '+(n===1?'player':'players')+' online',busy:'Entering world…',failed:'Could not reach the gate. Try again.',
     full:'The world is full. Try again shortly.',expired:'Your previous session has ended. Enter to start again.',
+    beta:'Online multiplayer is still in development.',
     rule:'Death is permanent. Your hero can still be attacked for 30 seconds after leaving.',
     prompt:'Choose a class and name for your online hero.',badName:'Invalid name. Change your hero name and try again.'},
 };
@@ -52,7 +54,7 @@ export class OnlineLobby {
     this.change=this.button(()=>this.choose());
     this.back=this.button(()=>this.backToTitle());
     this.change.textContent=this.text.change;this.back.textContent=this.text.back;
-    content.append(eyebrow,heading,this.count,this.hero,node('p','online-lobby-rule',this.text.rule),this.message,this.actions);
+    content.append(eyebrow,heading,this.count,this.hero,node('p','online-lobby-rule',this.text.beta),node('p','online-lobby-rule',this.text.rule),this.message,this.actions);
     body.append(portrait,content);root.append(body);
     document.body.appendChild(root);
     this.renderProfile();
