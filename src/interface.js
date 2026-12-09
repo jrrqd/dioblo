@@ -3,6 +3,7 @@ import { cardIcon } from './reward-art.js';
 import { t, getLanguage, setLanguage } from './i18n.js';
 import { Bestiary } from './bestiary.js';
 import { drawSkillIcon, skillSheet, silatSheet } from './painted.js';
+import { setSkillTile } from './skill-art.js';
 import { SKILLS, MAX_RANK } from './skills.js';
 import { SKILL_TEXT } from './data/skills_text.js';
 import { MOVE } from './config.js';
@@ -23,14 +24,6 @@ const button = (label, fn) => {
   const el = node('button', label); el.type = 'button';
   el.addEventListener('click', fn); return el;
 };
-function setSkillTile(el,cls,index) {
-  const silat=cls==='pesilat';
-  el.classList.toggle('silat-skill',silat);
-  const col=silat?index%3:index;
-  const row=silat?Math.floor(index/3):['satria','pemburu','dukun'].indexOf(cls);
-  el.style.setProperty('--icon-x',col*(silat?50:20)+'%');
-  el.style.setProperty('--icon-y',row*(silat?100:50)+'%');
-}
 export class Interface {
   constructor(app) {
     this.app = app;

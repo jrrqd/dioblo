@@ -1,3 +1,7 @@
+import { CLASSES } from './classes.js';
+import { SKILL_TEXT } from './data/skills_text.js';
+import { setSkillTile } from './skill-art.js';
+
 const cards=Array.from(document.querySelectorAll('#heroes .portrait-open'));
 const dialog=document.querySelector('#portrait-dialog');
 const frame=dialog.querySelector('.portrait-crop');
@@ -28,7 +32,30 @@ function move(by){
   selected=(selected+by+cards.length)%cards.length;
   render();
 }
+function addSkillGallery(card) {
+  const hero=CLASSES[card.dataset.class];
+  if(!hero)return;
+  const details=document.createElement('details');
+  details.className='gallery-skills';
+  const summary=document.createElement('summary');
+  summary.textContent='Skills';
+  summary.setAttribute('aria-label',hero.name+' skills');
+  const list=document.createElement('ul');
+  for(const [slot,id] of hero.skills.entries()){
+    const entry=document.createElement('li');
+    const art=document.createElement('span');
+    art.className='gallery-skill-icon';
+    art.setAttribute('aria-hidden','true');
+    setSkillTile(art,hero.id,slot);
+    entry.append(art,SKILL_TEXT[id].name);
+    list.appendChild(entry);
+  }
+  details.append(summary,list);
+  card.closest('article').appendChild(details);
+}
+
 for(const [i,card] of cards.entries()){
+  addSkillGallery(card);
   const thumb=card.querySelector('img');
   function ready(){
     card.classList.toggle('is-paired',thumb.hasAttribute('data-fallback') && thumb.naturalWidth>0);

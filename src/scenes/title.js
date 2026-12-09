@@ -3,7 +3,7 @@ import { setLanguage, getLanguage, t } from '../i18n.js';
 import { W, H, DIFFICULTIES } from '../config.js';
 import { setFontScale } from '../ui.js';
 import { CLASSES } from '../classes.js';
-import { GATE, PORTRAITS, GOLD, IVORY, backdrop, choice, contains, diamond, lettering, logo, painting, rule, torchlight } from './menu-art.js';
+import { GATE, GOLD, IVORY, backdrop, choice, contains, diamond, lettering, logo, painting, rule, torchlight } from './menu-art.js';
 
 const menu = [
   ['mulai','Mulai'], ['kelas','Pilih Kelas'], ['pengaturan','Pengaturan'],
@@ -38,7 +38,6 @@ export class Title {
     this.rowIndex=0;
     this.app.audio.setMusic('title',0);
     painting(GATE);
-    painting(PORTRAITS);
   }
 
   bestRun() {

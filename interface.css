@@ -439,11 +439,9 @@ html, body { touch-action:auto; }
 }
 .touch-controls .painted-skill::before {
   content:'';position:absolute;inset:3px;z-index:-1;pointer-events:none;border-radius:50%;
-  background:url('./assets/painted/kraton-skills.webp') var(--icon-x) var(--icon-y)/600% 300% no-repeat;
+  background:var(--skill-image) var(--icon-x) var(--icon-y)/var(--skill-size) no-repeat;
 }
-.touch-controls .silat-skill::before {
-  background-image:url('./assets/painted/silat-icons.webp');background-size:300% 200%;
-}
+
 .touch-controls button.locked:disabled,.touch-controls button.empty {opacity:.78}
 .touch-controls button.locked::before {opacity:.21;filter:grayscale(1)}
 .touch-controls .locked::after {
@@ -641,10 +639,9 @@ html, body { touch-action:auto; }
 }
 .pack-spell-icon {
   display:block;align-self:center;width:40px;height:40px;border-radius:50%;
-  background:url('./assets/painted/kraton-skills.webp') var(--icon-x) var(--icon-y)/600% 300% no-repeat;
+  background:var(--skill-image) var(--icon-x) var(--icon-y)/var(--skill-size) no-repeat;
   box-shadow:0 2px 5px #050403;
 }
-.pack-spell-icon.silat-skill {background-image:url('./assets/painted/silat-icons.webp');background-size:300% 200%}
 .pack-spell>.pack-spell-icon {width:64px;height:64px;grid-row:1/4}
 .spell-rank {color:#d4b681;font:600 12px/1.4 system-ui,sans-serif}
 .pack-spell h3 {align-self:center}

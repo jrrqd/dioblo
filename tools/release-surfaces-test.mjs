@@ -10,6 +10,7 @@ import {BASE_ITEMS} from '../src/data/items.js';
 import {rewardIcon} from '../src/reward-art.js';
 import {heroPoses} from '../src/hero-frames.js';
 import {poses,rituals} from '../src/motion-frames.js';
+import {skillTile} from '../src/skill-art.js';
 import {CLASSES} from '../src/classes.js';
 import {BOSS_MOVES} from '../src/boss-moves.js';
 import {cast} from '../src/nusantara-art.js';
@@ -81,6 +82,16 @@ for(const command of Object.values(JSON.parse(await read('package.json')).script
 for(const shot of INTRO_SHOTS){
   await verify('index.html','assets/cinematic/'+shot.image);
   await verify('index.html','assets/cinematic/narration/'+shot.voice);
+}
+for(const id of Object.keys(CLASSES)){
+  const slots=new Set();
+  for(let index=0;index<6;index++){
+    const tile=skillTile(id,index);
+    assert.ok(tile && tile.col>=0 && tile.col<tile.cols && tile.row>=0 && tile.row<tile.rows);
+    slots.add([tile.file,tile.row,tile.col].join('/'));
+    await verify('index.html','assets/painted/'+tile.file);
+  }
+  assert.equal(slots.size,6,id+' needs six distinct medallions');
 }
 for(const id of Object.keys(CLASSES))await verify('index.html','assets/painted/'+portraitSource(id).file+'.webp');
 for(const [folder,entries] of [['heroes-cinematic',heroPoses],['motion',poses],['rituals',rituals]]){

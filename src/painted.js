@@ -1,3 +1,5 @@
+import { SKILL_FILES, skillTile } from './skill-art.js';
+import { keraPreview } from './kera-preview.js';
 import { heroDirection, heroFrame } from './hero-motion.js';
 import { motionFrame } from './monster-motion.js';
 import { cast, spiritFrame } from './nusantara-art.js';
@@ -34,7 +36,7 @@ function fetchImage(file, decode=false) {
 }
 export async function loadCast() {
   const results=await Promise.all(packs.map(async pack=>{
-    const img=await fetchImage(pack.file);if(img)extraSheets.set(pack.file,img);return !!img;
+    const img=await fetchImage(pack.file,pack.ids[0]==='kera');if(img)extraSheets.set(pack.file,img);return !!img;
   }));return results.every(Boolean);
 }
 export const assets={ready:false,error:false,status:'idle',image:null,completed:0,total:4+packs.length};
@@ -48,7 +50,7 @@ export async function loadAllAssets() {
       return true;
     }),
     fetchImage('characters-master.webp').then(img=>{if(img)assets.image=img;return !!img;}),
-    ...packs.map(async pack=>{const img=await fetchImage(pack.file);if(img)extraSheets.set(pack.file,img);return !!img;}),
+    ...packs.map(async pack=>{const img=await fetchImage(pack.file,pack.ids[0]==='kera');if(img)extraSheets.set(pack.file,img);return !!img;}),
 
     loadEnvironment(),loadProps()
   ];
@@ -80,10 +82,9 @@ export function paintedFrame(id,state,frame,flip=false,face=null,size=null,actor
     };
   }
   if(id==='kera'){
-    const sheet=extraSheets.get('kera-companion.webp');
-    if(!sheet)return false;
+    const sheet=extraSheets.get('kera-companion.webp') || keraPreview();
     const col=state==='attack'?2:state==='walk'?frame%2:0;
-    const sw=sheet.width/3,sh=sheet.height,dh=size||21;
+    const sw=sheet.width/3,sh=sheet.height,dh=size||23;
     return {sheet,sourceX:col*sw,sourceY:0,sw,sh,dw:dh*sw/sh,dh,pivotX:.5,pivot:.94,
       mirror:face?face.x<face.y:flip,bob:0,motion:true};
   }
@@ -176,13 +177,9 @@ export function loadSkillArt() {
   if(skillSheet && silatSheet)return Promise.resolve(true);
   if(skillLoad)return skillLoad;
   skillLoad=Promise.all([
-    skillSheet || fetchImage('kraton-skills.webp'),
-    silatSheet || fetchImage('silat-icons.webp'),
-  ]).then(([skills,silat])=>{
-    skillSheet=skills;
-    silatSheet=silat;
-    return !!(skills && silat);
-  }).finally(()=>{skillLoad=null;});
+    skillSheet || fetchImage(SKILL_FILES.kraton).then(image=>{skillSheet=image;return image;}),
+    silatSheet || fetchImage(SKILL_FILES.silat).then(image=>{silatSheet=image;return image;}),
+  ]).then(sheets=>sheets.every(Boolean)).finally(()=>{skillLoad=null;});
   return skillLoad;
 }
 export async function loadProps() {
@@ -199,16 +196,14 @@ export function drawPaintedProp(ctx,kind,x,y) {
   ctx.drawImage(propsSheet,col*256,0,256,256,x-height/2,y-height,height,height);ctx.restore();return true;
 }
 export function drawSkillIcon(ctx,cls,index,x,y,size) {
-  if(cls==='pesilat'){
-    if(!silatSheet)return false;
-    const w=silatSheet.width/3,h=silatSheet.height/2;
-    ctx.save();ctx.beginPath();ctx.arc(x+size/2,y+size/2,size*.49,0,Math.PI*2);ctx.clip();
-    ctx.drawImage(silatSheet,(index%3)*w,Math.floor(index/3)*h,w,h,x,y,size,size);
-    ctx.restore();return true;
-  }
-  const row=['satria','pemburu','dukun'].indexOf(cls);
-  const sheet=skillSheet || propsSheet;
-  if(!sheet || row<0 || index<0 || index>5)return false;
-  const cell=sheet.width/6,sy=(row+Number(!skillSheet))*cell;
-  ctx.drawImage(sheet,index*cell,sy,cell,cell,x,y,size,size);return true;
+  const tile=skillTile(cls,index);
+  if(!tile)return false;
+  const sheet=tile.file===SKILL_FILES.silat?silatSheet:skillSheet;
+  if(!sheet)return false;
+  const w=sheet.width/tile.cols,h=sheet.height/tile.rows;
+  ctx.save();
+  ctx.beginPath();ctx.arc(x+size/2,y+size/2,size*.49,0,Math.PI*2);ctx.clip();
+  ctx.drawImage(sheet,tile.col*w,tile.row*h,w,h,x,y,size,size);
+  ctx.restore();
+  return true;
 }

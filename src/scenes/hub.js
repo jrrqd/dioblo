@@ -21,6 +21,7 @@ import { drawFloor, drawWall, drawPropAt, drawSprite, drawShadow } from '../gfx.
 import { moveWithSlide, pushOut } from '../collision.js';
 import { drawCell, drawFootShadow, FACES, ANIM_TICKS, FRAMES } from '../art.js';
 import { CLASSES } from '../classes.js';
+import { drawSkillIcon, loadSkillArt } from '../painted.js';
 import { SKILLS } from '../skills.js';
 import { SKILL_TEXT } from '../data/skills_text.js';
 import { BLESSINGS, rollBlessings } from '../data/blessings.js';
@@ -229,6 +230,7 @@ export class Hub {
   }
 
   openPanel(id, rng) {
+    if(id==='kitab')loadSkillArt();
     this.audio.play('click');
     this.panel = id;
     this.codexScroll = 0; this.blessingScroll = 0;
@@ -646,7 +648,7 @@ export class Hub {
         const cls = CLASSES[ch.cls];
         const rows = [];
         let y = 60;
-        for (const sid of cls.skills) {
+        for (const [slot,sid] of cls.skills.entries()) {
           const def = SKILLS[sid];
           const t = SKILL_TEXT[sid];
           const rank = ch.skills[sid] || 0;
@@ -660,11 +662,11 @@ export class Hub {
             this.app.persist();
           }, !canLearn);
           rows.push({
-            sid,
+            sid,slot,
             // The name shares the row with the rank and the button, so it is
             // fitted to the gap instead of running underneath them.
-            name: fitText(t.name || def.name, 10, 158),
-            descLines: wrapText(t.desc || '', 8, 190).slice(0, 2),
+            name: fitText(t.name || def.name, 10, 132),
+            descLines: wrapText(t.desc || '', 8, 164).slice(0, 2),
             rank,
             y,
             canLearn,
@@ -821,9 +823,10 @@ export class Hub {
     text(ctx, 'Poin keterampilan: ' + (ch.skillPoints || 0), 82, 42, '#f0d070', { size: 9 });
 
     for (const r of lay.rows || []) {
-      text(ctx, r.name, 86, r.y, r.rank > 0 ? '#cfc4a0' : '#948d7c', { size: 10 });
+      drawSkillIcon(ctx,ch.cls,r.slot,82,r.y,23);
+      text(ctx, r.name, 111, r.y, r.rank > 0 ? '#eee1be' : '#c2b59e', { size: 10 });
       text(ctx, 'P' + r.rank, 250, r.y, '#c8a03c', { size: 9 });
-      textLines(ctx, r.descLines, 86, r.y + 11, '#8a8070', { size: 8, lineHeight: 9 });
+      textLines(ctx, r.descLines, 111, r.y + 11, '#b2a593', { size: 8, lineHeight: 9 });
     }
 
     this.paintButtons(ctx);

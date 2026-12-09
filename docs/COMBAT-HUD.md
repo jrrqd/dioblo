@@ -28,8 +28,10 @@ The Dioblo GitHub release hosts the current four-class recording and the earlier
 
 The Satria, Pemburu and Dukun skill bars, touch buttons and class previews use the same painted medallions. Each row below shows the five active skills in slot order, followed by the class emblem.
 
-![Satria, Pemburu and Dukun spell medallions](../assets/painted/kraton-skills.webp)
+![Satria, Pemburu and Dukun spell medallions](../assets/painted/kraton-skills-v2.webp)
 
 Kawanan Kera is the fifth Pemburu medallion. Its two macaques wear jade sashes and carry bamboo blowpipes. The Canvas and WebGL renderers share the crouch, bound and firing poses.
 
 ![Kawanan Kera companion poses](../assets/painted/kera-companion.webp)
+
+The Pemburu row pairs each spell with its action. Biji Ular shows the poisoned bamboo dart, Lompat Pohon a leaping archer, Jaring Laba-laba a hunting web, and Panah Angin an arrowhead cutting across a wind current. The two macaques on the Kawanan Kera medallion carry the same blowpipe and jade cloth seen on the summoned allies. A small three-pose copy of the companion sheet displays while its full texture loads.

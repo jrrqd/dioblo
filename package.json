@@ -20,7 +20,7 @@
     "perf": "node tools/perf.mjs",
     "test:upgrade": "node tools/upgrade-test.mjs",
     "test:guardians": "node tools/audio-controls-test.mjs && node tools/cast-audio-test.mjs && node tools/boss-fight-test.mjs && node tools/boss-presentation-test.mjs && node tools/boss-playtest.mjs && node tools/creature-pack-test.mjs && node tools/creature-tactics-test.mjs && node tools/creature-playtest.mjs && node tools/creature-routes.mjs && node tools/spacious-dungeon-test.mjs && node tools/motion-test.mjs && node tools/hero-motion-test.mjs && node tools/hero-cast-test.mjs && node tools/hero-standin-test.mjs && node tools/guardian-polish-test.mjs",
-    "test:browser": "node tools/guardian-browser.cjs && node tools/guardian-run-browser.cjs && node tools/landscape-browser.cjs && node tools/pesilat-release.cjs && node tools/journey-browser.cjs && node tools/inventory-browser.cjs",
+    "test:browser": "node tools/guardian-browser.cjs && node tools/guardian-run-browser.cjs && node tools/landscape-browser.cjs && node tools/pesilat-release.cjs && node tools/journey-browser.cjs && node tools/inventory-browser.cjs && node tools/skill-surfaces-browser.cjs",
     "assets": "python3 tools/update-assets.py",
     "test:pesilat": "node tools/pesilat-selection-test.mjs && node tools/pesilat-combat-test.mjs && node tools/pesilat-campaign-test.mjs && node tools/pesilat-hud-test.mjs && node tools/pesilat-sound-test.mjs",
     "test:gallery": "node tools/portrait-gallery-browser.cjs",
