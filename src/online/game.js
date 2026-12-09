@@ -3,13 +3,19 @@ import { CLASSES, makeCharacter } from '../classes.js';
 import { generateFloor } from '../dungeon.js';
 import { Enemy } from '../entities/enemy.js';
 import { Pickup } from '../entities/pickup.js';
-import { warmHero } from '../hero-motion.js';
-import { warmFloor } from '../monster-motion.js';
+import { loadEnvironment, loadProps } from '../painted.js';
 import { W, H } from '../config.js';
 import { placeTirta } from '../tirta.js';
 import { OnlineConnection } from './client.js';
 import { OnlineControls } from './controls.js';
 import { forgetOnlineSession } from './profile.js';
+
+// Visible hero poses and monster motion sheets are requested by their
+// renderers. Load shared scenery sequentially after the first server reply.
+let scenery;
+function warmOnlineScenery() {
+  return scenery ||= loadEnvironment().then(()=>loadProps()).catch(()=>{scenery=null;});
+}
 
 function isolatedApp(app,hero) {
   // Game consumes an ordinary character for its renderer. Define an own
@@ -51,7 +57,7 @@ export class OnlineGame extends Game {
     const initial=session.snapshot;
     const hero=initial.players.find(p=>p.id===session.id);
     if(!hero)throw Error('Hero missing from join response');
-    super(isolatedApp(app,hero),{depth:initial.depth,seed:initial.seed});
+    super(isolatedApp(app,hero),{depth:initial.depth,seed:initial.seed,online:true});
     this.host=app;this.session=session;this.lastTick=-1;
     this.peers=new Map();this.mobs=new Map();this.drops=new Map();
     this.lastEvent=initial.events?.at(-1)?.id||0;
@@ -63,8 +69,8 @@ export class OnlineGame extends Game {
       if(this.closed)return;
       if(s==='expired')forgetOnlineSession(session.token);
       this.controls.connection(s);
+      if(s==='connected')void warmOnlineScenery();
     });
-    void app.assetsLoaded;
   }
   spawnFloor() {
     // Geometry is deterministic. Populations, inventory, death and XP are
@@ -92,13 +98,11 @@ export class OnlineGame extends Game {
     this.char.level=own.level;this.char.gold=own.gold;this.char.xp=own.xp;
     this.tirtaSpent=!!own.springUsed;
     this.allies=syncList(s.players.filter(p=>p.id!==own.id&&!p.away),this.peers,p=>{
-      warmHero(p.cls,p.gender);
       return {id:p.id,kind:p.cls,char:{cls:p.cls,gender:p.gender}};
     },(a,p)=>{a.name=p.name;position(a,p,snap);});
     this.enemies=syncList(s.enemies,this.mobs,
       e=>new Enemy(this,{type:e.type,x:e.x,y:e.y,lord:e.boss,champion:e.champion}),
       (a,e)=>position(a,e,snap));
-    if(snap)warmFloor(this.enemies.filter(e=>e.isBoss||Math.hypot(e.x-own.x,e.y-own.y)<10));
     this.pickups=syncList(s.loot,this.drops,
       o=>new Pickup(this,{...o,item:o.base?{base:o.base,rarity:o.rarity,affixes:[]}:null}),()=>{});
     if(snap){this.cam.x=own.x;this.cam.y=own.y;}
@@ -146,7 +150,7 @@ export class OnlineGame extends Game {
   }
   onVisibility() {
     if(!this.connection)return;
-    this.connection.motion={...this.connection.motion,dx:0,dy:0,attack:false};
+    this.connection.setMotion({...this.connection.motion,dx:0,dy:0,attack:false});
     this.connection.queue.length=0;
   }
   update(input) {
@@ -161,7 +165,7 @@ export class OnlineGame extends Game {
       if(ml>.15){ax=mx/ml;ay=my/ml;}
     }
     const enabled=!this.player.dead&&!this.showMap&&!this.host.orientationPaused;
-    this.connection.motion={depth:this.depth,dx:enabled?dx/len:0,dy:enabled?dy/len:0,aimX:ax,aimY:ay,attack:enabled&&input.isDown('attack')};
+    this.connection.setMotion({depth:this.depth,dx:enabled?dx/len:0,dy:enabled?dy/len:0,aimX:ax,aimY:ay,attack:enabled&&input.isDown('attack')});
     if(input.pressed('attack'))this.act({attack:true});
     if(input.pressed('dash'))this.act({dash:true});
     if(input.pressed('interact'))this.act({interact:true});

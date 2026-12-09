@@ -88,9 +88,11 @@ export class Game {
     this._scratch = { x: 0, y: 0 };
     this._scratch2 = { x: 0, y: 0 };
 
-    if(!app.practiceId)this.rewardReady=warmRewards();
-    warmHeroCastArt(this.char.cls);
-    this.heroReady=warmHero(this.char.cls,this.char.gender);
+    if(!payload.online) {
+      if(!app.practiceId)this.rewardReady=warmRewards();
+      warmHeroCastArt(this.char.cls);
+      this.heroReady=warmHero(this.char.cls,this.char.gender);
+    }
     this.player = new Player(this, this.char);
     if(!app.practiceId && this.char.hasSavedVitals) {
       if(Number.isFinite(this.char.hp))this.player.hp=clamp(this.char.hp,1,this.player.stats.maxHp);
