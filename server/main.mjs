@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {wireSnapshot,discardWireHistory} from './wire.mjs';
 import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {existsSync,mkdirSync,openSync,closeSync,fsyncSync,readFileSync,renameSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
@@ -44,6 +45,17 @@ function input(body){
   m.depth=body.depth;m.skill=body.skill;m.potion=body.potion;
   return m;
 }
+function wireAck(params,query=false){
+  const out={};
+  for(const key of ['sinceCursor','sinceDepth','sinceTick','sinceEvent']){
+    const raw=query?params.get(key):params[key];
+    if(raw===null || raw===undefined)continue;
+    const n=query && /^\d{1,16}$/.test(raw)?Number(raw):raw;
+    if(!Number.isSafeInteger(n)||n<0)reject(400,'Invalid snapshot cursor');
+    out[key]=n;
+  }
+  return out;
+}
 export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=false,allowPrivateRooms=false}={}){
   const rooms=new Map(),identities=new Map(),limits=new Map();
   let secret=randomBytes(32).toString('hex'),changed=false,updates=0,lastSave=now();
@@ -79,12 +91,14 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
         p.away=true;p.actions={};p.dx=p.dy=0;
         r.players.splice(i,1);r.fields.delete(p.id);r.parked.push(p);changed=true;
       }
+      if(!r.players.length){discardWireHistory(r);r.contactIndex=null;}
     }
   }
   function advance(){
     const t=now();
     if(++updates%HZ===0)cleanup(t);
     for(const r of rooms.values()){
+      if(!r.players.length)continue;
       const before=r.tick,oldDepth=r.depth,dead=r.players.filter(p=>p.dead).length,wards=r.players.filter(p=>p.warded).length;
       step(r,t);
       if(r.tick!==before)changed=true;
@@ -113,9 +127,11 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
   }
   const server=http.createServer({maxHeaderSize:8192,requestTimeout:8000,headersTimeout:5000},async(req,res)=>{
     function reply(status,data){
+      const body=JSON.stringify(data);
       res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
+        'Content-Length':Buffer.byteLength(body),
         'X-Content-Type-Options':'nosniff',...(status===429?{'Retry-After':'2'}:{})});
-      res.end(JSON.stringify(data));
+      res.end(body);
     }
     try{
       const url=new URL(req.url,'http://localhost'),endpoint=url.pathname;
@@ -188,13 +204,20 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
       if(leaving){if(!p.left){p.left=true;p.dx=p.dy=0;p.actions={};changed=true;}return reply(200,{left:true});}
       if(p.left)reject(409,'Rejoin first');
       if((p.away || t-p.lastSeen>GRACE_MS) && !p.dead && r.players.filter(q=>q!==p&&!q.dead && t-q.lastSeen<=GRACE_MS).length>=CAPACITY)reject(409,'Room full');
-      if(reading){activate(r,p,t);return reply(200,snapshot(r,t,p));}
-      const m=input(body);activate(r,p,t);
-      if(m.depth!==undefined && m.depth!==r.depth){p.lastSeq=Math.max(p.lastSeq,m.seq);changed=true;return reply(200,{seq:p.lastSeq});}
+      if(reading){
+        activate(r,p,t);
+        return reply(200,url.searchParams.get('wire')==='1'?
+          wireSnapshot(r,t,p,wireAck(url.searchParams,true)):snapshot(r,t,p));
+      }
+      const m=input(body);
+      const ack=body.sync===true && body.wire===1?wireAck(body):null;
+      const result=()=>ack?{seq:p.lastSeq,snapshot:wireSnapshot(r,t,p,ack)}:{seq:p.lastSeq};
+      activate(r,p,t);
+      if(m.depth!==undefined && m.depth!==r.depth){p.lastSeq=Math.max(p.lastSeq,m.seq);changed=true;return reply(200,result());}
       const ward=p.warded;
       applyInput(p,m,t);changed=true;
       if(ward && !p.warded)save();
-      return reply(200,{seq:p.lastSeq});
+      return reply(200,result());
     }catch(err){
       if(!err.status)console.error('Multiplayer request failed',err.message);
       if(!res.headersSent)reply(err.status||500,{error:err.status?err.message:'Server error'});

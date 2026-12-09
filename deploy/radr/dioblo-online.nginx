@@ -12,7 +12,7 @@ location ^~ /gameradr/dioblo/api/multi/ {
     proxy_cache off;
     gzip on;
     gzip_types application/json;
-    gzip_min_length 4096;
+    gzip_min_length 1024;
     gzip_comp_level 2;
     access_log off;
 }

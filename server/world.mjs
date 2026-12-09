@@ -94,11 +94,61 @@ function event(r,kind,at,details={}){
   r.events.push({id:++r.serial,tick:r.tick,kind,x:at.x,y:at.y,...details});
   if(r.events.length>100)r.events.shift();
 }
+// Three-tile bins keep each collision query local. Rebuild live positions
+// once per simulation step and relocate bodies as soon as they cross a bin,
+// so a later actor sees knockback, dashes and moving teammates immediately.
+const CELL=3;
+function contactBins(r){
+  const cols=Math.ceil(r.floor.w/CELL),rows=Math.ceil(r.floor.h/CELL);
+  let index=r.contactIndex;
+  if(!index || index.floor!==r.floor || index.scenery!==r.scenery){
+    index=r.contactIndex={floor:r.floor,scenery:r.scenery,cols,rows,
+      fixed:new Array(cols*rows),live:new Array(cols*rows),occupied:[],nearby:[]};
+    for(const body of r.scenery){
+      const key=Math.floor(body.y/CELL)*cols+Math.floor(body.x/CELL);
+      (index.fixed[key]||=[]).push(body);
+    }
+  }
+  for(const bucket of index.occupied)bucket.length=0;
+  index.occupied.length=0;
+  function add(body){
+    if(body.dead || body.away)return;
+    const key=Math.floor(body.y/CELL)*cols+Math.floor(body.x/CELL);
+    const bucket=index.live[key]||=[];
+    if(!bucket.length)index.occupied.push(bucket);
+    bucket.push(body);
+  }
+  r.players.forEach(add);r.enemies.forEach(add);
+  return index;
+}
 function move(r,a,dx,dy){
-  const margin=Math.hypot(dx,dy)+1,near=o=>o!==a && !o.dead && !o.away &&
-    Math.abs(o.x-a.x)<margin && Math.abs(o.y-a.y)<margin;
-  const bodies=[...r.scenery.filter(near),...r.players.filter(p=>!p.warded && near(p)),...r.enemies.filter(near)];
-  moveWithSlide(r.solid,a,dx,dy,a.radius,bodies);
+  const index=r.contactIndex,margin=Math.hypot(dx,dy)+1;
+  const startX=Math.floor(a.x/CELL),startY=Math.floor(a.y/CELL);
+  const minX=Math.max(0,Math.floor((a.x-margin)/CELL));
+  const maxX=Math.min(index.cols-1,Math.floor((a.x+margin)/CELL));
+  const minY=Math.max(0,Math.floor((a.y-margin)/CELL));
+  const maxY=Math.min(index.rows-1,Math.floor((a.y+margin)/CELL));
+  const nearby=index.nearby;nearby.length=0;
+  for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
+    const key=y*index.cols+x;
+    for(let type=0;type<2;type++){
+      const bucket=type?index.live[key]:index.fixed[key];
+      if(!bucket)continue;
+      for(const body of bucket)if(body!==a && !body.dead && !body.warded && Math.abs(body.x-a.x)<margin &&
+        Math.abs(body.y-a.y)<margin)nearby.push(body);
+    }
+  }
+  moveWithSlide(r.solid,a,dx,dy,a.radius,nearby);
+  relocate(index,a,startY*index.cols+startX);
+}
+function relocate(index,body,old){
+  const key=Math.floor(body.y/CELL)*index.cols+Math.floor(body.x/CELL);
+  if(old===key)return;
+  const from=index.live[old],at=from?.indexOf(body)??-1;
+  if(at>=0)from.splice(at,1);
+  const to=index.live[key]||=[];
+  if(!to.length)index.occupied.push(to);
+  to.push(body);
 }
 function clear(r,a,b){return firstWallFraction(r.floor,a.x,a.y,b.x,b.y)===Infinity;}
 function gain(r,p,xp){
@@ -248,18 +298,24 @@ function heroTurn(r,p,now){
     !r.enemies.some(e=>e.boss&&!e.dead);
 }
 function disperseCamper(r,e,heroes){
-  if(e.dead || Math.hypot(e.x-r.floor.entrance.x-.5,e.y-r.floor.entrance.y-.5)>4)return;
+  if(e.dead || (e.x-r.floor.entrance.x-.5)**2+(e.y-r.floor.entrance.y-.5)**2>16)return;
   const home=r.floor.monsters?.[Number(e.id.slice(1))];
   if(!home)return;
   const dest={x:home.x+.5,y:home.y+.5};
   if(heroes.some(p=>!p.dead && (distance(p,e)<10 || distance(p,dest)<10)))return;
+  const bins=r.contactIndex?.floor===r.floor?r.contactIndex:null;
+  const old=bins?Math.floor(e.y/CELL)*bins.cols+Math.floor(e.x/CELL):0;
   e.x=dest.x;e.y=dest.y;e.wind=0;e.target=null;e.anim='idle';
   pushOut(r.solid,e,e.radius,[...r.scenery,...r.enemies]);
+  if(bins)relocate(bins,e,old);
 }
 function enemyTurn(r,e,heroes){
   const def=MONSTERS[e.type];
-  let p,near=10;
-  for(const h of heroes){const d=distance(e,h);if(!h.dead && d<near){p=h;near=d;}}
+  let p,nearestSq=100;
+  for(const h of heroes){
+    const d=(e.x-h.x)**2+(e.y-h.y)**2;
+    if(!h.dead && d<nearestSq){p=h;nearestSq=d;}
+  }
   if(!p){e.anim='idle';e.wind=0;disperseCamper(r,e,heroes);return;}
   if(e.wind){
     if(r.tick<e.wind)return;
@@ -272,7 +328,7 @@ function enemyTurn(r,e,heroes){
     return;
   }
   const sight=clear(r,e,p);
-  if(near<=def.attack.range+.12 && sight){
+  if(nearestSq<=(def.attack.range+.12)**2 && sight){
     e.anim='idle';
     if(e.cd<=r.tick){
       e.anim='attack';e.wind=r.tick+Math.max(3,Math.ceil((def.attack.windup||.35)*HZ));
@@ -300,6 +356,7 @@ export function step(r,now=Date.now()){
   for(const p of r.players)p.away=now-p.lastSeen>GRACE_MS;
   if(!active.length)return;
   r.tick++;
+  contactBins(r);
   let descend=false;
   for(const p of active)if(heroTurn(r,p,now))descend=true;
   if(descend){

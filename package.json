@@ -26,6 +26,6 @@
     "test:gallery": "node tools/portrait-gallery-browser.cjs",
     "test:expedition": "node tools/floor-journey-test.mjs && node tools/projectile-path-test.mjs && node tools/reward-progression-test.mjs && node tools/scenery-route-test.mjs && node tools/actor-collision-test.mjs && node tools/hub-contact-test.mjs && node tools/release-surfaces-test.mjs",
     "serve:online": "node tools/serve-online.mjs",
-    "test:online": "node server/test.mjs && node tools/online-transport-test.mjs"
+    "test:online": "node server/test.mjs && node server/wire-test.mjs && node tools/online-transport-test.mjs"
   }
 }

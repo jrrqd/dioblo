@@ -46,10 +46,25 @@ try{
   const waiting=service.rooms.get('nusantara').players[0];
   for(let i=0;i<240;i++){now+=50;service.advance();}
   assert.ok(waiting.warded);assert.equal(waiting.hp,waiting.maxHp);
+  const firstWire=(await api('state?room=nusantara&wire=1',null,a.token)).data;
+  const lastEvent=firstWire.events.at(-1).id;
+  const ack={sinceTick:firstWire.tick,sinceDepth:firstWire.depth,sinceCursor:firstWire.cursor,sinceEvent:lastEvent};
+  assert.equal((await api('state?wire=1&sinceCursor=oops',null,a.token)).status,400);
+  const invalid=await api('input',{...idle,seq:3,sync:true,wire:1,sinceCursor:-1},a.token);
+  assert.equal(invalid.status,400);
   const command={room:'nusantara',seq:10,dx:1,dy:0,aimX:1,aimY:0};
   assert.equal((await api('input',{...command,dx:99},a.token)).status,400);
   assert.equal((await api('input',{...command,skill:42},a.token)).status,400);
-  assert.equal((await api('input',{...command,x:900,hp:100000},a.token)).data.seq,10);
+  const synced=await api('input',{...command,x:900,hp:100000,sync:true,wire:1,...ack},a.token);
+  assert.equal(synced.data.seq,10);
+  const delta=synced.data.snapshot;
+  assert.equal(delta.baseCursor,firstWire.cursor);assert.equal(delta.delta,true);
+  assert.equal(delta.tick,firstWire.tick);assert.ok(delta.cursor>firstWire.cursor);
+  assert.equal(delta.players.find(row=>row.id===a.id).warded,false);
+  assert.deepEqual(delta.events,[]);assert.deepEqual(delta.enemies,[]);
+  const stale=(await api('state?wire=1&sinceTick=0&sinceDepth=1&sinceCursor=1',null,a.token)).data;
+  assert.equal(stale.delta,undefined);assert.ok(stale.enemies.length);
+  assert.deepEqual((await api('input',{...command},a.token)).data,{seq:10});
   assert.equal((await api('input',{...command,seq:8,dx:-1},a.token)).data.seq,10);
   const r=service.rooms.get('nusantara'),p=r.players[0];
   const ox=p.x,oy=p.y;
@@ -168,6 +183,9 @@ try{
   press(archer,{});
   assert.equal(killer.wind,0);assert.equal(killer.hp,3);
   assert.ok(Math.hypot(killer.x-monsterHome.x-.5,killer.y-monsterHome.y-.5)<1);
+  const bins=arena.contactIndex,key=Math.floor(killer.y/3)*bins.cols+Math.floor(killer.x/3);
+  assert.ok(bins.live[key].includes(killer));
+  assert.equal(bins.live.flat().filter(e=>e===killer).length,1);
   assert.equal(archer.warded,true);
   press(archer,{dx:-.01});
   assert.equal(archer.warded,false);
@@ -177,6 +195,19 @@ try{
   assert.ok(archer.dead);assert.equal(archer.hp,0);
   const restored=restoreRoom(packRoom(arena));assert.ok(restored.players[0].dead);
   const at=restored.players[0].x;press(archer,{dash:true});assert.equal(archer.x,at);
+  const crossing=roomWorld('crossing',771);
+  const guard=createPlayer(crossing,{name:'Gate',cls:'satria'},now);
+  const dasher=createPlayer(crossing,{name:'Feet',cls:'satria'},now);
+  crossing.floor={w:18,h:14,tiles:new Uint8Array(18*14).fill(FLOOR),entrance:{x:3,y:6},stairs:{x:12,y:10}};
+  crossing.solid=()=>false;crossing.scenery=[];crossing.enemies=[];crossing.loot=[];crossing.spring=null;
+  guard.x=6.01;guard.y=4.5;dasher.x=5.17;dasher.y=4.5;
+  applyInput(guard,{seq:1,dx:0,dy:0,aimX:1,aimY:0,attack:true},now);
+  applyInput(dasher,{seq:1,dx:0,dy:0,aimX:1,aimY:0,dash:true},now);
+  step(crossing,now+50);
+  assert.equal(guard.warded,false);
+  assert.ok(Math.abs(guard.x-dasher.x-guard.radius-dasher.radius)<1e-5,
+    'same-tick attack-only ward release blocks a dash across a bin boundary');
+  console.log('Passed coalesced HTTP sync, immutable same-tick cursors, stale fallback and live collision-bin updates.');
   console.log('Passed shared attacks, wall cover, skill unlocks and cooldowns, XP, loot ownership, spring, party descent, offline combat grace and persistent permadeath.');
 }finally{
   if(service)await service.close();

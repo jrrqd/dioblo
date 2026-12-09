@@ -7,6 +7,12 @@ function element(tag,className,label) {
   const e=document.createElement(tag);e.className=className;
   if(label)e.textContent=label;return e;
 }
+function textIfChanged(node,value) {
+  if(node.textContent!==value)node.textContent=value;
+}
+function disabledIfChanged(node,value) {
+  if(node.disabled!==value)node.disabled=value;
+}
 export class OnlineControls {
   constructor(game) {
     this.game=game;this.en=game.app.data.settings.language==='en';
@@ -26,7 +32,7 @@ export class OnlineControls {
     this.map.onclick=()=>game.toggleMap();this.map.setAttribute('aria-pressed','false');
     head.append(this.party,this.status,this.map,exit);this.root.append(head,bar);
     this.actions=element('div','online-actions');this.root.append(this.actions);
-    this.skillButtons=[];this.skillTimes=[];
+    this.skillButtons=[];this.skillTimes=[];this.skillLabels=[];this.rosterRows=[];
     const button=(label,key,handler,held=false)=>{
       const b=element('button','online-action',label);
       b.type='button';b.setAttribute('aria-label',label+' ('+key+')');b.title=label+' · '+key;
@@ -38,7 +44,8 @@ export class OnlineControls {
       this.actions.append(b);return b;
     };
     for (const [i,id] of CLASSES[game.char.cls].skills.entries()) {
-      const b=button(t(SKILLS[id].name),'ZXCVB'[i],()=>game.act({skill:i}));
+      const label=t(SKILLS[id].name);this.skillLabels.push(label);
+      const b=button(label,'ZXCVB'[i],()=>game.act({skill:i}));
       b.textContent='';b.classList.add('online-skill');
       const icon=element('span','online-skill-art');setSkillTile(icon,game.char.cls,i);
       const time=element('b','online-skill-time');this.skillTimes.push(time);
@@ -55,32 +62,44 @@ export class OnlineControls {
   }
   refresh(s,hero) {
     const en=this.en,players=s.players;
-    this.summary.textContent=s.room+' · '+players.filter(p=>p.online).length+' '+(en?'online':'daring');
-    this.roster.replaceChildren(...players.map(p=>element('div','',p.name+' · '+p.cls+' · Lv '+p.level+(p.dead?' ('+(en?'fallen':'gugur')+')':p.online?'':' ('+(en?'away':'jauh')+')'))));
+    let online=0;
+    for(let i=0;i<players.length;i++){
+      const p=players[i];
+      if(p.online)online++;
+      let row=this.rosterRows[i];
+      if(!row){row=element('div','');this.rosterRows.push(row);this.roster.appendChild(row);}
+      textIfChanged(row,p.name+' · '+p.cls+' · Lv '+p.level+(p.dead?' ('+(en?'fallen':'gugur')+')':p.online?'':' ('+(en?'away':'jauh')+')'));
+    }
+    while(this.rosterRows.length>players.length)this.rosterRows.pop().remove();
+    textIfChanged(this.summary,s.room+' · '+online+' '+(en?'online':'daring'));
     const equipment=Object.values(hero.equipped||{}).filter(Boolean).join(' · ');
-    this.gear.textContent='XP '+hero.xp+'/'+hero.xpNext+' · '+hero.kills+' '+(en?'kills':'kalah')+(equipment?' · '+equipment:'');
-    this.vitals.textContent=(en?'Floor ':'Lantai ')+s.depth+' · Lv '+hero.level+' · XP '+hero.xp+'/'+hero.xpNext+' · '+hero.hp+'/'+hero.maxHp+' HP · '+hero.mana+'/'+hero.maxMana+' '+(en?'spirit':'roh')+' · '+hero.gold+' '+(en?'gold':'koin');
-    this.hp.max=hero.maxHp;this.hp.value=hero.hp;this.mana.max=hero.maxMana;this.mana.value=hero.mana;
+    textIfChanged(this.gear,'XP '+hero.xp+'/'+hero.xpNext+' · '+hero.kills+' '+(en?'kills':'kalah')+(equipment?' · '+equipment:''));
+    textIfChanged(this.vitals,(en?'Floor ':'Lantai ')+s.depth+' · Lv '+hero.level+' · XP '+hero.xp+'/'+hero.xpNext+' · '+hero.hp+'/'+hero.maxHp+' HP · '+hero.mana+'/'+hero.maxMana+' '+(en?'spirit':'roh')+' · '+hero.gold+' '+(en?'gold':'koin'));
+    if(this.hp.max!==hero.maxHp)this.hp.max=hero.maxHp;
+    if(this.hp.value!==hero.hp)this.hp.value=hero.hp;
+    if(this.mana.max!==hero.maxMana)this.mana.max=hero.maxMana;
+    if(this.mana.value!==hero.mana)this.mana.value=hero.mana;
     for(const [i,b] of this.skillButtons.entries()) {
       const skill=hero.skills?.[i];if(!skill)continue;
       const locked=hero.level<skill.unlockAt,cooldown=Math.max(0,(skill.readyAt-s.tick)/20);
-      const label=t(SKILLS[CLASSES[hero.cls].skills[i]].name);
+      const label=this.skillLabels[i];
       const badge=locked?'Lv '+skill.unlockAt:cooldown?Math.ceil(cooldown)+'s':'';
-      this.skillTimes[i].textContent=badge;
-      b.disabled=hero.dead||locked||hero.mana<skill.mana||cooldown>0;
-      b.title=label+' · '+(badge||'ZXCVB'[i]);
-      b.setAttribute('aria-label',b.title);
+      textIfChanged(this.skillTimes[i],badge);
+      disabledIfChanged(b,Boolean(hero.dead||locked||hero.mana<skill.mana||cooldown>0));
+      const title=label+' · '+(badge||'ZXCVB'[i]);
+      if(b.title!==title){b.title=title;b.setAttribute('aria-label',title);}
     }
-    this.heal.disabled=hero.dead || hero.potions?.obat===0;
-    this.drink.disabled=hero.dead || hero.potions?.bai===0;
-    this.actions.hidden=hero.dead||this.game.showMap;
+    disabledIfChanged(this.heal,Boolean(hero.dead || hero.potions?.obat===0));
+    disabledIfChanged(this.drink,Boolean(hero.dead || hero.potions?.bai===0));
+    const hide=Boolean(hero.dead||this.game.showMap);
+    if(this.actions.hidden!==hide)this.actions.hidden=hide;
     let notice='';
     if(hero.dead)notice=en?'Your hero has fallen. Leave the room to choose a new hero.':'Pahlawanmu gugur. Keluar untuk memilih pahlawan baru.';
     else if(hero.warded)notice=en?'The entrance protects you until you move or act.':'Gerbang melindungimu sampai kamu bergerak atau bertindak.';
     if(this.notice.textContent!==notice)this.notice.textContent=notice;
   }
   connection(status){
-    this.status.textContent=status==='retry'?(this.en?'Reconnecting…':'Menyambung kembali…'):status==='expired'?(this.en?'Session ended':'Sesi berakhir'):'';
+    textIfChanged(this.status,status==='retry'?(this.en?'Reconnecting…':'Menyambung kembali…'):status==='expired'?(this.en?'Session ended':'Sesi berakhir'):'');
     if(status==='expired')this.actions.hidden=true;
   }
   dispose(){this.root.remove();}

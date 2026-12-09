@@ -19,6 +19,23 @@ All four classes can retreat or strafe with WASD while aiming basic attacks and 
 | Floor map | M or Tab | Tap Peta / Map |
 | Exit the room | Escape from the world | Tap Keluar ruang / Leave room |
 
-The client polls snapshots serially. Input requests have monotonically increasing sequence numbers. Retrying a timed-out action uses the same sequence number. Each new join retains a creation key through network retries. An immediate resume waits for a pending explicit leave request for the same token.
+During movement or combat, each input request also retrieves a world frame. The sender targets 105 ms between request starts. Idle heroes request state roughly every 110 ms and send an input only when intent changes. Stationary turns accumulate against the last submitted heading and are coalesced at 160 ms intervals. A separate state request recovers from stalled input replies. Old servers that return only a sequence acknowledgement continue to work with polling.
+
+The join frame is complete. Subsequent frames carry partial player, enemy and loot records relative to a numbered, immutable baseline. The client retains unchanged rows, applies removals by entity ID and requests a full frame if it cannot reconstruct a valid baseline. It ignores out-of-order frames and keeps the most recent 100 events locally. Retried actions retain their sequence and aim. New movement can replace obsolete steering. Session resume waits for a pending leave operation for the same token.
 
 Run `node tools/online-play-browser.cjs` with Playwright on the module path and a local Dioblo frontend at `BASE_URL` (default `http://127.0.0.1:8931/`). The harness starts a real isolated HTTP room using temporary storage. Two independent browser contexts verify rendered peers across both backends, keyboard movement, a painted skill's cooldown, a touch attack, floor change, a death, leave/resume, map and XP display, and isolation of the single-player save.
+
+## Transport benchmark
+
+Run `node tools/online-transport-benchmark.mjs` from the game checkout. Set `RTT_MS=80 ROOM_PLAYERS=8` for the larger room. To compare a previous client with the same server and fixture, supply its module path in `CLIENT_MODULE`. Each trial counts requests and uncompressed JSON request/response bodies across three 2.5-second phases. One client idles, walks, then attacks and casts; the other heroes populate the shared room. HTTP headers, TLS and proxy compression are excluded.
+
+| Injected RTT and room | Client | Requests | JSON bytes | Distinct server ticks per second |
+| --- | --- | ---: | ---: | ---: |
+| 40 ms, two heroes | Previous | 106 | 362,119 | 6.9* |
+| 40 ms, two heroes | Combined requests and deltas | 72 | 45,258 | 9.5 |
+| 80 ms, eight heroes | Previous | 83 | 462,940 | 5.3 |
+| 80 ms, eight heroes | Combined requests and deltas | 72 | 53,522 | 9.2 |
+
+*The first two-hero baseline measured snapshot callbacks rather than unique tick IDs. Each callback came from a serial full-state request.
+
+`node tools/online-transport-test.mjs` covers stalled idle requests, lost acknowledgements, exact action retries, row reconstruction, stale baselines, stationary aim and waking an idle sender.

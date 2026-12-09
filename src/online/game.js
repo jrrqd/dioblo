@@ -41,15 +41,16 @@ function advance(actor) {
   if(actor.anim==='walk')actor.stride=(actor.stride||0)+.13;
   if(actor.dead)actor.deadT=(actor.deadT||0)+1;
 }
-function syncList(rows,map,create,update) {
-  const present=new Set();const actors=[];
+function syncList(rows,map,actors,revision,create,update,skip) {
+  let count=0;
   for(const row of rows){
-    present.add(row.id);let actor=map.get(row.id);
+    if(skip?.(row))continue;
+    let actor=map.get(row.id);
     if(!actor){actor=create(row);map.set(row.id,actor);}
-    update(actor,row);actors.push(actor);
+    actor.seenRevision=revision;update(actor,row);actors[count++]=actor;
   }
-  for(const key of map.keys())if(!present.has(key))map.delete(key);
-  return actors;
+  actors.length=count;
+  for(const [key,actor] of map)if(actor.seenRevision!==revision)map.delete(key);
 }
 
 export class OnlineGame extends Game {
@@ -58,7 +59,7 @@ export class OnlineGame extends Game {
     const hero=initial.players.find(p=>p.id===session.id);
     if(!hero)throw Error('Hero missing from join response');
     super(isolatedApp(app,hero),{depth:initial.depth,seed:initial.seed,online:true});
-    this.host=app;this.session=session;this.lastTick=-1;
+    this.host=app;this.session=session;this.lastTick=-1;this.viewRevision=0;
     this.peers=new Map();this.mobs=new Map();this.drops=new Map();
     this.lastEvent=initial.events?.at(-1)?.id||0;
     this.controls=new OnlineControls(this);
@@ -97,13 +98,14 @@ export class OnlineGame extends Game {
     this.player.mana=own.mana;this.player.stats.maxHp=own.maxHp;this.player.stats.maxMana=own.maxMana;
     this.char.level=own.level;this.char.gold=own.gold;this.char.xp=own.xp;
     this.tirtaSpent=!!own.springUsed;
-    this.allies=syncList(s.players.filter(p=>p.id!==own.id&&!p.away),this.peers,p=>{
+    const revision=++this.viewRevision;
+    syncList(s.players,this.peers,this.allies,revision,p=>{
       return {id:p.id,kind:p.cls,char:{cls:p.cls,gender:p.gender}};
-    },(a,p)=>{a.name=p.name;position(a,p,snap);});
-    this.enemies=syncList(s.enemies,this.mobs,
+    },(a,p)=>{a.name=p.name;position(a,p,snap);},p=>p.id===own.id||p.away);
+    syncList(s.enemies,this.mobs,this.enemies,revision,
       e=>new Enemy(this,{type:e.type,x:e.x,y:e.y,lord:e.boss,champion:e.champion}),
       (a,e)=>position(a,e,snap));
-    this.pickups=syncList(s.loot,this.drops,
+    syncList(s.loot,this.drops,this.pickups,revision,
       o=>new Pickup(this,{...o,item:o.base?{base:o.base,rarity:o.rarity,affixes:[]}:null}),()=>{});
     if(snap){this.cam.x=own.x;this.cam.y=own.y;}
     for(const event of s.events||[])if(event.id>this.lastEvent) {
@@ -187,12 +189,18 @@ export class OnlineGame extends Game {
     if(this.showMap){this.drawBigMap(ctx);return;}
     const scale=this.cam.canvasScale||1;
     ctx.save();ctx.font='600 7px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='bottom';
-    for(const actor of [this.player,...this.allies]) {
-      const p=this.cam.project(actor.x,actor.y);
+    const point=this._scratch || (this._scratch={});
+    for(let i=-1;i<this.allies.length;i++) {
+      const actor=i<0?this.player:this.allies[i];
+      const p=this.cam.project(actor.x,actor.y,point);
       const x=W/2+(p.x-W/2)*scale,y=H/2+(p.y-H/2-32*this.cam.zoom)*scale;
       if(x<0||x>W||y<2||y>H)continue;
       const name=actor===this.player?this.own.name:actor.name;
-      const w=Math.max(16,ctx.measureText(name).width+6);
+      if(actor.plateName!==name || actor.plateWidth===undefined){
+        actor.plateName=name;
+        actor.plateWidth=Math.max(16,ctx.measureText(name).width+6);
+      }
+      const w=actor.plateWidth;
       ctx.fillStyle='#130e0ddd';ctx.fillRect(x-w/2,y-8,w,10);
       ctx.fillStyle=actor===this.player?'#ffda91':'#b6e0cf';ctx.fillText(name,x,y);
       ctx.fillStyle='#6c3930';ctx.fillRect(x-w/2,y+1,w,1);
