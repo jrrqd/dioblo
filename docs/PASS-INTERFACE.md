@@ -47,3 +47,7 @@ Four integration browser suites also passed on the local release server:
 | `guardian-run-browser.cjs` | The Six Guardians book fit 16 layout combinations. Touch launch, return to the book and campaign storage isolation passed. |
 | `pesilat-release.cjs` | Eight hero appearances rendered in the hub and dungeon. Six guardian handovers, legacy migration, gallery access and isolated captures passed. |
 | `portrait-gallery-browser.cjs` | Eight portrait controls and keyboard focus return passed at 1280 × 720, 667 × 375 and 390 × 844. |
+
+## Spell artwork consistency
+
+The class chooser, Kitab trainer, combat HUD, touch controls, spellbook and public portrait gallery use the same skill-to-art mapping. `tools/skill-surfaces-browser.cjs` passed 140 browser checks across the four classes, including the fifth Pemburu skill, Kawanan Kera. The checks compare the rendered image and atlas coordinates for each skill.
