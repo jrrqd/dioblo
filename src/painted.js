@@ -34,6 +34,13 @@ function fetchImage(file, decode=false) {
     img.src=new URL('../assets/painted/'+file,import.meta.url).href;
   });
 }
+let lobbySheet=null, lobbyLoad=null;
+export function loadLobbyIdles() {
+  if(lobbySheet)return Promise.resolve(lobbySheet);
+  return lobbyLoad ||= fetchImage('kraton-idles.webp',true).then(image=>{
+    lobbySheet=image;lobbyLoad=null;return image;
+  });
+}
 export async function loadCast() {
   const results=await Promise.all(packs.map(async pack=>{
     const img=await fetchImage(pack.file,pack.ids[0]==='kera');if(img)extraSheets.set(pack.file,img);return !!img;
@@ -59,6 +66,11 @@ export async function loadAllAssets() {
 }
 const actorFrameCache = new Map();
 export function paintedFrame(id,state,frame,flip=false,face=null,size=null,actor=null) {
+  if(lobbySheet && actor?.idleRow!=null){
+    const cell=lobbySheet.width/16, height=size||34;
+    return {sheet:lobbySheet,sourceX:frame*cell,sourceY:actor.idleRow*cell,sw:cell,sh:cell,
+      dw:height,dh:height,pivot:.98,pivotX:.5,bob:0,mirror:false,motion:true};
+  }
   if(Object.hasOwn(heroColumns,id)) {
     if(!size) {
       const active=heroFrame(id,state,frame,face,actor);

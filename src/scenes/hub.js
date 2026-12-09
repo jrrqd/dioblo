@@ -21,7 +21,7 @@ import { drawFloor, drawWall, drawPropAt, drawSprite, drawShadow } from '../gfx.
 import { moveWithSlide } from '../collision.js';
 import { drawCell, drawFootShadow, FACES, ANIM_TICKS, FRAMES } from '../art.js';
 import { CLASSES } from '../classes.js';
-import { drawSkillIcon, loadSkillArt } from '../painted.js';
+import { drawSkillIcon, loadSkillArt, loadLobbyIdles } from '../painted.js';
 import { SKILLS } from '../skills.js';
 import { SKILL_TEXT } from '../data/skills_text.js';
 import { BLESSINGS, rollBlessings } from '../data/blessings.js';
@@ -79,7 +79,8 @@ export function buildHub() {
     // Two jambs leave the central archway open.
     {x:gx-.58,y:gy+.58,radius:.23}, {x:gx+.58,y:gy-.58,radius:.23},
   ];
-  return { w, h, tiles, pillars, torches, stairs, bodies };
+  const stations=STATIONS.map((s,idleRow)=>({...s,idleRow,frame:0}));
+  return { w, h, tiles, pillars, torches, stairs, bodies, stations };
 }
 
 export class Hub {
@@ -92,6 +93,7 @@ export class Hub {
     }
     this.char = app.character;
     this.hub = buildHub();
+    loadLobbyIdles();
     this.cam = new Camera();
     this._list = [];
     this._pool = [];
@@ -216,11 +218,12 @@ export class Hub {
   stationAt(mouse) {
     if(!mouse.inside)return null;
     let nearest=null,score=Infinity;
-    for(const s of STATIONS) {
+    const near=this.nearestStation();
+    for(const s of this.hub.stations) {
       const p=this.cam.project(s.x,s.y);
-      const top=p.y+(this.labelTops?.get(s) ?? -36);
+      const top=p.y-47;
       const dx=Math.abs(mouse.x-p.x);
-      if(dx<=textWidth(s.label,LABEL_SIZE)/2+5 && mouse.y>=top-2 && mouse.y<=top+LABEL_H+2)return s;
+      if(s===near && dx<=textWidth(s.label,LABEL_SIZE)/2+5 && mouse.y>=top-2 && mouse.y<=top+LABEL_H+2)return s;
       const distance=Math.hypot(dx,mouse.y-p.y+14);
       if(distance<14 && distance<score){nearest=s;score=distance;}
     }
@@ -229,7 +232,7 @@ export class Hub {
 
   nearestStation() {
     let best = null, bestD = 1.9;
-    for (const s of STATIONS) {
+    for (const s of this.hub.stations) {
       const d = Math.hypot(s.x - this.px, s.y - this.py);
       if (d < bestD) { bestD = d; best = s; }
     }
@@ -302,14 +305,17 @@ export class Hub {
   // ── draw ─────────────────────────────────────────────────────────────────
 
   draw(ctx) {
-    this.hoverStation=this.stationAt(this.app.input.mouse);
+    for(const s of this.hub.stations){
+      const phase=this.t/(2.8+s.idleRow*.23)+s.idleRow*.37;
+      s.frame=this.app.data.settings.reducedMotion?0:Math.floor(phase*16)%16;
+    }
     const hero = {x:this.px,y:this.py,faceX:this.faceX,faceY:this.faceY,frame:this.frame,anim:this.anim,animT:this.animT,stride:this.stride,game:this};
     const gpu = templeRenderer();
-    if (gpu?.render(ctx,this.hub,this.cam,hero,this.t,this,STATIONS)) {
+    if (gpu?.render(ctx,this.hub,this.cam,hero,this.t,this,this.hub.stations)) {
       this.rendererName = 'WebGL';
-      this.labelTops ||= placeLabels(STATIONS,s=>this.cam.project(s.x,s.y));
-      for (const station of STATIONS) this.drawStationLabel(ctx,this.cam.project(station.x,station.y),station);
     } else this.drawWorld(ctx);
+    const near=this.nearestStation();
+    if(near && !this.panel)this.drawStationLabel(ctx,this.cam.project(near.x,near.y),near);
     this.drawHud(ctx);
     if (this.panel) this.drawPanel(ctx);
   }
@@ -380,18 +386,12 @@ export class Hub {
         list.push(it);
       }
     }
-    for (const s of STATIONS) {
+    for (const s of this.hub.stations) {
       const it = take();
       it.d = s.x + s.y + 0.03; it.kind = 'npc'; it.s = s;
       this.cam.project(s.x, s.y, it.p);
       list.push(it);
     }
-    // Nameplates are placed in one pass so two nearby stations do not stack
-    // their plates on top of each other. Meditasi and Pintu Jelajah sit one
-    // diagonal apart and their plates used to overlap. The camera moves the
-    // whole scene as one rigid translation, so the offsets between plates
-    // never change: they are measured once and reused.
-    this.labelTops = this._labelTops || (this._labelTops = placeLabels(STATIONS, (s) => this.cam.project(s.x, s.y)));
     // The gate.
     {
       const it = take();
@@ -443,22 +443,18 @@ export class Hub {
 
   drawNpc(ctx, p, s) {
     drawFootShadow(ctx, s.art, p.x, p.y);
-    drawCell(ctx, s.art, 'idle', Math.floor(this.t * 5) % FRAMES, p.x, p.y, false);
-    this.drawStationLabel(ctx,p,s);
+    drawCell(ctx,s.art,'idle',s.frame,p.x,p.y,false,null,s);
   }
 
   drawStationLabel(ctx,p,s) {
     const label = s.label;
     const w = textWidth(label, LABEL_SIZE) + 6;
-    const off = this.labelTops ? this.labelTops.get(s) : null;
-    const top = off != null ? p.y + off : p.y - 36;
-    const active=this.hoverStation===s || this.nearestStation()===s;
-    const gate=s.id==='pintujelajah';
-    ctx.fillStyle=active?'#5b3a1df5':'#061116eb';
+    const top=p.y-47;
+    ctx.fillStyle='#5b3a1df5';
     ctx.fillRect(p.x-w/2-2,top,w+4,LABEL_H);
-    ctx.fillStyle=active || gate?'#f3cb7a':'#8d7553';
+    ctx.fillStyle='#f3cb7a';
     ctx.fillRect(p.x-w/2-2,top+LABEL_H-.5,w+4,.5);
-    text(ctx, label, p.x, top + 1.5, active || gate?'#ffe0a1':'#e5d4b5', { size: LABEL_SIZE, align: 'center' });
+    text(ctx, label, p.x, top + 1.5, '#ffe0a1', { size: LABEL_SIZE, align: 'center' });
   }
 
   drawGate(ctx, p) {
@@ -498,8 +494,8 @@ export class Hub {
     const stats=charStats(ch);
     bar(ctx,11,20,55,3,ch.hp/stats.maxHp,'#b83935');
     bar(ctx,72,20,55,3,ch.mana/stats.maxMana,'#397fb2');
-    const station=this.hoverStation || this.nearestStation();
-    const hint=station ? (pad?'[X] ':this.hoverStation?'':'[F] ')+station.label :
+    const station=this.nearestStation();
+    const hint=station ? (pad?'[X] ':'[F] ')+station.label :
       pad ? (en?'Approach a station and press X':'Dekati tempat tujuan lalu tekan X') :
       (en?'Select a destination or walk up and press F':'Pilih tujuan atau dekati lalu tekan F');
     const w=textWidth(hint,9)+24;
@@ -949,31 +945,6 @@ export class Hub {
 
 function charMaxHp(ch) { return charStats(ch).maxHp; }
 function charMaxMana(ch) { return charStats(ch).maxMana; }
-
-// Nudges every station plate upward until no two plates overlap.
-//
-// The result is an OFFSET from the station's own projected position, not an
-// absolute screen position: the camera moves the whole courtyard as one rigid
-// translation, so the relationship between two plates never changes and the
-// layout only has to be solved once.
-function placeLabels(stations, project) {
-  const offsets = new Map();
-  const placed = [];
-  for (const s of stations) {
-    const p = project(s);
-    const w = textWidth(s.label, LABEL_SIZE) + 6;
-    let top = p.y - 36;
-    for (let guard = 0; guard < 8; guard++) {
-      const clash = placed.find((q) =>
-        Math.abs(q.top - top) < LABEL_H && Math.abs(q.cx - p.x) < (q.w + w) / 2 - 1);
-      if (!clash) break;
-      top -= LABEL_H + 1;
-    }
-    placed.push({ top, cx: p.x, w });
-    offsets.set(s, top - p.y);
-  }
-  return offsets;
-}
 
 // Truncates a string to a PIXEL width, not a character count. The pixel font
 // is not monospaced, so a character count either overflows the box or wastes

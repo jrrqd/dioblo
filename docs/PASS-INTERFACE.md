@@ -57,3 +57,9 @@ The class chooser, Kitab trainer, combat HUD, touch controls, spellbook and publ
 Each class has a transparent four-frame strip for its primary and each of its five active spells. The Satria's warm metal, wind and blood effects follow the blade sweep, dash distance and live ward. Dukun fire spreads within the attack cone. Spirit knots appear on the actual chained or rooted enemies, and the mud pool, homing spirit and Penanggalan carry their artwork as they move or expire.
 
 The class sheets are rebuilt with `python3 tools/pack-hero-casts.py` from the game's painted sorcery masters. The game loads the current class's sheet on dungeon entry. Canvas and WebGL project the same world coordinates and composite the same animation frames. Reduced motion uses one still frame and omits the traveling secondary marks. The focused browser test is `tools/hero-cast-art-browser.cjs`.
+
+## Kraton attendants
+
+Approaching within the existing 1.9-tile interaction range reveals the nearest attendant’s name above their head. Leaving range clears the label and the named interaction prompt. Clicking a visible attendant still opens their station.
+
+The six attendants use staggered 16-frame idle loops built from the original NPC paintings. Feet stay planted while breathing, head movement and gestures animate the figure and its props. Reduced motion holds the resting pose. Both renderers sample the same frames. Run `tools/lobby-idles-browser.cjs` with the game server and Playwright to check both paths.
