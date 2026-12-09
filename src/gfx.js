@@ -749,9 +749,17 @@ function buildFloorTile(biome, variant) {
     fn(g, seedRng(mix32(salt, variant, 0x100 + i * 977)), D);
   }
 
-  // The lower edges sit in shadow, which gives the floor a little depth
-  // without turning it into a visible grid.
-  g.strokeStyle = 'rgba(0,0,0,0.14)';
+  // The upper-left bevel catches a faint warm rim; the lower edges sit in
+  // shadow, giving every stone slab subtle 3D relief without a harsh grid.
+  g.strokeStyle = 'rgba(255,238,205,0.06)';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(0.5, HH - 0.5);
+  g.lineTo(HW, 0.5);
+  g.lineTo(TILE_W - 0.5, HH - 0.5);
+  g.stroke();
+
+  g.strokeStyle = 'rgba(0,0,0,0.18)';
   g.lineWidth = 1;
   g.beginPath();
   g.moveTo(0.5, HH + 0.5);
@@ -803,20 +811,64 @@ function buildWallTile(biome, variant) {
   const D = b.detail;
   const salt = strSeed(biome);
 
-  // Left (south-west) face.
+  // Left (south-west) face with subtle vertical ground-contact AO gradient.
   g.fillStyle = b.wallLeft;
   leftFacePath(g);
   g.fill();
+  g.save();
+  leftFacePath(g);
+  g.clip();
+  const leftAO = g.createLinearGradient(0, HH, 0, H + TILE_H);
+  leftAO.addColorStop(0, 'rgba(255,240,210,0.05)');
+  leftAO.addColorStop(0.65, 'rgba(0,0,0,0)');
+  leftAO.addColorStop(1, 'rgba(0,0,0,0.34)');
+  g.fillStyle = leftAO;
+  g.fillRect(0, HH, HW, H + HH);
+  g.restore();
 
-  // Right (south-east) face.
+  // Right (south-east) face with directional bounce & ground-contact AO.
   g.fillStyle = b.wallRight;
   rightFacePath(g);
   g.fill();
+  g.save();
+  rightFacePath(g);
+  g.clip();
+  const rightAO = g.createLinearGradient(0, HH, 0, H + TILE_H);
+  rightAO.addColorStop(0, 'rgba(255,235,200,0.08)');
+  rightAO.addColorStop(0.65, 'rgba(0,0,0,0)');
+  rightAO.addColorStop(1, 'rgba(0,0,0,0.30)');
+  g.fillStyle = rightAO;
+  g.fillRect(HW, HH, HW, H + HH);
+  g.restore();
 
-  // Top diamond.
+  // Subtle carved stone courses across the wall body.
+  g.save();
+  bodyPath(g);
+  g.clip();
+  for (const rowY of [HH + 8, HH + 16]) {
+    g.strokeStyle = 'rgba(0,0,0,0.15)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, rowY);
+    g.lineTo(HW, rowY + HH);
+    g.lineTo(TILE_W, rowY);
+    g.stroke();
+  }
+  g.restore();
+
+  // Top diamond with soft upper-left directional gradient.
   g.fillStyle = b.wallTop;
   diamondPath(g, HW, HH, HW, HH);
   g.fill();
+  g.save();
+  diamondPath(g, HW, HH, HW, HH);
+  g.clip();
+  const topGrad = g.createLinearGradient(0, 0, TILE_W, TILE_H);
+  topGrad.addColorStop(0, 'rgba(255,245,220,0.07)');
+  topGrad.addColorStop(1, 'rgba(0,0,0,0.12)');
+  g.fillStyle = topGrad;
+  g.fillRect(0, 0, TILE_W, TILE_H);
+  g.restore();
 
   // Highlight along the top edges so the block reads as lit from above-left.
   g.strokeStyle = b.wallEdge;
@@ -1075,6 +1127,10 @@ export function drawWall(ctx, biome, tx, ty, sx, sy) {
 
 // A prop anchored to the tile centre; its sprite bottom sits on the floor.
 export function drawPropAt(ctx, kind, sx, sy) {
+  if (kind !== 'bones' && kind !== 'rubble') {
+    const w = kind === 'pillar' ? 18 : kind === 'chest' ? 16 : kind === 'banner' ? 10 : 12;
+    drawShadow(ctx, sx, sy + 1, w);
+  }
   if (drawPaintedProp(ctx,kind,sx,sy)) return;
   const p = getProp(kind);
   ctx.drawImage(p, Math.round(sx - p.width / 2), Math.round(sy - p.height + 2));
@@ -1094,11 +1150,18 @@ export function drawSprite(ctx, sprite, sx, sy, flip = false) {
   }
 }
 
-// Soft elliptical shadow under an entity. Diablo-style sprites read as
-// grounded because of this one cheap detail.
+// Crisp two-layer ambient occlusion contact shadow under an entity or prop.
 export function drawShadow(ctx, sx, sy, width) {
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  const cx = Math.round(sx);
+  const cy = Math.round(sy);
+  const rx = Math.max(1, Math.round(width * 0.56));
+  const ry = Math.max(1, Math.round(width * 0.22));
+  ctx.fillStyle = 'rgba(6,5,12,0.22)';
   ctx.beginPath();
-  ctx.ellipse(Math.round(sx), Math.round(sy), Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(width / 5)), 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(4,3,8,0.44)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, Math.max(1, Math.round(width * 0.36)), Math.max(1, Math.round(width * 0.14)), 0, 0, Math.PI * 2);
   ctx.fill();
 }

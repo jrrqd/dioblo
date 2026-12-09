@@ -24,21 +24,21 @@ vec3 surge(vec3 base) {
   float fade=1.-smoothstep(.54,1.,u);
   if(omen.w<1.5){
     // A ring of darkness chases a bright rim. The safe eye stays illuminated.
-    float front=1.8+8.7*(1.-(1.-u)*(1.-u));
-    float rim=1.-smoothstep(.0,.32,abs(front-r));
-    float night=smoothstep(1.7,2.1,r)*(1.-smoothstep(front,front+1.1,r));
-    vec3 aura=axis.z>.5?vec3(.57,.27,1.):vec3(.98,.14,.33);
-    return base*(1.-night*fade*.72)+aura*rim*fade*.61;
+    float front=1.8+10.8*(1.-(1.-u)*(1.-u));
+    float rim=1.-smoothstep(.0,.36,abs(front-r));
+    float night=smoothstep(1.7,2.1,r)*(1.-smoothstep(front,front+1.25,r));
+    vec3 aura=axis.z>.5?vec3(.64,.30,1.):vec3(.98,.16,.36);
+    return base*(1.-night*fade*.76)+aura*rim*fade*.72;
   }
   float across=dot(vec2(-axis.y,axis.x),d);
   float along=dot(axis.xy,d)+1.5;
   float lane=axis.z<.5?abs(across):abs(across-3.15*clamp(floor(across/3.15+.5),-1.,1.));
-  float width=axis.z<.5?1.24:.86;
+  float width=axis.z<.5?1.32:.92;
   float mask=(1.-smoothstep(width*.66,width,lane))*smoothstep(-.2,.4,along);
-  float v=9.5*(1.-(1.-u)*(1.-u))-along;
+  float v=11.5*(1.-(1.-u)*(1.-u))-along;
   float ripple=.5+.5*cos(v*6.+sin(across*8.)+sin(across*3.-u*10.));
-  float wash=mask*smoothstep(-.45,.18,v)*(1.-smoothstep(2.,7.,v))*fade;
-  return mix(base,vec3(.04,.42,.46)+vec3(.32,.45,.51)*ripple, wash*.85);
+  float wash=mask*smoothstep(-.45,.18,v)*(1.-smoothstep(2.2,7.8,v))*fade;
+  return mix(base,vec3(.04,.44,.49)+vec3(.34,.48,.54)*ripple, wash*.88);
 }
 uniform vec3 fireTint;
 vec3 stoneSeal(vec3 stoneColor) {
@@ -51,14 +51,16 @@ vec3 stoneSeal(vec3 stoneColor) {
   vec2 uv=(atlasCell+.5+p*.995)/vec2(3.,2.);
   vec3 relief=texture2D(seals,uv).rgb;
   float edge=1.-smoothstep(.945,1.,rr);
-  float ring=smoothstep(.855,.875,rr)*(1.-smoothstep(.88,.9,rr));
+  float outerRing=smoothstep(.865,.885,rr)*(1.-smoothstep(.895,.915,rr));
+  float innerRing=smoothstep(.54,.555,rr)*(1.-smoothstep(.565,.58,rr));
+  float phaseHeat=clamp((ritual.z-1.)*.55,0.,1.);
   float inlay=smoothstep(.20,.56,relief.r);
   // Keep the inlay below the fight's contrast range, especially under tells.
   float value=dot(relief,vec3(.27,.62,.11));
-  vec3 pigment=mix(vec3(value),relief,.78);
-  vec3 stained=stoneColor*.35+pigment*(.38+color*.47);
-  stained+=fireTint*(ring*.22+inlay*ritual.x*.065);
-  return mix(stoneColor,stained,edge*ritual.y*(.79-.26*ritual.w));
+  vec3 pigment=mix(vec3(value),relief,.82);
+  vec3 stained=stoneColor*.33+pigment*(.40+color*.47);
+  stained+=fireTint*(outerRing*(.26+phaseHeat*.24)+innerRing*(.12+phaseHeat*.16)+inlay*ritual.x*(.075+phaseHeat*.05));
+  return mix(stoneColor,stained,edge*ritual.y*(.81-.26*ritual.w));
 }`;
 
 export const pedestals=[[182,6,208,496],[664,6,208,496],[1148,6,205,496],[157,518,260,497],[654,518,219,497],[1120,518,257,497]];
@@ -79,8 +81,9 @@ export function courtFor(f) {
   if(!style)return null;
   const room=f.rooms.find(r=>r.role==='boss'||r.role==='arena');
   if(!room)return null;
-  const radius=room.court?6.3:Math.max(2.3,Math.min(room.w,room.h)*.48);
-  return {...style,id:spawn.type,x:room.cx+.5,y:room.cy+.5,radius};
+  const span=Math.min(room.w,room.h);
+  const radius=room.court?Math.max(6.8,span*.39):Math.max(2.3,span*.48);
+  return {...style,id:spawn.type,x:room.cx+.5,y:room.cy+.5,radius,half:room.half||Math.floor(span/2)};
 }
 
 export class CourtLight {

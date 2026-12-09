@@ -10,7 +10,7 @@ Enter the public dungeon with up to eight heroes per room. See who is online, ea
 
 ## Expedition update · 9 December 2026
 
-Follow the bronze route through the dungeon, find a Tirta spring, inspect equipment and spell costs in the bag, and practise dodging guardian attacks. The revised combat and reward rules, browser checks and deployment procedure are in the [expedition release notes](docs/EXPEDITION-RELEASE.md).
+Follow the bronze route through the dungeon, find a Tirta spring, inspect equipment and spell costs in the bag, and practise dodging guardian attacks. The revised combat and reward rules, browser checks and deployment procedure are in the [expedition release notes](docs/EXPEDITION-RELEASE.md), and the lighting, combat VFX, HUD and boss-court overhaul is documented in the [AAA overhaul devlog](docs/DEVLOG-2026-12-09-AAA-OVERHAUL.md).
 
 The current build uses the selected appearance for walking, combat and casting across eight heroes. Each hero has a separate five-stage spell animation. The bronze control medallions, carved stone skill panel and life and spirit orbs share the materials used throughout the Kraton.
 

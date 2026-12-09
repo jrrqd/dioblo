@@ -60,7 +60,10 @@ function makeVessel(red) {
     ctx.fillStyle = brass;
     ctx.fill();
     disc(ctx,0,-21.5,1.3);
-    ctx.fillStyle = red ? '#9e2b24' : '#0e6083';
+    ctx.fillStyle = red ? '#b53028' : '#127098';
+    ctx.fill();
+    disc(ctx,-.35,-21.85,.45);
+    ctx.fillStyle = red ? 'rgba(255,205,175,.72)' : 'rgba(195,245,255,.78)';
     ctx.fill();
   }
   disc(ctx,0,0,RADIUS + .5);
@@ -111,27 +114,59 @@ function paint(ctx,image) {
 function contents(ctx, s, time, steady, red) {
   const r = RADIUS;
   const level = r * (1 - 2*s.level);
-  if (s.level <= .001) return;
-  if (s.level >= .999) {
-    paint(ctx,s.liquid);
-    return;
-  }
-  const amp = steady ? 0 : Math.min(2.5, .45+s.energy+Math.abs(s.tilt)*.35);
-  const surface = x => level + Math.sin(x*.23+time*2.7)*amp + (steady ? 0 : s.tilt*x/r);
+  if (s.level <= .001 && (!red || (s.trail || 0) <= .001)) return;
   ctx.save();
   disc(ctx,0,0,r);
   ctx.clip();
-  ctx.beginPath();
-  ctx.moveTo(-r,surface(-r));
-  for(let x=-16;x<=18;x+=2)ctx.lineTo(x,surface(x));
-  ctx.strokeStyle = red ? '#ffa779' : '#acecfd';
-  ctx.lineWidth = .95;
-  ctx.stroke();
-  ctx.lineTo(r,r+1);
-  ctx.lineTo(-r,r+1);
-  ctx.closePath();
-  ctx.clip();
-  paint(ctx,s.liquid);
+  // Trailing damage ghost band shows recent HP loss clearly
+  if (red && !steady && s.trail > s.level + .008) {
+    const trailY = r * (1 - 2*s.trail);
+    ctx.fillStyle = 'rgba(255, 206, 122, .48)';
+    ctx.fillRect(-r, trailY, r * 2, Math.max(1, level - trailY + 2));
+  }
+  if (s.level >= .999) {
+    paint(ctx,s.liquid);
+  } else if (s.level > .001) {
+    const amp = steady ? 0 : Math.min(2.6, .48+s.energy+Math.abs(s.tilt)*.35);
+    const surface = x => level
+      + Math.sin(x*.23+time*2.8)*amp
+      + (steady ? 0 : Math.sin(x*.41-time*3.9)*amp*.32 + s.tilt*x/r);
+    // Subtle back-crest meniscus for depth
+    if (!steady) {
+      ctx.beginPath();
+      ctx.moveTo(-r, level + Math.sin(-r*.21-time*2.2)*amp*.65);
+      for(let x=-16;x<=18;x+=3)ctx.lineTo(x, level + Math.sin(x*.21-time*2.2)*amp*.65);
+      ctx.strokeStyle = red ? 'rgba(255,140,104,.42)' : 'rgba(128,225,255,.42)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(-r,surface(-r));
+    for(let x=-16;x<=18;x+=2)ctx.lineTo(x,surface(x));
+    ctx.lineTo(r,r+1);
+    ctx.lineTo(-r,r+1);
+    ctx.closePath();
+    ctx.save();
+    ctx.clip();
+    paint(ctx,s.liquid);
+    // Soft luminous shimmer band just beneath the liquid meniscus
+    if (!steady) {
+      const shimmerX = Math.sin(time * 1.35) * 6;
+      const glow = ctx.createRadialGradient(shimmerX, level + 3, 1, shimmerX, level + 4, 13);
+      glow.addColorStop(0, red ? 'rgba(255,214,164,.32)' : 'rgba(205,250,255,.36)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+    }
+    ctx.restore();
+    // Crisp bright meniscus rim stroke
+    ctx.beginPath();
+    ctx.moveTo(-r,surface(-r));
+    for(let x=-16;x<=18;x+=2)ctx.lineTo(x,surface(x));
+    ctx.strokeStyle = red ? '#ffbe94' : '#c8f4ff';
+    ctx.lineWidth = 1.05;
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -143,11 +178,11 @@ export class VitalOrbs {
   draw(ctx, {key,x,y,value,max,time,px,py,reducedMotion}) {
     const red = key==='hp';
     const pct = max>0 ? clamp(value/max,0,1) : 0;
-    const s = this.states[key] ||= { ...makeVessel(red),level:pct,last:pct,time,px,py,energy:0,tilt:0,flash:0 };
+    const s = this.states[key] ||= { ...makeVessel(red),level:pct,trail:pct,last:pct,time,px,py,energy:0,tilt:0,flash:0 };
     const dt = clamp(time-s.time,0,.05);
     const change = pct-s.last;
     const velocity = dt ? clamp(((px-s.px)-(py-s.py))/dt,-5,5) : 0;
-    s.energy = Math.min(2,s.energy*Math.exp(-dt*3)+Math.abs(change)*7);
+    s.energy = Math.min(2,s.energy*Math.exp(-dt*3)+Math.abs(change)*7.5);
     s.tilt += (velocity*.35-s.tilt)*Math.min(1,dt*7);
     if (change) {
       s.flash=1;
@@ -155,7 +190,8 @@ export class VitalOrbs {
     }
     s.flash = Math.max(0,s.flash-dt*2.6);
     s.level += (pct-s.level)*Math.min(1,dt*10);
-    if(reducedMotion || pct===0 || time<s.time)s.level=pct;
+    s.trail = pct >= s.trail ? pct : Math.max(pct, s.trail - dt * .32);
+    if(reducedMotion || pct===0 || time<s.time) { s.level=pct; s.trail=pct; }
     s.last=pct;
     s.time=time;
     s.px=px;
@@ -165,29 +201,52 @@ export class VitalOrbs {
     ctx.translate(x,y);
     paint(ctx,s.frame);
     contents(ctx,s,time,reducedMotion,red);
-    if(!reducedMotion && s.level>.09) {
-      ctx.fillStyle=red?'rgba(255,208,172,.25)':'rgba(190,244,255,.34)';
-      for(let i=0;i<4;i++) {
-        const yy=13-((time*(3+i*.7)+i*8)%26);
-        if(yy<18*(1-2*s.level)+2)continue;
-        disc(ctx,Math.sin(time*.8+i*2)*8,yy,.45+i*.12);
+    if(!reducedMotion && s.level>.08) {
+      ctx.save();
+      disc(ctx,0,0,RADIUS);
+      ctx.clip();
+      for(let i=0;i<6;i++) {
+        const yy=14-((time*(2.8+i*.65)+i*5.3)%28);
+        if(yy<18*(1-2*s.level)+1.5)continue;
+        const bx=Math.sin(time*(.75+i*.15)+i*2.1)*(7.5-(i%2)*2.2);
+        const br=.42+(i%3)*.18;
+        ctx.fillStyle=red?'rgba(255,216,180,.30)':'rgba(198,247,255,.38)';
+        disc(ctx,bx,yy,br);
         ctx.fill();
       }
+      ctx.restore();
     }
     paint(ctx,s.glass);
     if(s.flash && !reducedMotion) {
-      ctx.globalAlpha=s.flash*.27;
+      ctx.globalAlpha=s.flash*.3;
       ctx.fillStyle=s.healing?'#fffbe0':'#ff8060';
       disc(ctx,0,0,RADIUS);
       ctx.fill();
+      ctx.strokeStyle=s.healing?'#fff6c4':'#ff9a76';
+      ctx.lineWidth=1.1;
+      ctx.globalAlpha=s.flash*.65;
+      disc(ctx,0,0,RADIUS+.3);
+      ctx.stroke();
       ctx.globalAlpha=1;
     }
     if(red && pct>0 && pct<.25) {
-      ctx.strokeStyle='#ff6747';
-      ctx.lineWidth=.95;
-      ctx.globalAlpha=reducedMotion?.66:.66+.25*Math.sin(time*4.5);
-      disc(ctx,0,0,23.1);
+      // Double-beat cardiac danger pulse around the HP vessel
+      const beat = reducedMotion
+        ? .68
+        : .48 + .38 * Math.pow(Math.max(0, Math.sin(time * 5.2)), 2)
+            + .18 * Math.pow(Math.max(0, Math.sin(time * 5.2 - .85)), 2);
+      ctx.strokeStyle='#ff5638';
+      ctx.lineWidth=1.15;
+      ctx.globalAlpha=clamp(beat,0,1);
+      disc(ctx,0,0,23.2);
       ctx.stroke();
+      if(!reducedMotion) {
+        ctx.strokeStyle='#ff9a76';
+        ctx.lineWidth=.75;
+        ctx.globalAlpha=clamp(beat*.52,0,1);
+        disc(ctx,0,0,24.6 + (beat-.48)*2.4);
+        ctx.stroke();
+      }
       ctx.globalAlpha=1;
     }
     ctx.textAlign='center';

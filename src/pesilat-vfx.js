@@ -115,35 +115,48 @@ function combo(ctx,e,r,a,u,f,simple) {
   const reach=r*(.54+.36*(1-(1-u)**3));
   const x=cos(a)*reach,y=sin(a)*reach*.5-8.8;
   const side=stage%2 ? -1 : 1;
-  const width=heavy?5.6:3.65;
+  const width=heavy?6.1:3.85;
   // Bent strands trail the contact point, alternating sides on each beat.
   ctx.beginPath();
   for(let i=0;i<(simple?1:3);i++) {
     const h=side*(i-1.4)*width;
     const sx=x*.19+sin(a)*h,sy=(y+8.8)*.19-8.8-cos(a)*h*.65;
     ctx.moveTo(sx,sy);
-    ctx.bezierCurveTo(sx+cos(a)*3,sy-side*width,x*.81+sin(a)*h,y-h*.53,x,y);
+    ctx.bezierCurveTo(sx+cos(a)*3.4,sy-side*width,x*.81+sin(a)*h,y-h*.53,x,y);
   }
-  glow(ctx,e.color,heavy?1.05:.78,f*(e.hit?.81:.57),simple);
+  glow(ctx,e.color,heavy?1.15:.82,f*(e.hit?.86:.6),simple);
   if (end) {
     oval(ctx,0,0,r*(.51+.49*u));
-    glow(ctx,GOLD,1.5,f,simple);
-    if (!simple) crown(ctx,r*(.55+.48*u),a,8,JADE,.91*f,true);
+    glow(ctx,GOLD,1.6,f,simple);
+    if (!simple) {
+      crown(ctx,r*(.55+.48*u),a,8,JADE,.91*f,true);
+      seal(ctx,0,0,r*(.34+.34*u),a+PI/8,GOLD,.75*f,4,.5);
+    }
   }
   if (!e.hit) return;
-  const size=(heavy?11:7.2)*(.56+u*.75);
+  const size=(heavy?11.5:7.6)*(.56+u*.75);
   oval(ctx,x,y,size,.81);
-  glow(ctx,e.color,heavy?1.45:1.03,.96*f,simple);
+  glow(ctx,e.color,heavy?1.5:1.08,.96*f,simple);
   if (stage===2) {
     ctx.beginPath();
     ctx.ellipse(x-cos(a)*4.7,y-sin(a)*2.35,size*.77,size*.53,0,a+1,a+5.2);
-    line(ctx,.96,JADE,.79*f);
+    line(ctx,1.02,JADE,.82*f);
   }
-  if (!simple && heavy) seal(ctx,x,y,size*1.15,a+PI/4,IVORY,.88*f,4,.9);
-  rays(ctx,x,y,heavy?19:12,u,simple?4:heavy?12:8,a+side*.27,IVORY,f,false);
+  if (!simple && heavy) {
+    seal(ctx,x,y,size*1.18,a+PI/4,IVORY,.9*f,4,.9);
+    // Expanding inner impact shock ring on beats 3 and 4
+    oval(ctx,x,y,size*(.45+.7*u),.81);
+    line(ctx,.7,end?GOLD:JADE,.72*f*(1-u*.5));
+  }
+  rays(ctx,x,y,heavy?21:13,u,simple?4:heavy?12:8,a+side*.27,IVORY,f,false);
+  // Crisp diamond flash knot at impact centre
+  const k=heavy?2.4:1.6;
+  ctx.beginPath();
+  ctx.moveTo(x,y-k);ctx.lineTo(x+k,y);ctx.lineTo(x,y+k);ctx.lineTo(x-k,y);
+  ctx.closePath();
   ctx.fillStyle=IVORY;
   ctx.globalAlpha=f;
-  ctx.fillRect(x-1.3,y-1.3,2.6,2.6);
+  ctx.fill();
 }
 
 function mist(ctx,r,a,u,f,simple) {
@@ -157,15 +170,23 @@ function mist(ctx,r,a,u,f,simple) {
     ctx.beginPath();
     ctx.moveTo(sx,sy);
     ctx.bezierCurveTo(sx+dx*r*.33,sy+dy*r*.15-d,ex-dx*r*.36-dy*d,ey-dy*r*.17+d,ex,ey);
-    glow(ctx,i===0?IVORY:JADE,i<2?1.38:.68,f*(i<2?.92:.6),simple);
+    glow(ctx,i===0?IVORY:JADE,i<2?1.42:.72,f*(i<2?.94:.62),simple);
   }
   if(!simple) {
     for(let i=0;i<3;i++) {
       const k=Math.min(1,u*.64+i*.17);
       const x=r*k*dx,y=r*k*dy*.5-6;
       oval(ctx,x,y,3.4+3.1*u,1.5);
-      line(ctx,.55,JADE,f*(.41+i*.14));
+      line(ctx,.58,JADE,f*(.42+i*.15));
     }
+    // Leading kinetic wind-cut chevron
+    const lead=Math.min(1,.25+u*3.2);
+    const lx=r*lead*dx, ly=r*lead*dy*.5-6;
+    ctx.beginPath();
+    ctx.moveTo(lx-dx*4.5-dy*4,ly-dy*2.25+dx*2);
+    ctx.lineTo(lx,ly);
+    ctx.lineTo(lx-dx*4.5+dy*4,ly-dy*2.25-dx*2);
+    line(ctx,.95,IVORY,f*.85);
   }
 }
 
@@ -173,8 +194,29 @@ function mirror(ctx,r,u,f,simple,counter) {
   const radius=counter ? r*(.34+.66*u) : r*(.57+.09*Math.sin(u*PI));
   const lift=counter ? 8 : 10;
   if(counter) {
-    rays(ctx,0,-lift,r*1.26,u,simple?6:14,.12,ICE,f,false);
+    // Parry detonation: shattering mirror shards + radiant ice-ivory shockwave
+    rays(ctx,0,-lift,r*1.32,u,simple?6:14,.12,ICE,f,false);
     seal(ctx,0,-lift,radius,.4,IVORY,f,4,.8);
+    if(!simple) {
+      // Batched crystalline parry shards bursting outward
+      ctx.beginPath();
+      for(let i=0;i<8;i++) {
+        const a=i*TAU/8+.25;
+        const dist=radius*(.55+.52*u);
+        const sx=cos(a)*dist, sy=-lift+sin(a)*dist*.82;
+        const sz=2.6*(1-u*.45);
+        ctx.moveTo(sx+cos(a)*sz,sy+sin(a)*sz*.82);
+        ctx.lineTo(sx-sin(a)*sz*.5,sy+cos(a)*sz*.4);
+        ctx.lineTo(sx-cos(a)*sz*.6,sy-sin(a)*sz*.5);
+        ctx.lineTo(sx+sin(a)*sz*.5,sy-cos(a)*sz*.4);
+        ctx.closePath();
+      }
+      ctx.fillStyle=IVORY;
+      ctx.globalAlpha=f*.82;
+      ctx.fill();
+      oval(ctx,0,-lift,radius*1.12,.91);
+      line(ctx,1.15,ICE,f*.88);
+    }
   } else {
     // Four framed panes model a clear shell around the character silhouette.
     for(let i=0;i<4;i++) {
@@ -185,14 +227,24 @@ function mirror(ctx,r,u,f,simple,counter) {
       ctx.ellipse(0,-lift,radius*.87,radius*.79,0,end,t,true);
       ctx.closePath();
       ctx.fillStyle=ICE;
-      ctx.globalAlpha=f*.24;
+      ctx.globalAlpha=f*.26;
       ctx.fill();
-      glow(ctx,ICE,.79,f,simple);
+      glow(ctx,ICE,.82,f,simple);
     }
-    if (!simple) crown(ctx,radius*1.1,u*.53,4,GOLD,f,true);
+    if (!simple) {
+      // Travelling specular crystal shimmer glints along the four panes
+      ctx.beginPath();
+      for(let i=0;i<4;i++) {
+        const gA=PI/4+i*PI/2+PI*(.08+.24*((u*1.6+i*.25)%1));
+        ctx.moveTo(cos(gA)*radius*.98,-lift+sin(gA)*radius*.89);
+        ctx.lineTo(cos(gA+.1)*radius*.88,-lift+sin(gA+.1)*radius*.80);
+      }
+      line(ctx,.95,IVORY,f*.9);
+      crown(ctx,radius*1.1,u*.53,4,GOLD,f,true);
+    }
   }
   oval(ctx,0,-lift,radius,.91);
-  line(ctx,.65,IVORY,f*.84);
+  line(ctx,.7,IVORY,f*.88);
 }
 
 function spiral(ctx,r,u,f,simple) {
@@ -229,9 +281,13 @@ function gong(ctx,e,r,u,f,simple) {
     ctx.fill();
   }
   if(!simple || final) {
-    seal(ctx,0,0,d*.86,angle+PI/4,IVORY,f*.8,final?8:4);
+    seal(ctx,0,0,d*.86,angle+PI/4,IVORY,f*.82,final?8:4);
     oval(ctx,0,0,d*.67);
-    line(ctx,.62,GOLD,f*.8);
+    line(ctx,.68,GOLD,f*.84);
+    if(final && !simple) {
+      oval(ctx,0,0,d*.44);
+      line(ctx,.58,JADE,f*.72);
+    }
   }
   if (simple) return;
   // Light columns grow only at the perimeter, leaving the hero legible.

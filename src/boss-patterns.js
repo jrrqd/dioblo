@@ -39,7 +39,7 @@ function sweep(g,x,y,dx,dy,length,body) {
 // Build one radial wall mask per cast. Both the canvas clip and collision
 // use the same vertices for the full duration of the warning.
 function visibility(g,c) {
-  const range=10;
+  const range=14;
   const vertices=[];
   for(let k=0;k<128;k++) {
     const angle=k*TAU/128;
@@ -145,6 +145,10 @@ export function buildPattern(e,c,distance) {
       const landing=c.shape==='leap'?Math.max(0,d-.75):d;
       c.landing={x:x+dx*landing,y:y+dy*landing};
       mark(c,x+dx*center,y+dy*center,c.radius);
+      // Enraged Veil Step leaves a curse blossom at her departure point.
+      if(c.shape==='blink' && c.rage)place(x,y);
+      // Phase 3 Giant Stride sends an outer tremor ring around the landing.
+      if(c.shape==='leap' && c.phase>=3)mark(c,x+dx*center,y+dy*center,c.radius+3.1,c.radius+1.45);
       break;
     }
     case 'seals':
@@ -156,19 +160,27 @@ export function buildPattern(e,c,distance) {
       break;
     case 'stones':
       place(p.x,p.y);
-      for(const s of [-2.3,2.3])place(p.x+dx*s,p.y+dy*s);
+      for(const s of [-2.35,2.35]) {
+        place(p.x+dx*s,p.y+dy*s);
+        if(c.rage)place(p.x-dy*s,p.y+dx*s);
+      }
       break;
     case 'pools':
       place(p.x,p.y);
-      for(const s of [-1.94,1.94])place(p.x-dy*s-dx*1.8,p.y+dx*s-dy*1.8);
-      break;
-    case 'garden':
-      place(p.x,p.y);
-      for(let i=0;i<5;i++) {
-        const a=bearing+i*TAU/5;
-        place(p.x+3.15*Math.cos(a),p.y+3.15*Math.sin(a));
+      for(const s of [-2.05,2.05]) {
+        place(p.x-dy*s-dx*1.8,p.y+dx*s-dy*1.8);
+        if(c.phase>=3)place(p.x-dy*s+dx*2.0,p.y+dx*s+dy*2.0);
       }
       break;
+    case 'garden': {
+      place(p.x,p.y);
+      const petals=6;
+      for(let i=0;i<petals;i++) {
+        const a=bearing+i*TAU/petals;
+        place(p.x+3.35*Math.cos(a),p.y+3.35*Math.sin(a));
+      }
+      break;
+    }
     case 'fan':
       for(let i=0;i<c.count;i++) {
         const a=bearing+(i-(c.count-1)*.5)*c.spread;
@@ -265,18 +277,20 @@ export function releaseBossCast(e) {
     return;
   }
   if(dangerAt(c,p.x,p.y))hit(e,c);
-  if(c.finisher || c.shape==='disc'||c.shape==='leap')g.fx.shake(c.finisher?2.8:1.8);
+  if(c.finisher || c.shape==='disc'||c.shape==='leap'||c.rage)
+    g.fx.shake(c.finisher?3.6:c.shape==='disc'||c.shape==='leap'?2.3:1.2);
   for(const z of c.zones) {
     const color=c.color;
     if(z.type==='disc') {
-      g.combatVfx.emit('ring',z.x,z.y,{color,radius:z.radius,life:.41});
-      if(z.inner)g.combatVfx.emit('ring',z.x,z.y,{color:'#9de8cd',radius:z.inner,life:.35});
-      else g.combatVfx.emit('rise',z.x,z.y,{color,radius:z.radius,life:.48});
+      g.combatVfx.emit('ring',z.x,z.y,{color,radius:z.radius,life:.45});
+      if(z.inner)g.combatVfx.emit('ring',z.x,z.y,{color:'#9de8cd',radius:z.inner,life:.38});
+      else g.combatVfx.emit('rise',z.x,z.y,{color,radius:z.radius,life:.52});
+      if(c.finisher)g.combatVfx.emit('ring',z.x,z.y,{color:'#fff1c8',radius:z.radius*.65,life:.34});
     } else if(z.type==='lane') {
-      g.combatVfx.emit('wake',z.x,z.y,{color,radius:z.length,angle:z.angle,life:.34});
+      g.combatVfx.emit('wake',z.x,z.y,{color,radius:z.length,angle:z.angle,life:.38});
     } else {
       g.combatVfx.emit(c.shape==='sector'?'slash':'cone',z.x,z.y,
-        {color,radius:z.radius,angle:z.angle,arc:z.arc*.5,life:.43});
+        {color,radius:z.radius,angle:z.angle,arc:z.arc*.5,life:.46});
     }
   }
 }

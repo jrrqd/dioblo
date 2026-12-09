@@ -43,7 +43,9 @@ vec3 firelight(vec3 surface) {
     vec3 d=fires[i].xyz-position;
     float d2=dot(d,d);
     float facing=.46+.54*max(0.,dot(surface,d*inversesqrt(max(.001,d2))));
-    sum+=fireTint*3.1*fires[i].w*facing/(1.+d2*.49);
+    float core=1./(1.+d2*1.4);
+    vec3 tint=mix(fireTint,vec3(1.,.86,.52),core*.3);
+    sum+=tint*3.25*fires[i].w*facing/(1.+d2*.47);
   }
   return sum;
 }
@@ -54,14 +56,16 @@ void main() {
     vec3 delta=lamp.xyz-position;
     float dist2=dot(delta,delta);
     float incidence=max(0.,dot(n,delta*inversesqrt(max(.001,dist2))));
-    vec3 fill=vec3(.15,.22,.32)+vec3(.37,.40,.45)*max(dot(n,vec3(-.3,.82,-.46)),0.);
-    vec3 lantern=vec3(1.28,.69,.29)*(.36+incidence)*lamp.w/(1.+dist2*.16);
-    vec3 light=fill*skyTint+lantern+firelight(n)+actionLight(n)*1.25;
+    vec3 fill=vec3(.14,.21,.31)+vec3(.38,.41,.46)*max(dot(n,vec3(-.3,.82,-.46)),0.);
+    vec3 rim=vec3(.21,.27,.39)*max(dot(n,vec3(.52,.44,.73)),0.);
+    vec3 bounce=fireTint*(.09*max(0.,.5-n.y*.5));
+    vec3 lantern=vec3(1.32,.71,.30)*(.36+incidence)*lamp.w/(1.+dist2*.155);
+    vec3 light=(fill+rim)*skyTint+bounce+lantern+firelight(n)+actionLight(n)*1.32;
     color=pigment*(light+(glow==2.?0.:glow));
   } else if(glow== -1.) {
     vec3 delta=position-lamp.xyz;
-    float warmth=1./(1.+dot(delta,delta)*.18);
-    color*=vec3(.92,.96,1.03)+warmth*vec3(.31,.16,.06)+actionLight(vec3(.4,.8,.4))*.64+firelight(vec3(.4,.8,.4))*.42;
+    float warmth=1./(1.+dot(delta,delta)*.17);
+    color*=vec3(.92,.96,1.04)+warmth*vec3(.33,.17,.065)+actionLight(vec3(.4,.8,.4))*.68+firelight(vec3(.4,.8,.4))*.45;
   }
   vec3 d = position - vec3(camera.x, 0., camera.y);
   vec2 pixel = vec2((d.x-d.z)*10., (d.x+d.z)*5.-d.y*13.)*camera.z + shake;
@@ -82,6 +86,14 @@ float actorMask(){
   return .25+.75*smoothstep(.39,1.,length(at/vec2(10.,19.)));
 }
 uniform sampler2D stone;
+uniform vec4 atmo;
+uniform vec3 skyTint;
+vec3 applyAtmo(vec3 c) {
+  if(atmo.a<=.001)return c;
+  vec2 dd=world.xz-lamp.xz;
+  float fog=smoothstep(4.6,19.5,length(dd))*atmo.a;
+  return mix(c,atmo.rgb,fog);
+}
 ${fireShader}
 ${courtFragment}
 ${markShader}
@@ -91,17 +103,21 @@ void main() {
     bool wall=face.y<.5;
     if(wall) uv=vec2(world.x+world.z,-world.y);
     vec3 rock=texture2D(stone,uv*.125).rgb;
-    vec3 lit=color*mix(vec3(.24),vec3(2.46),rock);
+    vec3 lit=color*mix(vec3(.24),vec3(2.48),rock);
     if(wall) {
+      float baseAO=mix(.66,1.,smoothstep(0.,.46,world.y));
+      lit*=baseAO;
       float trim=1.-smoothstep(.015,.045,abs(world.y-.62));
-      lit=mix(lit,vec3(.68,.43,.18)*(.53+rock.r),trim);
+      lit=mix(lit,vec3(.74,.48,.21)*(.56+rock.r),trim);
+      float cornice=smoothstep(1.12,1.38,world.y);
+      lit+=skyTint*.06*cornice;
     }
     if(!wall && world.y<.05) {
       if(court.z>0.)lit=stoneSeal(lit);
       if(omen.w>0.)lit=surge(lit);
       if(screenUV.x>0.)lit=floorMarks(lit);
     }
-    gl_FragColor=vec4(lit,1.);
+    gl_FragColor=vec4(applyAtmo(lit),1.);
     return;
   }
   if(emission < -6.5) {
@@ -128,7 +144,8 @@ void main() {
   }
   if(emission < -3.5) {
     float shade=max(0.,1.-dot(face.xy,face.xy));
-    gl_FragColor=vec4(.014,.018,.029,shade*shade*color.r);
+    float ao=shade*shade*(.46+.62*shade*shade);
+    gl_FragColor=vec4(.012,.014,.028,min(.92,ao*color.r));
     return;
   }
   if(emission < -2.5) {
@@ -145,8 +162,8 @@ void main() {
   if(emission < -1.5) {
     float r2=dot(face.xy,face.xy);
     if(r2>=1.) discard;
-    float glow=exp(-4.*r2)*(1.-r2);
-    gl_FragColor=vec4(color,glow*.24);
+    float glow=(exp(-6.2*r2)*.48+exp(-2.1*r2)*.22)*(1.-r2);
+    gl_FragColor=vec4(color,glow*.32);
     return;
   }
   if(emission < 0.) {
@@ -164,17 +181,21 @@ void main() {
       gl_FragColor=vec4(lit,1.);
       return;
     }
-    // A narrow reflected light on the painted contour. Leave scenery alone.
+    // A narrow reflected light on the painted contour. Bosses flare in phase 2+.
     if(face.z<-.5){
-      vec2 delta=texel*(face.z> -1.5?1.45:3.);
+      vec2 delta=texel*(face.z> -1.5?1.45:3.1);
       float rim=1.-texture2D(atlas,face.xy-delta).a;
-      vec3 light=face.z> -1.5?vec3(1.,.86,.53):mix(vec3(.54,.71,.96),fireTint,.53);
-      lit+=light*rim*(face.z> -1.5?.65:.46);
+      float phaseBoost=clamp((ritual.z-1.)*.35+ritual.w*.45,0.,.95);
+      vec3 bossRim=mix(vec3(.54,.72,.98),fireTint,.55+phaseBoost*.35)+vec3(.32,.24,.18)*phaseBoost;
+      vec3 light=face.z> -1.5?vec3(1.,.86,.54):bossRim;
+      float rimAmt=face.z> -1.5?.68:.50+phaseBoost*.42;
+      lit+=light*rim*rimAmt;
     }
+    lit=mix(lit,applyAtmo(lit),.55);
     gl_FragColor=vec4(lit,1.-max(0.,face.z));
     return;
   }
-  gl_FragColor=vec4(color,1.);
+  gl_FragColor=vec4(applyAtmo(color),1.);
 }`;
 const colors = new Map();
 function rgb(hex) {
@@ -291,6 +312,34 @@ function bindStone(gl,program) {
   return stone;
 }
 
+const BIOME_ATMO = {
+  reruntuhan_kuil: [0.095, 0.075, 0.062, 0.24],
+  makam_jeruk_purut: [0.072, 0.082, 0.145, 0.34],
+  hutan_larangan: [0.062, 0.105, 0.068, 0.32],
+  kawah_bara: [0.165, 0.065, 0.038, 0.34],
+  pura_senja: [0.145, 0.072, 0.095, 0.3],
+  goa_nangka: [0.068, 0.088, 0.056, 0.3],
+  sumur_abadi: [0.048, 0.098, 0.105, 0.34],
+  akar_prahara: [0.125, 0.052, 0.042, 0.32],
+  kadhaton_murni: [0.115, 0.086, 0.046, 0.28],
+};
+
+function drawCinematicGrade(ctx, atmo, combatHeat, bossPhase, lowHp, time, reduced) {
+  const pulse = reduced ? 0 : Math.sin(time * (lowHp > 0.2 ? 5.2 : 2.1)) * 0.025;
+  const strength = Math.min(0.36, 0.13 + combatHeat * 0.08 + (bossPhase >= 2 ? 0.07 : 0) + lowHp * 0.14 + pulse);
+  const r = Math.round(Math.min(255, atmo[0] * 140 + lowHp * 110 + (bossPhase >= 2 ? 24 : 0)));
+  const g = Math.round(Math.min(255, atmo[1] * 120 * (1 - lowHp * 0.6)));
+  const b = Math.round(Math.min(255, atmo[2] * 145 * (1 - lowHp * 0.5)));
+  const grad = ctx.createRadialGradient(W * 0.5, H * 0.48, H * 0.3, W * 0.5, H * 0.5, W * 0.64);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(0.68, `rgba(${r},${g},${b},${(strength * 0.28).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(${r},${g},${b},${strength.toFixed(3)})`);
+  ctx.save();
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
 class TempleRenderer {
   constructor(canvas,gl) {
     this.canvas=canvas;this.gl=gl;this.sky=artImage('ravine.webp');
@@ -302,7 +351,7 @@ class TempleRenderer {
     gl.attachShader(p,compile(gl,gl.VERTEX_SHADER,vertex));gl.attachShader(p,compile(gl,gl.FRAGMENT_SHADER,fragment));gl.linkProgram(p);
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     gl.useProgram(p);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
-    this.uniform={};for(const name of ['camera','shake','lamp','fires','texel']) this.uniform[name]=gl.getUniformLocation(p,name==='fires'?'fires[0]':name);
+    this.uniform={};for(const name of ['camera','shake','lamp','fires','texel','atmo']) this.uniform[name]=gl.getUniformLocation(p,name==='fires'?'fires[0]':name);
     this.attrs=['position','normal','pigment','glow'].map(n=>gl.getAttribLocation(p,n));
     this.uniform.actionPosition=gl.getUniformLocation(p,'actionPosition[0]');
     this.uniform.actionColor=gl.getUniformLocation(p,'actionColor[0]');
@@ -450,9 +499,25 @@ class TempleRenderer {
     const settings=scene.app?.data.settings || {};
     this.simple=settings.lowQuality;
     this.courtLight.bind(cam,time,settings);
-    this.action.collect(scene,hero,settings);
+    this.action.collect(scene,hero,settings,time);
     gl.uniform4fv(this.uniform.actionPosition,this.action.positions);
     gl.uniform3fv(this.uniform.actionColor,this.action.colors);
+    const biomeId=f.biome?.id;
+    const baseAtmo=BIOME_ATMO[biomeId]||[0.085,0.072,0.068,0.22];
+    const boss=this.courtLight.lord;
+    const bossPhase=boss&&!boss.dead?(boss.phase||1):0;
+    const cw=this.courtLight.weight||0;
+    let ar=baseAtmo[0],ag=baseAtmo[1],ab=baseAtmo[2],ad=baseAtmo[3];
+    if(cw>0&&this.courtLight.info){
+      const sky=this.courtLight.info.sky;
+      const drama=bossPhase>=2?0.22:0.16;
+      ar=ar+(sky[0]*drama-ar)*cw;
+      ag=ag+(sky[1]*drama-ag)*cw;
+      ab=ab+(sky[2]*drama-ab)*cw;
+      ad=Math.min(0.45,ad+cw*(bossPhase>=2?0.12:0.06));
+    }
+    if(settings.lowQuality)ad*=0.5;
+    gl.uniform4f(this.uniform.atmo,ar,ag,ab,ad);
     const zoom=cam.zoom||1;
     const resolution=settings.lowQuality ? 1 : (scene.app?.worldScale || 2);
     if(this.canvas.width!==W*resolution) {
@@ -463,7 +528,8 @@ class TempleRenderer {
     this.marks.bind(scene,resolution);
     gl.uniform4f(this.uniform.camera,cam.x,cam.y,zoom,0);
     gl.uniform2f(this.uniform.shake,cam.shakeX||0,cam.shakeY||0);
-    gl.uniform4f(this.uniform.lamp,hero.x,1.4,hero.y,1+(scene.pelita||0)*.12);
+    const lampPulse=settings.reducedMotion?1:1+Math.sin(time*3.1)*.045;
+    gl.uniform4f(this.uniform.lamp,hero.x,1.4,hero.y,(1+(scene.pelita||0)*.12)*lampPulse);
     const flames=f.torches||[];
     const distance=t=>(t.x-hero.x)**2+(t.y-hero.y)**2;
     const closest=[...flames].sort((a,b)=>distance(a)-distance(b)).slice(0,8);
@@ -543,10 +609,21 @@ class TempleRenderer {
       } else gateway(m,x,y);
     }
     const halos=this.haloVertices;halos.length=0;
+    if(f.stairs && near(f.stairs.x,f.stairs.y) && !settings.lowQuality) {
+      const sp=settings.reducedMotion?.56:.52+.1*Math.sin(time*2.4);
+      fireHalo(halos,f.stairs.x+.5,f.stairs.y+.5,sp,.55,[.98,.76,.34]);
+    }
+    let activeEnemies=0;
     for(const e of scene.enemies||[]) {
-      if(e.dead || !near(e.x,e.y) || settings.lowQuality)continue;
+      if(e.dead || !near(e.x,e.y))continue;
+      activeEnemies++;
+      if(settings.lowQuality)continue;
       if(e.type==='banaspati')fireHalo(halos,e.x,e.y,1.2*torchPulse(fireTime,e.x),1.08);
       if(e.type==='hantu_jeruk_purut')fireHalo(halos,e.x,e.y,.52,1.25);
+      if(e.isBoss && (e.phase>=2 || e.enraged) && !settings.reducedMotion) {
+        const bp=.68+.22*Math.sin(time*(3.2+(e.phase||2)));
+        fireHalo(halos,e.x,e.y,bp,1.18,this.courtLight.info?.fire||[1,.48,.22]);
+      }
     }
     const fire=this.fireVertices;fire.length=0;
     for(const t of flames)if(near(t.x,t.y)) {
@@ -661,7 +738,16 @@ class TempleRenderer {
     } else if(this.sky.naturalWidth)ctx.drawImage(this.sky,-24-Math.sin(cam.x*.04)*20,-24-Math.sin(cam.y*.04)*20,W+48,H+48);
     this.courtLight.backdrop(ctx,cam);
     ctx.drawImage(this.canvas,0,0,W,H);
-    weather(ctx,this.courtLight.weight>.5?this.courtLight.info.weather:this.realm,cam,time,settings);
+    weather(ctx,this.courtLight.weight>.5?this.courtLight.info.weather:this.realm,cam,time,settings,{
+      biomeId,
+      bossPhase,
+      bossWeight:cw,
+    });
+    if(!settings.lowQuality) {
+      const combatHeat=Math.min(1,activeEnemies*.18+(cw>.3?.4:0));
+      const lowHp=hero.maxHp?Math.max(0,Math.min(1,1-(hero.hp||0)/(hero.maxHp*.42))):0;
+      drawCinematicGrade(ctx,[ar,ag,ab],combatHeat,bossPhase,lowHp,time,!!settings.reducedMotion);
+    }
     return true;
   }
 }

@@ -59,6 +59,13 @@ function engraving(ctx,c,z,u,scale) {
           ctx.moveTo(x-.14,side*w*.87);ctx.lineTo(x,side*w*.62);
         }
       }
+    } else if(c.kind==='clock' || c.shape==='cross') {
+      // Inset directional tick notches along chronos spokes & shadow knots
+      const ticks=Math.max(4,Math.floor(length));
+      for(let i=1;i<ticks;i++) {
+        const x=length*i/ticks;
+        ctx.moveTo(x,-w*.55);ctx.lineTo(x,w*.55);
+      }
     }
   } else if(z.type==='sector') {
     ctx.rotate(z.angle);
@@ -67,6 +74,9 @@ function engraving(ctx,c,z,u,scale) {
       ctx.moveTo(r*.19,0);
       ctx.quadraticCurveTo(r*.69,r*.14,r*.92,0);
       ctx.quadraticCurveTo(r*.58,-r*.14,r*.19,0);
+    } else {
+      // Inset cleave arc inside melee sectors (Jaws of Time, Spirit Embrace)
+      ctx.arc(0,0,r*.72,-z.arc*.38,z.arc*.38);
     }
   } else if(z.inner) {
     const count=c.kind==='eclipse'?24:12;
@@ -100,6 +110,15 @@ function engraving(ctx,c,z,u,scale) {
       ctx.moveTo(-.54,-.54);ctx.lineTo(.54,-.54);
       ctx.lineTo(.54,.54);ctx.lineTo(-.54,.54);ctx.closePath();
       ctx.rotate(Math.PI/6);
+    }
+  } else if(c.shape==='disc'||c.shape==='leap'||c.shape==='stones'||c.shape==='pools') {
+    // Concentric fracture ring strictly inset inside impact discs
+    const r=z.radius*.62;
+    ctx.moveTo(r,0);ctx.arc(0,0,r,0,TAU);
+    for(let i=0;i<4;i++) {
+      const a=i*Math.PI*.5+Math.PI*.25;
+      ctx.moveTo(Math.cos(a)*r*.38,Math.sin(a)*r*.38);
+      ctx.lineTo(Math.cos(a)*r*.94,Math.sin(a)*r*.94);
     }
   }
   ctx.strokeStyle='#210f18';ctx.lineWidth=1.8/scale;ctx.globalAlpha=.51;ctx.stroke();
@@ -182,32 +201,39 @@ export function drawBossWarning(ctx,cam,e,u,scratch) {
   ctx.lineJoin='round';ctx.lineCap='round';
   ctx.beginPath();
   for(const zone of c.zones)outline(ctx,zone);
+  const lockIn=!impact && u>.82;
+  const pulse=steady||impact?0:Math.sin(u*TAU*3)*.035;
   ctx.fillStyle='#430f1c';
-  ctx.globalAlpha=impact?0:.14;
+  ctx.globalAlpha=impact?0:(.15+(c.finisher?.05:0));
   ctx.fill();
   ctx.fillStyle=c.color;
   const fade=impact?Math.max(0,1-e.animT/12):1;
-  ctx.globalAlpha=impact?(steady ? .2 : .45)*fade:(.11+.095*u);
+  ctx.globalAlpha=impact?(steady ? .2 : .48)*fade:(.12+.115*u+pulse);
   ctx.fill();
-  ctx.globalAlpha=fade*.9;
-  ctx.lineWidth=3.4/scale;
-  ctx.strokeStyle='#30171e';
+  ctx.globalAlpha=fade*.94;
+  ctx.lineWidth=(c.finisher?4.2:3.5)/scale;
+  ctx.strokeStyle='#2a1118';
   ctx.stroke();
-  ctx.lineWidth=(c.finisher?1.78:1.38)/scale;
-  ctx.strokeStyle=c.color;
+  ctx.lineWidth=(c.finisher?2.05:1.48)/scale;
+  ctx.strokeStyle=lockIn?'#fff4cd':c.color;
   ctx.stroke();
   if(!impact) {
-    ctx.strokeStyle=u>.84?'#fff4cd':c.color;
+    ctx.strokeStyle=lockIn?'#fff4cd':c.color;
     for(const zone of c.zones) {
       if(!e.game.app.data.settings.lowQuality && c.shape!=='fan')
         engraving(ctx,c,zone,steady ? .5 : u,scale);
       progressMarks(ctx,c,zone,moving?1:u,scale);
     }
     // Countdown at the caster stays readable when the edges are offscreen.
+    const cx=moving?e.x:c.x,cy=moving?e.y:c.y;
     ctx.beginPath();
-    ctx.arc(moving?e.x:c.x,moving?e.y:c.y,.57,-Math.PI*.75,-Math.PI*.75+TAU*u);
-    ctx.lineWidth=1.8/scale;
-    ctx.strokeStyle='#fff2ce';ctx.stroke();
+    ctx.arc(cx,cy,.62,0,TAU);
+    ctx.lineWidth=1.1/scale;
+    ctx.strokeStyle='rgba(255,242,206,.28)';ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx,cy,.62,-Math.PI*.75,-Math.PI*.75+TAU*u);
+    ctx.lineWidth=(c.finisher?2.4:1.9)/scale;
+    ctx.strokeStyle=lockIn?'#ffffff':'#fff2ce';ctx.stroke();
   }
   ctx.restore();
 }

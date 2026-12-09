@@ -42,6 +42,10 @@ export function visitSorcery(scene,emit) {
         // The central eye opens behind the guardian. Keep the safe floor clear.
         const lift=c.kind==='eclipse'?8:6;
         sprite(c.x-.36,c.y-.36,.03+t*.46,34+35*t,t*.97,lift);
+        if(!simple && t>.35){
+          const pulse=.5+.5*Math.sin(t*14);
+          sprite(c.x-.36,c.y-.36,.08+t*.42,42+40*t,(t-.35)*.45*(.7+.3*pulse),lift+1.2,false,!flip);
+        }
       }else if(c.kind==='landslide' && e.wind<.32){
         for(const z of c.marks)sprite(z.x,z.y,.07,23,clamp((.32-e.wind)*10),e.wind*e.wind*495);
       }else if(c.kind==='seals'||c.kind==='blossom'||c.kind==='whirlpool'){
@@ -51,8 +55,8 @@ export function visitSorcery(scene,emit) {
     }
     if(e.state==='charge'){
       for(let j=1;j<=(simple?1:4);j++){
-        const d=c.at-j*.38;
-        if(d>=0)sprite(c.x+c.dx*d,c.y+c.dy*d,.13+j*.16,17+j*1.3,.72-j*.09);
+        const d=c.at-j*.36;
+        if(d>=0)sprite(c.x+c.dx*d,c.y+c.dy*d,.12+j*.16,18+j*1.6,.76-j*.11,j*.6);
       }
       continue;
     }
@@ -60,7 +64,14 @@ export function visitSorcery(scene,emit) {
     const u=e.animT/(c.finisher?42:31);
     if(u>=1)continue;
     if(c.kind==='eclipse'||c.kind==='wrath'){
-      sprite(c.x-.36,c.y-.36,.5+.5*u,69+u*13,.96,8-u*6);
+      sprite(c.x-.36,c.y-.36,.5+.5*u,69+u*15,.96,8-u*6);
+      if(!simple && u<.72){
+        const r=1.1+u*2.4;
+        for(let j=0;j<4;j++){
+          const a=j*TAU/4+u*.8;
+          sprite(c.x+Math.cos(a)*r,c.y+Math.sin(a)*r,.45+u*.5,28+u*10,.46*(1-u/.72),2,false,j%2===0);
+        }
+      }
       continue;
     }
     if(c.shape==='rush'){
@@ -96,7 +107,12 @@ export function visitSorcery(scene,emit) {
         if(c.shape==='wheel'||c.shape==='wings') {
           const d=z.radius*(.22+.74*(1-(1-u)**2));
           const a=z.angle;
-          sprite(z.x+d*z.dx,z.y+d*z.dy,u,c.shape==='wheel'?31:43,.95,3,false,Math.cos(a)<Math.sin(a));
+          const rev=Math.cos(a)<Math.sin(a);
+          sprite(z.x+d*z.dx,z.y+d*z.dy,u,c.shape==='wheel'?31:43,.95,3,false,rev);
+          if(!simple && u>.12){
+            const dTrail=z.radius*(.22+.74*(1-(1-(u-.12))**2));
+            sprite(z.x+dTrail*z.dx,z.y+dTrail*z.dy,u-.12,c.shape==='wheel'?25:34,.44*(1-u),2.2,false,rev);
+          }
           continue;
         }
         const count=simple?2:5;
@@ -128,7 +144,11 @@ export function visitSorcery(scene,emit) {
     if(!p.bossSource||p.dead)continue;
     const id=p.bossSource.type;
     const index=(id==='bujang_ganong'?0:4)+Math.floor(p.t*12)%4;
-    emit(id,index,p.x,p.y,17,.95,3,false,p.dx<p.dy);
+    const rev=p.dx<p.dy;
+    emit(id,index,p.x,p.y,17.5,.96,3,false,rev);
+    if(!simple && Number.isFinite(p.dx+p.dy)){
+      emit(id,index,p.x-p.dx*.28,p.y-p.dy*.28,12.5,.42,2.6,false,rev);
+    }
   }
 }
 

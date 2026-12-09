@@ -23,10 +23,11 @@ export function drawRhythm(ctx,p,touch,en) {
   ctx.beginPath();ctx.moveTo(x+3,y);ctx.lineTo(x+w-4,y);ctx.lineTo(x+w,y+4);
   ctx.lineTo(x+w,y+h-3);ctx.lineTo(x+w-3,y+h);ctx.lineTo(x+3,y+h);
   ctx.lineTo(x,y+h-3);ctx.lineTo(x,y+3);ctx.closePath();
-  ctx.fillStyle='#0a1618';ctx.fill();ctx.lineWidth=.85;ctx.strokeStyle=value>=3?'#ca9f64':'#577b73';ctx.stroke();
-  ctx.fillStyle='#655340';ctx.fillRect(x+5,y+1,w-10,.6);
-  ctx.fillStyle='#35463e';ctx.fillRect(x+5,y+h-1.5,w-10,.6);
-  ctx.fillStyle='#d8c599';ctx.fillRect(x+2,cy-2,.85,4);
+  ctx.fillStyle='#0a1618';ctx.fill();ctx.lineWidth=.9;ctx.strokeStyle=value>=3?'#d8ae70':'#5d847b';ctx.stroke();
+  ctx.fillStyle=value>=3?'#8a6d48':'#655340';ctx.fillRect(x+5,y+1,w-10,.7);
+  ctx.fillStyle='#35463e';ctx.fillRect(x+5,y+h-1.6,w-10,.6);
+  ctx.fillStyle=value>=3?'#ffe3a8':'#d8c599';ctx.fillRect(x+2,cy-2.2,.9,4.4);
+  ctx.fillStyle=value>=3?'#caa065':'#577b73';ctx.fillRect(x+w-3,cy-1.8,.8,3.6);
   ctx.font='600 '+(7.3*Math.min(1.35,getFontScale()))+'px system-ui,sans-serif';
   ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle=accent;
   const word=complete?'4 / 4':ready?(en?'FINISH':'AKHIR'):(en?'BEAT ':'KETUK ')+value;
@@ -35,11 +36,16 @@ export function drawRhythm(ctx,p,touch,en) {
     const cx=x+w-35+i*9,r=i===3?4.2:2.9;
     ctx.beginPath();ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r,cy);
     ctx.lineTo(cx,cy+r);ctx.lineTo(cx-r,cy);ctx.closePath();
-    ctx.strokeStyle=i===3&&ready?'#ffdf88':'#92aba8';
-    if(i<value){ctx.fillStyle=accent;ctx.fill();ctx.fillStyle='#ffefd1';ctx.fillRect(cx-.55,cy-1.5,.8,1.4);}else{ctx.lineWidth=.8;ctx.stroke();}
+    ctx.strokeStyle=i===3&&ready?'#ffe596':'#92aba8';
+    if(i<value){
+      ctx.fillStyle=accent;ctx.fill();
+      ctx.fillStyle='#fff6df';ctx.fillRect(cx-.65,cy-1.6,.9,1.5);
+    }else{
+      ctx.lineWidth=.82;ctx.stroke();
+    }
     if(i===3 && value>=3){
-      ctx.strokeStyle=complete?'#433720':'#ffdf88';
-      ctx.lineWidth=.8;ctx.strokeRect(cx-1.3,cy-1.3,2.6,2.6);
+      ctx.strokeStyle=complete?'#433720':'#ffe596';
+      ctx.lineWidth=.85;ctx.strokeRect(cx-1.35,cy-1.35,2.7,2.7);
     }
   }
   ctx.restore();

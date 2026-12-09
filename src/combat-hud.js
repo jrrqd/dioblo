@@ -94,8 +94,9 @@ function drawBottle(ctx,x,key,count,red) {
   ctx.restore();
 }
 
-function drawSkills(ctx,g) {
+function drawSkills(ctx,g,readyGleam) {
   const {char,player}=g;
+  const reduced=g.app.data.settings.reducedMotion;
   metalwork(ctx,'skills',138,219);
   const pad=g.app.input.gamepadActive;
   drawBottle(ctx,160,pad?'↑':'Q',char.potions.obat||0,true);
@@ -107,7 +108,9 @@ function drawSkills(ctx,g) {
     const hot=g.hoverSlot===i;
     const cx=x+w/2,cy=y+h/2;
     const cd=player.skillCds[id]||0;
-    brass(ctx,x,y,w,h,2,'#15151b',hot?'#ffe8a1':rank?GOLD:'#514637');
+    const gleam=readyGleam[id]||0;
+    const border=gleam>0&&!reduced?'#fff3be':hot?'#ffe8a1':rank?GOLD:'#514637';
+    brass(ctx,x,y,w,h,2,'#15151b',border);
     ctx.globalAlpha=rank?1:.36;
     drawSkillIcon(ctx,char.cls,i,x+1,y+1,w-2);
     ctx.globalAlpha=1;
@@ -118,18 +121,39 @@ function drawSkills(ctx,g) {
       ctx.fillStyle='#d6be93';ctx.fillRect(cx-3,cy-.6,6,4.6);
       ctx.fillStyle='#272021';ctx.fillRect(cx-.5,cy+.45,1,2);
     } else if(cd>0) {
-      // A moving radial shutter reveals the painted icon as the skill readies.
+      // A moving radial shutter with a glowing sweep hand reveals the icon as it readies.
       const remaining=clamp(cd/(player.skillDurations[id]||cd),0,1);
+      const sweepAngle=-Math.PI/2+TAU*remaining;
       ctx.save();ctx.beginPath();ctx.rect(x+1,y+1,w-2,h-2);ctx.clip();
-      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,w,-Math.PI/2,-Math.PI/2+TAU*remaining);
-      ctx.closePath();ctx.fillStyle='rgba(4,8,13,.82)';ctx.fill();ctx.restore();
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,w,-Math.PI/2,sweepAngle);
+      ctx.closePath();ctx.fillStyle='rgba(4,8,13,.82)';ctx.fill();
+      ctx.beginPath();ctx.moveTo(cx,cy);
+      ctx.lineTo(cx+Math.cos(sweepAngle)*w*.7,cy+Math.sin(sweepAngle)*w*.7);
+      ctx.strokeStyle='rgba(155,238,248,.85)';ctx.lineWidth=.85;ctx.stroke();
+      ctx.restore();
       ctx.beginPath();ctx.arc(cx,cy,8,-Math.PI/2,TAU*(1-remaining)-Math.PI/2);
-      ctx.strokeStyle='#8be1ec';ctx.lineWidth=1;ctx.stroke();
+      ctx.strokeStyle='#9beaf5';ctx.lineWidth=1.05;ctx.stroke();
       label(ctx,Math.ceil(cd),cx,cy,13);
     } else {
+      // Diagonal specular gleam sweeps across the slot when a skill finishes cooling down
+      if(gleam>0 && !reduced) {
+        const prog=1-gleam/.45;
+        const sx=x-w+prog*(w*2.6);
+        ctx.save();ctx.beginPath();ctx.rect(x+1,y+1,w-2,h-2);ctx.clip();
+        ctx.beginPath();
+        ctx.moveTo(sx,y+h);ctx.lineTo(sx+5,y+h);ctx.lineTo(sx+11,y);ctx.lineTo(sx+6,y);
+        ctx.closePath();
+        ctx.fillStyle='rgba(255,248,205,'+(gleam/.45*.68)+')';
+        ctx.fill();
+        ctx.restore();
+        brass(ctx,x-.5,y-.5,w+1,h+1,2,'rgba(255,242,190,'+(gleam/.45*.14)+')','rgba(255,245,198,'+(gleam/.45*.85)+')');
+      } else if(hot) {
+        ctx.strokeStyle='rgba(255,238,175,.55)';ctx.lineWidth=.8;
+        ctx.strokeRect(x+1.5,y+1.5,w-3,h-3);
+      }
       for(let pip=0;pip<rank;pip++)diamond(ctx,cx+3*(pip-(rank-1)/2),y+h-1,1.1,'#ffe2a3');
     }
-    label(ctx,pad?PAD_KEYS[i]:KEYS[i],cx,y+h+6,17,hot?IVORY:rank?GOLD:'#a79780',7);
+    label(ctx,pad?PAD_KEYS[i]:KEYS[i],cx,y+h+6,17,hot||gleam>0?IVORY:rank?GOLD:'#a79780',7);
     if(hot) {
       const info=t(SKILLS[id].name)+'  ·  '+(rank?'Lv '+rank:t('Kitab'));
       brass(ctx,MID-64,204,128,15,3,'#0d1014',BRONZE);
@@ -154,10 +178,16 @@ function currency(ctx,g,x,y) {
 
 function dashGauge(ctx,g,x,y,w) {
   const ready=1-g.player.dashCd/MOVE.dashCooldown;
+  const full=ready>=.999;
+  const pulse=full && !g.app.data.settings.reducedMotion ? .5+.5*Math.sin(g.floorT*5.5) : 0;
   ctx.fillStyle='#3f4646';ctx.fillRect(x,y,w,2);
-  ctx.fillStyle=ready===1?'#baf9ee':'#69abae';ctx.fillRect(x,y,w*ready,2);
-  diamond(ctx,x+w*ready,y+1,2.1,'#fcf3c9');
-  label(ctx,g.app.input.gamepadActive?'B   ·   DASH':'SHIFT   ·   DASH',x+w,y-8,w,ready===1?IVORY:'#a4bac1',7,'right');
+  ctx.fillStyle=full?'#c4fff4':'#69abae';ctx.fillRect(x,y,w*ready,2);
+  if(full) {
+    ctx.fillStyle='rgba(255,252,226,'+(.35+pulse*.35)+')';
+    ctx.fillRect(x,y,w,.7);
+  }
+  diamond(ctx,x+w*ready,y+1,2.1+pulse*.35,full?'#fffbe0':'#fcf3c9');
+  label(ctx,g.app.input.gamepadActive?'B   ·   DASH':'SHIFT   ·   DASH',x+w,y-8,w,full?IVORY:'#a4bac1',7,'right');
 }
 
 export class CombatHud {
@@ -165,6 +195,8 @@ export class CombatHud {
     this.shade=backdrop();
     this.orbs=new VitalOrbs();
     this.activeElite=null;
+    this.prevSkillCds={};
+    this.skillGleam={};
   }
 
   // The boss keeps the plaque until the encounter ends. A recently damaged
@@ -183,6 +215,18 @@ export class CombatHud {
       this.activeElite=best;
       this.trail=ratio;
     } else this.trail=Math.max(ratio,this.trail-dt*.45);
+    // Track skill cooldown completions to trigger a crisp ready-gleam sweep
+    const cds=g.player?.skillCds;
+    if(cds) {
+      for(const id of Object.keys(this.skillGleam)) {
+        this.skillGleam[id]=Math.max(0,this.skillGleam[id]-dt);
+      }
+      for(const id of CLASSES[g.char.cls].skills) {
+        const cur=cds[id]||0, prev=this.prevSkillCds[id]||0;
+        if(prev>0 && cur<=0) this.skillGleam[id]=.45;
+        this.prevSkillCds[id]=cur;
+      }
+    }
   }
 
   header(ctx,g) {
@@ -308,7 +352,7 @@ export class CombatHud {
         circle(ctx,393,220,10);
         ctx.strokeStyle='#c6a16f';ctx.lineWidth=1.2;ctx.stroke();
       }
-      drawSkills(ctx,g);
+      drawSkills(ctx,g,this.skillGleam);
       dashGauge(ctx,g,W-124,H-24,58);
     }
     if(g.perfectDodgeT>0) {

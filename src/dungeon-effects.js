@@ -33,18 +33,31 @@ export function bloodStain(mesh, stain, lowQuality) {
 }
 
 // Open bands leave the underlying stone visible through each dropped item.
-export function itemSeal(mesh,drop,color,time) {
-  const n=16,r=drop.item?.relicOf?.57:.44;
-  const offset=.23*Math.sin(time*1.42+drop.x+drop.y);
-  const point=(i,d)=>{
-    const a=offset+i*TAU/n;
-    return [drop.x+Math.cos(a)*d,.046,drop.y+Math.sin(a)*d];
+export function itemSeal(mesh, drop, color, time) {
+  const n = 16, relic = !!drop.item?.relicOf, rare = drop.item?.rarity && drop.item.rarity !== 'putih';
+  const r = relic ? 0.6 : 0.46;
+  const offset = 0.26 * Math.sin(time * 1.42 + drop.x + drop.y);
+  const pulse = 0.28 + (rare ? 0.12 : 0) + 0.08 * Math.sin(time * 2.6 + drop.x);
+  const point = (i, d, off = offset) => {
+    const a = off + i * TAU / n;
+    return [drop.x + Math.cos(a) * d, 0.046, drop.y + Math.sin(a) * d];
   };
-  for(let i=0;i<n;i++){
-    const end=i+(i%4===3?.55:1);
-    const a=point(i,r),b=point(i,r-.048),c=point(end,r),d=point(end,r-.048);
-    mesh.tri(a,b,c,color,.28);mesh.tri(c,b,d,color,.28);
-    if(i%4===0)mesh.tri(point(i-.46,r+.025),point(i,r+.16),point(i+.46,r+.025),color,.53);
+  for (let i = 0; i < n; i++) {
+    const end = i + (i % 4 === 3 ? 0.55 : 1);
+    const a = point(i, r), b = point(i, r - 0.05), c = point(end, r), d = point(end, r - 0.05);
+    mesh.tri(a, b, c, color, pulse);
+    mesh.tri(c, b, d, color, pulse);
+    if (i % 4 === 0) {
+      mesh.tri(point(i - 0.48, r + 0.025), point(i, r + (relic ? 0.2 : 0.16)), point(i + 0.48, r + 0.025), color, pulse + 0.28);
+    }
+    // Inner counter-rotating sacred ring for rare and relic drops.
+    if (rare && i % 2 === 0) {
+      const innerR = r * 0.64;
+      const p1 = point(i, innerR, -offset * 1.3);
+      const p2 = point(i, innerR - 0.032, -offset * 1.3);
+      const p3 = point(i + 0.72, innerR, -offset * 1.3);
+      mesh.tri(p1, p2, p3, color, pulse + 0.18);
+    }
   }
 }
 
@@ -134,36 +147,48 @@ export function missile(mesh, shot, lowQuality) {
 }
 
 export function groundSpell(mesh, zone, time, simple) {
-  const snare=zone.kind==='snare';
-  const count=simple?12:24;
-  const color=snare?0xd2bd89:0x84b752;
-  for(let i=0;i<count;i++) {
-    const a=i*TAU/count, b=(i+.82)*TAU/count;
-    const point=(angle,r)=>[zone.x+Math.cos(angle)*r,.045,zone.y+Math.sin(angle)*r];
-    const outer=point(a,zone.r), inner=point(a,zone.r*.97), next=point(b,zone.r);
-    mesh.tri(outer,inner,next,color,.24);
-    mesh.tri(inner,point(b,zone.r*.97),next,color,.24);
-    if(i%2)continue;
-    const d=zone.r*(.28+.56*Math.abs(Math.sin(i*4.2+zone.x)));
-    const x=zone.x+Math.cos(a)*d,z=zone.y+Math.sin(a)*d;
-    if(snare)mesh.tri([x-.13,.05,z],[x,.29,z+.12],[x+.13,.05,z],color);
+  const snare = zone.kind === 'snare';
+  const count = simple ? 12 : 24;
+  const color = zone.color ? pigment(zone.color) : (snare ? 0xd2bd89 : 0x84b752);
+  const pulse = 0.28 + 0.12 * Math.sin(time * 3.8 + zone.x + zone.y);
+  const spin = time * (snare ? -0.35 : 0.45);
+  for (let i = 0; i < count; i++) {
+    const a = spin + i * TAU / count, b = spin + (i + 0.84) * TAU / count;
+    const point = (angle, r) => [zone.x + Math.cos(angle) * r, 0.045, zone.y + Math.sin(angle) * r];
+    const outer = point(a, zone.r), inner = point(a, zone.r * 0.96), next = point(b, zone.r);
+    mesh.tri(outer, inner, next, color, pulse);
+    mesh.tri(inner, point(b, zone.r * 0.96), next, color, pulse);
+    if (!simple && i % 4 === 0) {
+      const mOuter = point(a - spin * 1.6, zone.r * 0.58);
+      const mInner = point(a - spin * 1.6, zone.r * 0.52);
+      const mNext = point(b - spin * 1.6, zone.r * 0.58);
+      mesh.tri(mOuter, mInner, mNext, color, pulse + 0.14);
+    }
+    if (i % 2) continue;
+    const d = zone.r * (0.28 + 0.56 * Math.abs(Math.sin(i * 4.2 + zone.x)));
+    const x = zone.x + Math.cos(a) * d, z = zone.y + Math.sin(a) * d;
+    if (snare) mesh.tri([x - 0.13, 0.05, z], [x, 0.31, z + 0.12], [x + 0.13, 0.05, z], color, 0.22);
     else {
-      puddle(mesh,x,z,zone.r*.20,i,0x465731);
-      const rise=(time*.7+i*.37)%1;
-      mesh.tier(x,.055+rise*.32,z,.06,.06,.045,.045,.06,color,5,.2);
+      puddle(mesh, x, z, zone.r * 0.2, i, 0x465731);
+      const rise = (time * 0.75 + i * 0.37) % 1;
+      mesh.tier(x, 0.055 + rise * 0.38, z, 0.065, 0.065, 0.035, 0.035, 0.075, color, 5, 0.34);
     }
   }
 }
 
 export function spellVolume(mesh, event, simple) {
-  const u=event.t/event.life, color=pigment(event.color);
-  const n=simple?5:12;
-  if(event.kind==='ring' || event.kind==='gather') {
-    const gather=event.kind==='gather';
-    for(let i=0;i<n;i++) {
-      const a=i*TAU/n+event.seed+u, d=event.radius*(gather?1-u:.55+.45*u);
-      const x=event.x+Math.cos(a)*d,z=event.y+Math.sin(a)*d;
-      mesh.tier(x,.06+(gather?u:.25*Math.sin(Math.PI*u)),z,.065,.065,.008,.008,.20*(1-u),color,4,.65);
+  const u = event.t / Math.max(0.001, event.life), color = pigment(event.color || '#ffd27f');
+  const n = simple ? 5 : 12;
+  if (event.kind === 'ring' || event.kind === 'gather' || event.kind === 'burst' || event.kind === 'slam') {
+    const gather = event.kind === 'gather';
+    const burst = event.kind === 'burst' || event.kind === 'slam';
+    for (let i = 0; i < n; i++) {
+      const a = i * TAU / n + (event.seed || 0) + u * (burst ? 1.4 : 1);
+      const d = (event.radius || 1) * (gather ? 1 - u : burst ? 0.32 + 0.72 * u : 0.55 + 0.45 * u);
+      const x = event.x + Math.cos(a) * d, z = event.y + Math.sin(a) * d;
+      const h = (burst ? 0.36 : 0.24) * (1 - u);
+      const y = 0.06 + (gather ? u * 0.9 : (burst ? 0.35 : 0.25) * Math.sin(Math.PI * u));
+      mesh.tier(x, y, z, 0.07, 0.07, 0.008, 0.008, h, color, 4, 0.78);
     }
   }
 }

@@ -30,17 +30,21 @@ function etch(ctx,points,color,width=.6) {
 function medallion(ctx,x,y,size) {
   ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
   ctx.fillStyle='#211b19';ctx.fillRect(-size,-size,size*2,size*2);
-  ctx.strokeStyle='#d3ab6b';ctx.lineWidth=.55;ctx.strokeRect(-size,-size,size*2,size*2);
-  ctx.fillStyle='#91afa3';ctx.fillRect(-size*.42,-size*.42,size*.84,size*.84);
+  ctx.strokeStyle='#dfb878';ctx.lineWidth=.6;ctx.strokeRect(-size,-size,size*2,size*2);
+  ctx.fillStyle='#91afa3';ctx.fillRect(-size*.44,-size*.44,size*.88,size*.88);
+  ctx.fillStyle='rgba(235,255,246,.72)';ctx.fillRect(-size*.32,-size*.32,size*.34,size*.34);
   ctx.restore();
 }
 function obsidian(ctx,outline,width,height) {
   path(ctx,outline);
   ctx.fillStyle=gradient(ctx,0,0,width*.16,height,STONE);ctx.fill();
-  ctx.strokeStyle=gradient(ctx,0,0,width,height,BRASS);ctx.lineWidth=2;ctx.stroke();
+  ctx.strokeStyle=gradient(ctx,0,0,width,height,BRASS);ctx.lineWidth=2.1;ctx.stroke();
   ctx.save();ctx.clip();
+  // Recessed inner bevel shadow and crisp upper gold specular chamfer
+  ctx.strokeStyle='rgba(3,5,7,.58)';ctx.lineWidth=3.2;path(ctx,outline);ctx.stroke();
+  ctx.fillStyle='rgba(255,236,192,.14)';ctx.fillRect(0,0,width,2.2);
   if(relief?.naturalWidth){
-    ctx.save();ctx.globalAlpha=.27;
+    ctx.save();ctx.globalAlpha=.29;
     for(let x=0;x<width;x+=54)ctx.drawImage(relief,x,0,54,54);
     ctx.restore();
   }

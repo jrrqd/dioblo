@@ -14,6 +14,10 @@ const titles = {
   batara_kala: ['Pemangsa Waktu','Devourer of Time','#e2b7ff'],
 };
 const numerals = ['', 'I', 'II', 'III'];
+const phaseCries = {
+  2: ['AMUK BANGKIT', 'WRATH AWAKENS'],
+  3: ['MURKA PUNCAK', 'FINAL RECKONING'],
+};
 const GOLD = '#e5be79';
 const ink = '#080a0e';
 
@@ -70,6 +74,7 @@ export function bossMessage(g, boss, en=getLanguage()==='en') {
     const inPath=!!(cast.zones && g.player && !cast.hit && dangerAt(cast,g.player.x,g.player.y));
     return {...base,kind:charging?'charge':'wind',title:en?cast.nameEn:cast.name,
       hint:en?cast.hintEn:cast.hint,progress:Math.max(0,Math.min(1,progress)),
+      finisher:!!cast.finisher,
       inPath,status:inPath?(en?'IN PATH':'DALAM SASARAN'):(en?'CLEAR OF PATH':'DI LUAR SASARAN'),color:cast.color};
   }
   if (boss.state==='attack' && boss.recovery>0) {
@@ -78,7 +83,8 @@ export function bossMessage(g, boss, en=getLanguage()==='en') {
       progress:Math.min(1,boss.recovery/expires),hint:(en?'Opening  ':'Celah  ')+(Math.ceil(boss.recovery*10)/10).toFixed(1)+' s'};
   }
   const kind=active?cue.kind:'health';
-  return {...base,kind,title:kind==='phase'?(en?'Phase ':'Fase ')+numerals[phase]:titles[id]?.[en?1:0]};
+  const cry=kind==='phase'?(phaseCries[phase]?.[en?1:0]||''):'';
+  return {...base,kind,title:kind==='phase'?(en?'Phase ':'Fase ')+numerals[phase]+(cry?' · '+cry:''):titles[id]?.[en?1:0]};
 }
 
 export function drawBoss(ctx,g,boss,trail) {
@@ -95,12 +101,13 @@ export function drawBoss(ctx,g,boss,trail) {
     const practice=g.practiceResult==='won';
     if (!practice)ctx.globalAlpha=Math.min(1,(2.6-msg.age)*3);
     ctx.translate(0,practice?66:21);
-    ctx.fillStyle='rgba(7,11,15,.93)';ctx.fillRect(-101,-19,202,38);
+    ctx.fillStyle='rgba(7,11,15,.94)';ctx.fillRect(-108,-20,216,40);
+    ctx.strokeStyle='rgba(229,190,121,.35)';ctx.lineWidth=.8;ctx.strokeRect(-106,-18,212,36);
     for(const side of [-1,1]) {
-      ctx.save();ctx.scale(1,side);wings(ctx,18,99,90,GOLD);ctx.restore();
+      ctx.save();ctx.scale(1,side);wings(ctx,19,105,96,GOLD);ctx.restore();
     }
-    text(ctx,practice?(en?'PRACTICE WON':'LATIHAN BERHASIL'):(en?'VICTORY':'KEMENANGAN'),0,-8,148,7.2,GOLD);
-    text(ctx,msg.name,0,5,174,13,'#fff1d5',true);
+    text(ctx,practice?(en?'PRACTICE WON':'LATIHAN BERHASIL'):(en?'VICTORY':'KEMENANGAN'),0,-8.5,152,7.2,GOLD);
+    text(ctx,msg.name,0,5.5,180,13.4,'#fff1d5',true);
     ctx.restore();
     return true;
   }
@@ -108,65 +115,84 @@ export function drawBoss(ctx,g,boss,trail) {
   const panel=warning||msg.kind==='recovery';
   const announce=msg.kind==='intro'||msg.kind==='phase';
   const hp=Math.max(0,Math.min(1,boss.hp/boss.maxHp));
-  ctx.fillStyle='rgba(6,9,13,.91)';
+  const enraged=msg.phase>=2;
+  // Brief atmospheric flash along the upper edge on a phase shift.
+  if (msg.transition && !reduced && msg.age<.65) {
+    const flash=(1-msg.age/.65)*.22;
+    ctx.save();
+    ctx.globalAlpha=flash;
+    ctx.fillStyle=tone;
+    ctx.fillRect(-240,0,480,34);
+    ctx.restore();
+  }
+  ctx.fillStyle='rgba(6,9,13,.93)';
   ctx.beginPath();
-  ctx.moveTo(-100,0);ctx.lineTo(100,0);ctx.lineTo(92,24);ctx.lineTo(81,28);
-  ctx.lineTo(-81,28);ctx.lineTo(-92,24);ctx.closePath();ctx.fill();
-  text(ctx,msg.name,0,10,109,10.8,'#fff0cf',true);
+  ctx.moveTo(-108,0);ctx.lineTo(108,0);ctx.lineTo(99,24);ctx.lineTo(88,28);
+  ctx.lineTo(-88,28);ctx.lineTo(-99,24);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=enraged?tone:'rgba(229,190,121,.34)';
+  ctx.lineWidth=enraged?.95:.65;
+  ctx.stroke();
+  text(ctx,msg.name,0,9.5,116,11.2,'#fff0cf',true);
   const phaseLabel=msg.transition ? (en?'PHASE ':'FASE ')+numerals[msg.phase] : numerals[msg.phase]+' / '+numerals[msg.phases];
-  text(ctx,phaseLabel,-72,10,33,7.5,tone);
-  text(ctx,Math.ceil(hp*100)+'%',72,10,30,7.5,'#ffe8c1');
-  ctx.fillStyle='#856346';ctx.fillRect(-86,17,172,7);
-  ctx.fillStyle='#261718';ctx.fillRect(-85.5,17.5,171,6);
-  ctx.fillStyle='#ffd291';ctx.fillRect(-85,18,170*Math.max(hp,Math.min(1,trail||0)),5);
-  ctx.fillStyle='#a22827';ctx.fillRect(-85,18,170*hp,5);
-  ctx.fillStyle='#e14f39';ctx.fillRect(-85,18,170*hp,2.2);
-  ctx.fillStyle='#ffab72';ctx.fillRect(-85,18,170*hp,.6);
+  text(ctx,phaseLabel,-78,9.5,36,7.5,tone);
+  text(ctx,Math.ceil(hp*100)+'%',78,9.5,32,7.5,'#ffe8c1');
+  ctx.fillStyle=enraged?tone:'#856346';ctx.fillRect(-92,16.5,184,7.5);
+  ctx.fillStyle='#241416';ctx.fillRect(-91.2,17.2,182.4,6.1);
+  ctx.fillStyle='#ffd291';ctx.fillRect(-90.5,17.8,181*Math.max(hp,Math.min(1,trail||0)),5);
+  ctx.fillStyle=msg.phase>=3?'#941e42':'#a22827';ctx.fillRect(-90.5,17.8,181*hp,5);
+  ctx.fillStyle=msg.phase>=3?'#db3c62':'#e14f39';ctx.fillRect(-90.5,17.8,181*hp,2.2);
+  ctx.fillStyle='#ffbf82';ctx.fillRect(-90.5,17.8,181*hp,.7);
   for(const side of [-1,1]) {
-    gem(ctx,side*87,20.5,4,GOLD);gem(ctx,side*87,20.5,2,ink);gem(ctx,side*87,20.5,1,tone);
+    gem(ctx,side*93,20.3,4.2,GOLD);gem(ctx,side*93,20.3,2.1,ink);gem(ctx,side*93,20.3,1.1,tone);
   }
   for(let i=1;i<msg.phases;i++){
-    const x=85-170*i/msg.phases;
-    ctx.fillStyle=ink;ctx.fillRect(x-.7,17,1.4,7);
-    gem(ctx,x,17.5,2.2,i<msg.phase?'#956855':tone);
+    const x=90.5-181*i/msg.phases;
+    ctx.fillStyle=ink;ctx.fillRect(x-.85,16.5,1.7,7.5);
+    const broken=i<msg.phase;
+    gem(ctx,x,17,2.4,broken?'#5a3d36':GOLD);
+    gem(ctx,x,17,1.2,broken?'#2c1b18':tone);
   }
   if (msg.transition || msg.kind==='intro') {
     // Short phase flourish runs above the warning, even during a live cast.
     for (const side of [-1,1]) {
       ctx.save();ctx.scale(side,1);
-      ctx.strokeStyle=tone;ctx.lineWidth=.58;
+      ctx.strokeStyle=tone;ctx.lineWidth=.72;
       ctx.beginPath();
-      ctx.moveTo(91,20.5);ctx.lineTo(95,20.5);ctx.lineTo(105+8*enter,10);
-      ctx.lineTo(102+8*enter,10);ctx.lineTo(98,14);ctx.stroke();
-      gem(ctx,96+5*enter,23,1.1,tone);
+      ctx.moveTo(97,20.3);ctx.lineTo(102,20.3);ctx.lineTo(112+10*enter,9.5);
+      ctx.lineTo(108+10*enter,9.5);ctx.lineTo(104,13.5);ctx.stroke();
+      gem(ctx,103+6*enter,23,1.3,tone);
       ctx.restore();
     }
   }
   if (panel || announce) {
-    const width=panel?98:86;
-    ctx.fillStyle='rgba(7,11,16,.92)';ctx.fillRect(-width,27,width*2,warning?23:panel?17:16);
+    const width=panel?104:94;
+    ctx.fillStyle='rgba(7,11,16,.93)';ctx.fillRect(-width,27,width*2,warning?23:panel?17:17);
+    if (warning && msg.finisher) {
+      ctx.strokeStyle=msg.color||GOLD;ctx.lineWidth=.75;
+      ctx.strokeRect(-width+.5,27.5,width*2-1,22);
+    }
     if (panel) {
       const color=warning?msg.color||'#ffba82':'#95e6cf';
-      text(ctx,msg.title,-50,34,87,7.8,color,true);
-      text(ctx,msg.hint,47,34,95,7.4,'#fff2dc');
-      gem(ctx,-3,34,1.5,GOLD);
+      text(ctx,msg.title,-53,34,92,7.9,color,true);
+      text(ctx,msg.hint,50,34,98,7.4,'#fff2dc');
+      gem(ctx,-3,34,1.6,GOLD);
       if (warning) {
         const signal=msg.inPath?'#ffd196':'#a6dfc3';
-        text(ctx,msg.status,0,44,98,6.6,signal);
+        text(ctx,msg.status,0,44,102,6.6,signal);
         // Arrowheads point inward only when this cast covers the player.
         // A gap is local to this pattern; other creatures can still attack.
         for(const side of [-1,1]) {
-          const start=side*(msg.inPath?42:39),tip=side*(msg.inPath?39:42);
+          const start=side*(msg.inPath?44:40),tip=side*(msg.inPath?40:44);
           ctx.beginPath();ctx.moveTo(start,41.8);ctx.lineTo(tip,44);ctx.lineTo(start,46.2);
           ctx.strokeStyle=signal;ctx.lineWidth=.95;ctx.stroke();
         }
       }
       const y=warning?49:42;
-      ctx.fillStyle='#4c4239';ctx.fillRect(-width,y,width*2,1.3);
-      ctx.fillStyle=color;ctx.fillRect(-width,y,width*2*msg.progress,1.3);
+      ctx.fillStyle='#4c4239';ctx.fillRect(-width,y,width*2,1.5);
+      ctx.fillStyle=color;ctx.fillRect(-width,y,width*2*msg.progress,1.5);
     } else {
-      text(ctx,msg.title,0,34,159,8.8,tone,true);
-      wings(ctx,43,71+enter*17,62+enter*17,GOLD);
+      text(ctx,msg.title,0,34.5,176,8.8,tone,true);
+      wings(ctx,44,78+enter*18,68+enter*18,GOLD);
     }
   }
   ctx.restore();

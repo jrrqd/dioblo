@@ -4,7 +4,7 @@ export function fireReach(age) {
 }
 
 export function torchPulse(time, seed) {
-  return 1 + .085*Math.sin(time*5.3+seed) + .054*Math.sin(time*9.7+seed*2) + .026*Math.sin(time*16.3+seed*.7);
+  return 1 + .085*Math.sin(time*5.3+seed) + .054*Math.sin(time*9.7+seed*2) + .026*Math.sin(time*16.3+seed*.7) + .014*Math.sin(time*24.7+seed*1.4);
 }
 
 // One depth-tested plane per plume. UV height starts at the brazier lip.
@@ -31,9 +31,15 @@ export function fireFan(vertices,event,simple,steady,halos) {
     const dx=Math.cos(angle)*depth, dz=Math.sin(angle)*depth;
     if(!simple) {
       const trail=.44+.26*Math.sin(seed+age*4);
-      flame(vertices,event.x+dx*trail,event.y+dz*trail,.035,width*.94,
-        height*.54,event.t,seed+2,fade*.51,(dx-dz)*.066);
-      if(halos && i%3===0)fireHalo(halos,event.x+dx,event.y+dz,fade*.82,.59);
+      flame(vertices,event.x+dx*trail,event.y+dz*trail,.035,width*.96,
+        height*.58,event.t*1.12,seed+2,fade*.54,(dx-dz)*.075);
+      // Low-lying incandescent coal bed trailing closer to the caster
+      if(i%2===0) {
+        const bed=.22+.16*Math.cos(seed+age*3.2);
+        flame(vertices,event.x+dx*bed,event.y+dz*bed,.02,width*.72,
+          height*.36,event.t*.88,seed+5.1,fade*.38,(dx-dz)*.04);
+      }
+      if(halos && i%2===0)fireHalo(halos,event.x+dx,event.y+dz,fade*.86,.62);
     }
     flame(vertices,event.x+dx,event.y+dz,.035,
       width,height,steady?0:event.t,seed,fade,.22*(Math.cos(angle)-Math.sin(angle)));
@@ -77,20 +83,27 @@ vec4 flamePixel(vec2 uv,float time,float seed,float strength) {
   float edges=(1.-smoothstep(.74,1.,abs(uv.x)))*(1.-smoothstep(.78,1.,h));
   float base=smoothstep(0.,.15,h+.025-abs(uv.x)*.08);
   float flameAlpha=smoothstep(-.17,.3,body)*base*edges;
-  float energy=clamp(.11+.83*body+.19*(1.-h)+noise*.27,0.,1.);
-  vec3 fire=mix(vec3(.69,.035,.006),vec3(1.,.25,.015),smoothstep(.08,.42,energy));
-  fire=mix(fire,vec3(1.,.76,.16),smoothstep(.44,.78,energy));
-  fire=mix(fire,vec3(1.,.98,.81),smoothstep(.76,1.,energy));
+  float energy=clamp(.12+.84*body+.21*(1.-h)+noise*.29,0.,1.);
+  vec3 fire=mix(vec3(.64,.03,.005),vec3(1.,.24,.012),smoothstep(.08,.40,energy));
+  fire=mix(fire,vec3(1.,.74,.14),smoothstep(.42,.76,energy));
+  fire=mix(fire,vec3(1.,.98,.84),smoothstep(.74,.98,energy));
+  // Hotter incandescent core near the brazier lip, subtle smoky ember-cool at high tips
+  float coreHeat=smoothstep(.82,1.,energy)*(1.-smoothstep(.05,.38,h));
+  fire=mix(fire,vec3(1.,1.,.96),coreHeat*.55);
+  float tipCool=smoothstep(.68,1.,h)*(1.-smoothstep(.35,.75,energy));
+  fire=mix(fire,vec3(.32,.07,.03),tipCool*.42);
   float spark=0.;
-  for(int i=0;i<4;i++){
+  for(int i=0;i<6;i++){
     float k=float(i);
-    float age=fract(time*(.61+.15*k)+seed*.43+k*.27);
-    vec2 d=uv-vec2((k-1.5)*.32+gust*.55+age*.18*sin(seed+k*4.+age*5.),.29+.68*age);
-    d.y*=.47;
-    spark+=sin(age*3.14159)*(1.-smoothstep(.012,.047,length(d)));
+    float age=fract(time*(.58+.14*k)+seed*.43+k*.19);
+    float swirl=sin(seed+k*4.1+age*6.2)*(.14+.12*age);
+    vec2 d=uv-vec2((k-2.5)*.22+gust*.58+swirl,.24+.74*age);
+    d.y*=.44;
+    float twinkle=.72+.28*sin(time*17.+k*6.3+seed);
+    spark+=sin(age*3.14159)*twinkle*(1.-smoothstep(.011,.044,length(d)));
   }
-  vec3 light=mix(fire,vec3(1.,.8,.29),spark);
-  return vec4(light,clamp(flameAlpha+spark,0.,1.)*strength);
+  vec3 light=mix(fire,vec3(1.,.86,.38),clamp(spark,0.,1.));
+  return vec4(light,clamp(flameAlpha+spark*.92,0.,1.)*strength);
 }
 `;
 
@@ -130,6 +143,13 @@ export function flameResponse(g,lord,x,y,steady,out){
     const gust=Math.max(0,1-(dx*dx+dz*dz)/8)*Math.min(1,hero.dashT*.35);
     out.lean+=gust*(hero.dashX-hero.dashY)*.36;
     out.power+=gust*.31;
+  } else if(hero?.silatFinishT>0){
+    const dx=x-hero.x,dz=y-hero.y,d2=dx*dx+dz*dz;
+    if(d2<14){
+      const flare=(1-d2/14)*Math.min(1,hero.silatFinishT*3);
+      out.lean+=flare*(dx-dz)*.18;
+      out.power+=flare*.28;
+    }
   }
   return out;
 }
