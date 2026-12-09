@@ -67,3 +67,7 @@ The six attendants use staggered 16-frame idle loops built from the original NPC
 Each station has its own character painting. Kiai carries a staff, Lumbung carries a woven rice basket and lantern, Kitab reads a palm-leaf manuscript, and the gate guard bears a spear and shield. Gema holds a wayang puppet while Meditasi sits cross-legged with prayer beads. The small resting atlas and animated frames use the same six paintings.
 
 ![Six Kraton attendants in station order](../assets/painted/kraton-attendants.webp)
+
+The attendants now perform separate 24-frame actions. Kiai bows over his staff and lifts his beads, Lumbung hoists her rice pannier, Kitab turns a manuscript leaf across its binding, the gate guard plants his spear and braces his shield, Gema articulates the wayang around her grip, and Meditasi counts prayer beads. Each cycle has its own tempo. The standing figures share an eye-to-ground reference, and the seated ascetic retains adult proportions. Both renderers use the same capped depth adjustment (up to 12% in either direction) around the camera centre.
+
+![Six attendant actions shown at a common preview tempo](shots/kraton-role-actions.webp)

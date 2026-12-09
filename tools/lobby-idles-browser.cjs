@@ -31,16 +31,22 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
         const pose=s=>paintedFrame(s.art,'idle',s.frame,false,null,null,s);
         const poses=stations.map(pose);
         hub.t=1.5;hub.draw(app.ctx);
-        const moving=stations.every((s,i)=>pose(s).sheet===sheet && pose(s).sourceX!==poses[i].sourceX);
+        const moving=stations.every((s,i)=>pose(s).sheet===sheet && (pose(s).sourceX!==poses[i].sourceX || pose(s).sourceY!==poses[i].sourceY));
         app.data.settings.reducedMotion=true;hub.draw(app.ctx);
         const cells=new Set(stations.map(s=>{
           const p=pose(s),canvas=document.createElement('canvas');canvas.width=canvas.height=48;
           canvas.getContext('2d').drawImage(p.sheet,p.sourceX,p.sourceY,p.sw,p.sh,0,0,48,48);
           return canvas.toDataURL();
         }));
-        return {far,nearby,moving,unique:cells.size,still:stations.every(s=>s.frame===0),gpu:hub.rendererName==='WebGL'};
+        const actress=stations[4], widths=[];
+        for(const depth of [-10,0,10]){
+          hub.cam.x=actress.x-depth;hub.cam.y=actress.y;hub.draw(app.ctx);
+          widths.push(pose(actress).dw);
+        }
+        const depthScaled=widths[0]<widths[1] && widths[1]<widths[2];
+        return {far,nearby,moving,depthScaled,unique:cells.size,still:stations.every(s=>s.frame===0),gpu:hub.rendererName==='WebGL'};
       });
-      assert.deepEqual(result,{far:[],nearby:['kiai','lumbung','kitab','pintujelajah','gema','meditasi'],moving:true,unique:6,still:true,gpu});
+      assert.deepEqual(result,{far:[],nearby:['kiai','lumbung','kitab','pintujelajah','gema','meditasi'],moving:true,depthScaled:true,unique:6,still:true,gpu});
       await page.close();
     }
     console.log('All six proximity labels and painted idles passed on WebGL and Canvas, including reduced motion.');

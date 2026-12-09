@@ -40,6 +40,15 @@ const VOID = 0;
 const LABEL_SIZE = 9;
 const LABEL_H = 12;
 
+// Eye-to-ground distances in the standing paintings share a 202 px reference.
+const BODY_SCALE = [202/211,202/189,202/201,202/199,202/196,1];
+const IDLE_SECONDS = [4.8,3.6,4.1,4.4,3.0,5.7];
+
+function stationHeight(s,camera) {
+  const depth=(s.x-camera.x)+(s.y-camera.y);
+  return 34*BODY_SCALE[s.idleRow]*(1+clamp(depth*.009,-.12,.12));
+}
+
 const STATIONS = [
   { id: 'kiai', art: 'kiai', x: 6.5, y: 6.5, label: 'Kiai' },
   { id: 'lumbung', art: 'lumbung', x: 18.5, y: 6.5, label: 'Lumbung' },
@@ -221,10 +230,10 @@ export class Hub {
     const near=this.nearestStation();
     for(const s of this.hub.stations) {
       const p=this.cam.project(s.x,s.y);
-      const top=p.y-47;
+      const top=p.y-stationHeight(s,this.cam)*(s.id==='meditasi'?.64:.96)-LABEL_H-2;
       const dx=Math.abs(mouse.x-p.x);
       if(s===near && dx<=textWidth(s.label,LABEL_SIZE)/2+5 && mouse.y>=top-2 && mouse.y<=top+LABEL_H+2)return s;
-      const distance=Math.hypot(dx,mouse.y-p.y+14);
+      const distance=Math.hypot(dx,mouse.y-p.y+stationHeight(s,this.cam)*(s.id==='meditasi'?.27:.43));
       if(distance<14 && distance<score){nearest=s;score=distance;}
     }
     return nearest;
@@ -306,8 +315,9 @@ export class Hub {
 
   draw(ctx) {
     for(const s of this.hub.stations){
-      const phase=this.t/(2.8+s.idleRow*.23)+s.idleRow*.37;
-      s.frame=this.app.data.settings.reducedMotion?0:Math.floor(phase*16)%16;
+      s.drawHeight=stationHeight(s,this.cam);
+      const phase=this.t/IDLE_SECONDS[s.idleRow]+s.idleRow*.37;
+      s.frame=this.app.data.settings.reducedMotion?0:Math.floor(phase*24)%24;
     }
     const hero = {x:this.px,y:this.py,faceX:this.faceX,faceY:this.faceY,frame:this.frame,anim:this.anim,animT:this.animT,stride:this.stride,game:this};
     const gpu = templeRenderer();
@@ -449,7 +459,7 @@ export class Hub {
   drawStationLabel(ctx,p,s) {
     const label = s.label;
     const w = textWidth(label, LABEL_SIZE) + 6;
-    const top=p.y-47;
+    const top=p.y-stationHeight(s,this.cam)*(s.id==='meditasi'?.64:.96)-LABEL_H-2;
     ctx.fillStyle='#5b3a1df5';
     ctx.fillRect(p.x-w/2-2,top,w+4,LABEL_H);
     ctx.fillStyle='#f3cb7a';

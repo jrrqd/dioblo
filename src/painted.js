@@ -39,7 +39,7 @@ export function loadLobbyIdles() {
   if(lobbySheet)return Promise.resolve(lobbySheet);
   return lobbyLoad ||= Promise.all([
     lobbyRest || fetchImage('kraton-attendants.webp',true).then(image=>lobbyRest=image),
-    fetchImage('kraton-attendant-idles.webp',true).then(image=>lobbySheet=image),
+    fetchImage('kraton-role-idles.webp',true).then(image=>lobbySheet=image),
   ]).then(()=>lobbySheet).finally(()=>{lobbyLoad=null;});
 }
 export async function loadCast() {
@@ -69,8 +69,9 @@ const actorFrameCache = new Map();
 export function paintedFrame(id,state,frame,flip=false,face=null,size=null,actor=null) {
   if((lobbySheet || lobbyRest) && actor?.idleRow!=null){
     const sheet=lobbySheet || lobbyRest, row=actor.idleRow;
-    const columns=lobbySheet?16:3, cell=sheet.width/columns, height=size||34;
-    return {sheet,sourceX:(lobbySheet?frame:row%3)*cell,sourceY:(lobbySheet?row:Math.floor(row/3))*cell,sw:cell,sh:cell,
+    const columns=lobbySheet?12:3, cell=sheet.width/columns;
+    const height=size || actor.drawHeight || 34;
+    return {sheet,sourceX:(lobbySheet?frame%12:row%3)*cell,sourceY:(lobbySheet?row*2+Math.floor(frame/12):Math.floor(row/3))*cell,sw:cell,sh:cell,
       dw:height,dh:height,pivot:.98,pivotX:.5,bob:0,mirror:false,motion:true};
   }
   if(Object.hasOwn(heroColumns,id)) {
