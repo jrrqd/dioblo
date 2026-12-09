@@ -34,20 +34,24 @@ function position(actor,state,snap) {
   actor.faceX=state.faceX;actor.faceY=state.faceY;
   actor.dead=state.dead;actor.hp=state.hp;actor.maxHp=state.maxHp;
 }
-function advance(actor) {
-  actor.x+=(actor.tx-actor.x)*.27;actor.y+=(actor.ty-actor.y)*.27;
+function advance(actor,blend=.27) {
+  actor.x+=(actor.tx-actor.x)*blend;actor.y+=(actor.ty-actor.y)*blend;
   actor.animT=(actor.animT||0)+1;
   actor.frame=Math.floor(actor.animT/5)%4;
   if(actor.anim==='walk')actor.stride=(actor.stride||0)+.13;
   if(actor.dead)actor.deadT=(actor.deadT||0)+1;
 }
-function syncList(rows,map,actors,revision,create,update,skip) {
+function syncList(rows,map,actors,revision,snap,create,update,skip) {
   let count=0;
   for(const row of rows){
     if(skip?.(row))continue;
     let actor=map.get(row.id);
     if(!actor){actor=create(row);map.set(row.id,actor);}
-    actor.seenRevision=revision;update(actor,row);actors[count++]=actor;
+    actor.seenRevision=revision;
+    // The transport reuses unchanged delta rows. Their actor keeps animating
+    // toward the last authoritative target between network updates.
+    if(snap || actor.snapshotRow!==row){update(actor,row);actor.snapshotRow=row;}
+    actors[count++]=actor;
   }
   actors.length=count;
   for(const [key,actor] of map)if(actor.seenRevision!==revision)map.delete(key);
@@ -92,6 +96,7 @@ export class OnlineGame extends Game {
       this.audio.setMusic('dungeon',this.floor.kind==='lord'?2:1,this.floor.biome.id);
     }
     const snap=changed||this.lastTick<0;
+    const previous=this.snapshot;
     this.lastTick=s.tick;this.snapshot=s;this.own=own;
     if(own.dead&&!this.player.dead)forgetOnlineSession(this.session.token);
     position(this.player,own,snap);
@@ -99,13 +104,13 @@ export class OnlineGame extends Game {
     this.char.level=own.level;this.char.gold=own.gold;this.char.xp=own.xp;
     this.tirtaSpent=!!own.springUsed;
     const revision=++this.viewRevision;
-    syncList(s.players,this.peers,this.allies,revision,p=>{
+    if(snap || s.players!==previous.players)syncList(s.players,this.peers,this.allies,revision,snap,p=>{
       return {id:p.id,kind:p.cls,char:{cls:p.cls,gender:p.gender}};
     },(a,p)=>{a.name=p.name;position(a,p,snap);},p=>p.id===own.id||p.away);
-    syncList(s.enemies,this.mobs,this.enemies,revision,
+    if(snap || s.enemies!==previous.enemies)syncList(s.enemies,this.mobs,this.enemies,revision,snap,
       e=>new Enemy(this,{type:e.type,x:e.x,y:e.y,lord:e.boss,champion:e.champion}),
       (a,e)=>position(a,e,snap));
-    syncList(s.loot,this.drops,this.pickups,revision,
+    if(snap || s.loot!==previous.loot)syncList(s.loot,this.drops,this.pickups,revision,snap,
       o=>new Pickup(this,{...o,item:o.base?{base:o.base,rarity:o.rarity,affixes:[]}:null}),()=>{});
     if(snap){this.cam.x=own.x;this.cam.y=own.y;}
     for(const event of s.events||[])if(event.id>this.lastEvent) {
@@ -167,6 +172,11 @@ export class OnlineGame extends Game {
       if(ml>.15){ax=mx/ml;ay=my/ml;}
     }
     const enabled=!this.player.dead&&!this.showMap&&!this.host.orientationPaused;
+    // Show the local aim on this frame. A confirmed cast, hit or death
+    // retains its server-authored facing through the action's animation.
+    if(enabled && (this.player.anim==='idle'||this.player.anim==='walk')){
+      this.player.faceX=ax;this.player.faceY=ay;
+    }
     this.connection.setMotion({depth:this.depth,dx:enabled?dx/len:0,dy:enabled?dy/len:0,aimX:ax,aimY:ay,attack:enabled&&input.isDown('attack')});
     if(input.pressed('attack'))this.act({attack:true});
     if(input.pressed('dash'))this.act({dash:true});
@@ -175,7 +185,9 @@ export class OnlineGame extends Game {
     if(input.pressed('belt2'))this.act({potion:'bai'});
     for(let i=0;i<5;i++)if(input.pressed('skill'+(i+1)))this.act({skill:i});
     this.floorT+=1/60;this.combatVfx.update(1/60);this.fx.update();
-    advance(this.player);for(const a of this.allies)advance(a);
+    // A local confirmed step reaches 90% in four frames. Remote figures
+    // continue through their longer interpolation window between packets.
+    advance(this.player,.45);for(const a of this.allies)advance(a);
     for(const e of this.enemies)advance(e);
     for(const p of this.pickups)p.t+=1/60;
     this.cam.x+=(this.player.x-this.cam.x)*.28;this.cam.y+=(this.player.y-this.cam.y)*.28;

@@ -64,8 +64,49 @@ const {chromium}=require('playwright');
       const aim=Math.abs(motion.aimX-1)<1e-8&&Math.abs(motion.aimY)<1e-8;
       game.app.input.touch={active:true,originX:32,originY:200,mx:29,my:205};
       let circles=0;const arc=ctx.arc.bind(ctx);ctx.arc=(...args)=>{circles++;arc(...args);};
-      draw();hud.dispose();
-      return {stable,changed,members,aim,stickCircles:circles};
+      draw();
+      // A 150 ms input echo is replayed on the simulation's actual 60 Hz
+      // update clock, so local response and network delay can be distinguished.
+      const own={...hero,name:'Ratri',x:0,y:0,anim:'idle',faceX:0,faceY:1};
+      game.cam.x=game.cam.y=0;
+      Object.assign(game.player,{x:0,y:0,tx:0,ty:0});
+      accept([own]);
+      const look={...input,moveVector:()=>({x:0,y:0}),mouse:{inside:true,x:250,y:140}};
+      let aimFrame=0;
+      for(let i=1;i<=12;i++){
+        if(i===9)accept([{...own,faceX:1,faceY:0}]);
+        OnlineGame.prototype.update.call(game,look);
+        if(!aimFrame && game.player.faceX>.99)aimFrame=i;
+      }
+      accept([{...own,anim:'cast',faceX:0,faceY:-1}]);
+      OnlineGame.prototype.update.call(game,look);
+      const castFacing=game.player.faceX===0&&game.player.faceY===-1;
+      accept([own]);game.showMap=true;
+      OnlineGame.prototype.update.call(game,look);
+      const mapFacing=game.player.faceX===0&&game.player.faceY===1;
+      game.showMap=false;
+      // Self and peer receive identical authoritative, one-tile steps.
+      const peerState={...players[1],x:0,y:0,anim:'idle',faceX:0,faceY:1};
+      accept([own,peerState]);accept([{...own,x:1},{...peerState,x:1}]);
+      let self90=0,peer90=0;
+      for(let i=1;i<=12;i++){
+        OnlineGame.prototype.update.call(game,look);
+        if(!self90&&game.player.x>=.9)self90=i;
+        if(!peer90&&game.allies[0].x>=.9)peer90=i;
+      }
+      const noOvershoot=game.player.x<=1&&game.allies[0].x<=1;
+      // Tick-only and sparse delta frames preserve unchanged row identities.
+      let copies=0;
+      const group=[own,...players.slice(1).map(p=>({...p,anim:'idle',faceY:0,get faceX(){copies++;return 1;}}))];
+      accept(group);copies=0;
+      for(let i=0;i<80;i++)accept(group);
+      const stableCopies=copies;
+      copies=0;
+      const sparse=[...group];sparse[3]={...sparse[3],faceX:-1};copies=0;
+      accept(sparse);const sparseCopies=copies;
+      const corrected=game.allies.find(p=>p.id===3).faceX===-1;
+      hud.dispose();
+      return {stable,changed,members,aim,stickCircles:circles,aimFrame,self90,peer90,noOvershoot,stableCopies,sparseCopies,corrected,castFacing,mapFacing};
     });
     console.log(JSON.stringify(result));
     assert.equal(result.stable.labels,1600);
@@ -73,6 +114,8 @@ const {chromium}=require('playwright');
     assert.ok(result.changed.updatedRoster && result.changed.hp===45 && result.changed.cooldown==='2s' && result.changed.disabled);
     if(!process.env.PROFILE_BASELINE){
       assert.equal(result.stable.mutations,0);assert.equal(result.stable.measure,0);
+      assert.ok(result.aimFrame===1&&result.self90<=4&&result.peer90===8&&result.noOvershoot);
+      assert.ok(result.stableCopies===0&&result.sparseCopies===0&&result.corrected&&result.castFacing&&result.mapFacing);
       assert.equal(result.changed.labels,1);assert.equal(result.changed.retainedRow,true);
     }
   }finally{await browser.close();}

@@ -81,3 +81,20 @@ export function wireSnapshot(r,now,viewer,ack={}){
     current.frame.events.filter(e=>e.id>ack.sinceEvent);
   return {...result,events};
 }
+
+// Opt-in sparse representation. An immutable baseline already contains
+// room identity and stairs, and absent change lists mean no changes.
+export function sparseFrame(frame){
+  if(!frame.delta)return frame;
+  const out={delta:true,depth:frame.depth,seed:frame.seed,tick:frame.tick,cursor:frame.cursor,
+    baseTick:frame.baseTick,baseCursor:frame.baseCursor};
+  for(const key of ['players','enemies','loot','removedPlayers','removedEnemies','removedLoot','events']){
+    if(frame[key]?.length)out[key]=frame[key];
+  }
+  return out;
+}
+
+export function quietFrame(frame){
+  return frame.delta && !['players','enemies','loot','removedPlayers','removedEnemies','removedLoot','events']
+    .some(key=>frame[key]?.length);
+}

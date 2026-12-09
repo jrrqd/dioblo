@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {wireSnapshot,discardWireHistory} from './wire.mjs';
+import {wireSnapshot,discardWireHistory,sparseFrame,quietFrame} from './wire.mjs';
 import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {existsSync,mkdirSync,openSync,closeSync,fsyncSync,readFileSync,renameSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
@@ -94,6 +94,33 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
       if(!r.players.length){discardWireHistory(r);r.contactIndex=null;}
     }
   }
+  // At most one outstanding observation and one input waiter per hero.
+  // The common room clock wakes all interested clients after a simulation step.
+  const waiting=new Map();
+  function quietSignature(r,t){
+    if(r.players.some(p=>!p.warded&&!p.dead&&!p.away))return '';
+    return r.serial+'|'+r.depth+'|'+r.players.map(p=>
+      [p.id,p.lastSeq,p.dead,p.away,!p.left&&t-p.lastSeen<ONLINE_MS].join(',')).join('|');
+  }
+  function waitRoom(r,key,res,signature,maxMs){
+    let group=waiting.get(r);
+    if(!group){group=new Map();waiting.set(r,group);}
+    if(group.has(key)||res.destroyed)return Promise.resolve();
+    return new Promise(done=>{
+      const timer=setTimeout(finish,maxMs);
+      function finish(){
+        clearTimeout(timer);res.off('close',finish);group.delete(key);
+        if(!group.size)waiting.delete(r);
+        done();
+      }
+      group.set(key,{signature,finish});res.once('close',finish);
+    });
+  }
+  function notifyRoom(r,t){
+    const group=waiting.get(r);if(!group)return;
+    const signature=quietSignature(r,t);
+    for(const waiter of group.values())if(waiter.signature!==signature)waiter.finish();
+  }
   function advance(){
     const t=now();
     if(++updates%HZ===0)cleanup(t);
@@ -101,6 +128,7 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
       if(!r.players.length)continue;
       const before=r.tick,oldDepth=r.depth,dead=r.players.filter(p=>p.dead).length,wards=r.players.filter(p=>p.warded).length;
       step(r,t);
+      notifyRoom(r,t);
       if(r.tick!==before)changed=true;
       if(r.depth!==oldDepth || r.players.filter(p=>p.dead).length>dead || r.players.filter(p=>p.warded).length!==wards)save();
     }
@@ -115,7 +143,7 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
     return {r,p};
   }
   function activate(r,p,t){
-    const parked=r.parked.indexOf(p);
+    const parked=r.players.includes(p) ? -1 : r.parked.indexOf(p);
     if(parked!==-1){r.parked.splice(parked,1);r.players.push(p);}
     resume(r,p,t);
   }
@@ -206,17 +234,36 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
       if((p.away || t-p.lastSeen>GRACE_MS) && !p.dead && r.players.filter(q=>q!==p&&!q.dead && t-q.lastSeen<=GRACE_MS).length>=CAPACITY)reject(409,'Room full');
       if(reading){
         activate(r,p,t);
-        return reply(200,url.searchParams.get('wire')==='1'?
-          wireSnapshot(r,t,p,wireAck(url.searchParams,true)):snapshot(r,t,p));
+        if(url.searchParams.get('wire')!=='1')return reply(200,snapshot(r,t,p));
+        const ack=wireAck(url.searchParams,true),lean=url.searchParams.get('lean')==='1';
+        let frame=wireSnapshot(r,t,p,ack);
+        if(autoTick && url.searchParams.get('wait')==='1' && quietFrame(frame)){
+          const signature=quietSignature(r,t);
+          if(signature && !r.players.some(hero=>t-hero.lastInput<75)){
+            await waitRoom(r,p.id+'-read',res,signature,750);
+            if(res.destroyed)return;
+            frame=wireSnapshot(r,now(),p,ack);
+          }
+        }
+        return reply(200,lean?sparseFrame(frame):frame);
       }
       const m=input(body);
       const ack=body.sync===true && body.wire===1?wireAck(body):null;
-      const result=()=>ack?{seq:p.lastSeq,snapshot:wireSnapshot(r,t,p,ack)}:{seq:p.lastSeq};
+      const result=()=>{
+        if(!ack)return {seq:p.lastSeq};
+        const frame=wireSnapshot(r,now(),p,ack);
+        return {seq:p.lastSeq,snapshot:body.lean===1?sparseFrame(frame):frame};
+      };
       activate(r,p,t);
       if(m.depth!==undefined && m.depth!==r.depth){p.lastSeq=Math.max(p.lastSeq,m.seq);changed=true;return reply(200,result());}
       const ward=p.warded;
+      const fresh=m.seq>p.lastSeq;
       applyInput(p,m,t);changed=true;
       if(ward && !p.warded)save();
+      if(autoTick && fresh && ack && body.afterStep===1){
+        await waitRoom(r,p.id+'-input',res,null,65);
+        if(res.destroyed)return;
+      }
       return reply(200,result());
     }catch(err){
       if(!err.status)console.error('Multiplayer request failed',err.message);
@@ -226,7 +273,9 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
   server.keepAliveTimeout=5000;server.maxRequestsPerSocket=1200;
   const timer=autoTick?setInterval(advance,1000/HZ):null;
   return {server,rooms,advance,save,close:async()=>{
-    clearInterval(timer);save();
+    clearInterval(timer);
+    for(const group of waiting.values())for(const waiter of group.values())waiter.finish();
+    save();
     if(server.listening)await new Promise(done=>{server.close(done);server.closeIdleConnections();});
   }};
 }

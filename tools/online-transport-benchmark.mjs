@@ -29,11 +29,40 @@ globalThis.fetch=async(url,opts)=>{
   await sleep(rtt/2,undefined,{signal:opts.signal});
   return new Response(raw,{status:res.status});
 };
-let previousTick=-1;
+let previousTick=-1,lastFrame=session.snapshot;
 const connection=new OnlineConnection(session,s=>{
-  samples[phase].states++;if(previousTick!==s.tick)samples[phase].uniqueTicks++;previousTick=s.tick;
+  lastFrame=s; samples[phase].states++;if(previousTick!==s.tick)samples[phase].uniqueTicks++;previousTick=s.tick;
 },()=>{});
 try{
+  if(process.argv.includes('--feedback')){
+    const until=async(test,message)=>{
+      const deadline=performance.now()+2200;
+      while(!test() && performance.now()<deadline)await sleep(4);
+      if(!test())throw Error(message);
+    };
+    await sleep(1100);samples.idle={requests:0,post:0,bytes:0,states:0,uniqueTicks:0};
+    await sleep(3000);
+    const quiet=samples.idle;phase='discovery';
+    samples.discovery={requests:0,post:0,bytes:0,states:0,uniqueTicks:0};
+    const start=performance.now();
+    const res=await network(base+'/api/multi/join',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({name:'New arrival',cls:'satria',gender:'female',room:room.id})});
+    const peer=await res.json();if(!res.ok)throw Error(JSON.stringify(peer));
+    await until(()=>lastFrame.players.some(p=>p.id===peer.id),'Observer missed new peer');
+    const discoveryMs=Math.round(performance.now()-start),latencies=[];
+    // Actual attack intentions and actual server combat events. Interleave
+    // trials across different offsets from the 50 ms simulation clock.
+    for(let i=0;i<9;i++){
+      await sleep(380+i*7);
+      const cursor=lastFrame.events.at(-1)?.id||0;
+      const at=performance.now();connection.command({attack:true});
+      await until(()=>lastFrame.events.some(e=>e.id>cursor&&e.actor===session.id&&e.kind==='attack'),'Attack event missing');
+      latencies.push(Math.round(performance.now()-at));
+    }
+    latencies.sort((a,b)=>a-b);
+    const result={rtt,occupancy,quietMs:3000,quiet,discoveryMs,attackMs:latencies,medianAttackMs:latencies[4]};
+    console.log(JSON.stringify(result));
+  }else{
   await sleep(2500);
   phase='move';intentAt=performance.now();
   connection.setMotion({...connection.motion,dx:1,aimX:1,aimY:0});
@@ -41,4 +70,5 @@ try{
   phase='fight';connection.setMotion({...connection.motion,dx:0,attack:true});
   connection.command({skill:0});await sleep(2500);
   console.log(JSON.stringify({roundTripMs:rtt,occupancy,phaseMs:2500,firstMoveAckMs:Math.round(firstMoveMs),samples}));
+  }
 }finally{connection.stop();await service.close();}

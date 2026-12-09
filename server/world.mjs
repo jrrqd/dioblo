@@ -180,8 +180,16 @@ function hurtEnemy(r,e,p,amount){
   }
 }
 function collect(r,p){
-  r.loot=r.loot.filter(drop=>{
-    if(distance(drop,p)>.85||!clear(r,p,drop))return true;
+  // Keep the shared loot list when nobody collected anything. Most ticks
+  // contain zero claims, even when several heroes share a room.
+  let kept;
+  for(let i=0;i<r.loot.length;i++){
+    const drop=r.loot[i],dx=drop.x-p.x,dy=drop.y-p.y;
+    if(dx*dx+dy*dy>.85*.85 || !clear(r,p,drop)){
+      if(kept)kept.push(drop);
+      continue;
+    }
+    if(!kept)kept=r.loot.slice(0,i);
     if(drop.kind==='gold')p.sheet.gold+=drop.value;
     else {
       const item=drop.item,slot=baseById(item.base)?.slot,old=p.sheet.equipped[slot];
@@ -192,8 +200,8 @@ function collect(r,p){
       }else p.sheet.gold+=sellValue(item);
     }
     event(r,'pickup',drop,{actor:p.id,value:drop.value,kindOfLoot:drop.kind,name:drop.item?itemName(drop.item):undefined});
-    return false;
-  });
+  }
+  if(kept)r.loot=kept;
 }
 function targets(r,p,range,arc=-1){
   return r.enemies.filter(e=>{
@@ -351,13 +359,38 @@ function enemyTurn(r,e,heroes){
   const speed=def.speed/HZ*(e.slow>r.tick?.55:1);
   move(r,e,e.faceX*speed,e.faceY*speed);
 }
+// Once every creature is out of aggro range, unchanged hero positions and
+// an unchanged floor cannot start an encounter. Keep ticking mana, buffs
+// and grace on schedule. Fresh input and party changes always wake the room.
+function stillQuiet(r,active,now){
+  const q=r.quiet;
+  if(!q || q.floor!==r.floor || q.enemies!==r.enemies || q.enemyCount!==r.enemies.length ||
+    q.loot!==r.loot || q.lootCount!==r.loot.length || q.heroes.length!==active.length)return false;
+  for(let i=0;i<active.length;i++){
+    const p=active[i],last=q.heroes[i],a=p.actions;
+    if(last.hero!==p || last.x!==p.x || last.y!==p.y || last.warded!==p.warded ||
+      ((p.dx||p.dy) && now-p.lastInput<400) || a.attack || a.dash || a.interact ||
+      a.skill!==undefined || a.potion)return false;
+  }
+  return true;
+}
+function quietUpkeep(r,active){
+  for(const p of active)if(!p.warded){
+    p.empowered=p.empower>r.tick;
+    if((p.actionUntil||0)<=r.tick)p.anim='idle';
+    p.mana=Math.min(p.maxMana,p.mana+.85/HZ);
+  }
+}
 export function step(r,now=Date.now()){
   const active=r.players.filter(p=>!p.dead && now-p.lastSeen<=GRACE_MS);
   for(const p of r.players)p.away=now-p.lastSeen>GRACE_MS;
-  if(!active.length)return;
+  if(!active.length){r.quiet=null;return;}
   r.tick++;
+  if(stillQuiet(r,active,now)){quietUpkeep(r,active);return;}
+  r.quiet=null;
   contactBins(r);
   let descend=false;
+  const startingLoot=r.loot,startingLootCount=r.loot.length;
   for(const p of active)if(heroTurn(r,p,now))descend=true;
   if(descend){
     r.depth++;r.seed=freshSeed();installFloor(r,true);
@@ -366,6 +399,16 @@ export function step(r,now=Date.now()){
   }
   const fighters=active.filter(p=>!p.warded);
   for(const e of r.enemies)if(!e.dead)enemyTurn(r,e,fighters);
+  // A drop from a later hero may still be waiting for the first hero's
+  // pickup check next tick. Moving parties and ongoing fights stay active.
+  if(startingLoot!==r.loot || startingLootCount!==r.loot.length)return;
+  if(active.some(p=>(p.dx||p.dy) && now-p.lastInput<400))return;
+  const danger=r.enemies.some(e=>!e.dead && (e.wind || e.anim!=='idle' ||
+    fighters.some(p=>!p.dead && (e.x-p.x)**2+(e.y-p.y)**2<100)));
+  if(!danger)r.quiet={
+    floor:r.floor,enemies:r.enemies,enemyCount:r.enemies.length,loot:r.loot,lootCount:r.loot.length,
+    heroes:active.map(hero=>({hero,x:hero.x,y:hero.y,warded:hero.warded})),
+  };
 }
 export function snapshot(r,now=Date.now(),viewer){
   const visible=r.players.filter(p=>!p.away && !p.dead);

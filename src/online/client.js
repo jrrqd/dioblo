@@ -60,7 +60,7 @@ export function mergeOnlineFrame(previous,frame){
   if(!frame.delta)return frame;
   if(!previous || frame.baseCursor!==previous.cursor || frame.baseTick!==previous.tick ||
      frame.depth!==previous.depth || frame.seed!==previous.seed)return null;
-  return {...previous,room:frame.room,depth:frame.depth,seed:frame.seed,tick:frame.tick,
+  return {...previous,room:frame.room??previous.room,depth:frame.depth,seed:frame.seed,tick:frame.tick,
     cursor:frame.cursor,stairs:frame.stairs??previous.stairs,events:frame.events||[],
     players:mergeRows(previous.players,frame.players,frame.removedPlayers),
     enemies:mergeRows(previous.enemies,frame.enemies,frame.removedEnemies),
@@ -129,7 +129,7 @@ export class OnlineConnection {
     this.onStatus('retry',error);
   }
   requestFrame() {
-    const current=this.frame,query={wire:1,sinceEvent:this.lastEvent};
+    const current=this.frame,query={wire:1,lean:1,sinceEvent:this.lastEvent};
     if(!this.forceFull && Number.isSafeInteger(current.cursor)){
       query.sinceTick=current.tick;query.sinceDepth=current.depth;query.sinceCursor=current.cursor;
     }
@@ -169,7 +169,7 @@ export class OnlineConnection {
     try{
       const baseline=this.frame;
       const frame=await request('state',{token:this.session.token,
-        query:{room:this.session.room,...this.requestFrame()},
+        query:{room:this.session.room,wait:active?0:1,...this.requestFrame()},
         signal:AbortSignal.any([this.controller.signal,AbortSignal.timeout(9000)])});
       this.acceptFrame(frame,baseline);
     }catch(error){this.status(error);delay=700;}
@@ -189,7 +189,7 @@ export class OnlineConnection {
       body=this.inflight;
       this.sentAimX=body.aimX;this.sentAimY=body.aimY;this.lastAimAt=start;
       const baseline=this.frame;
-      const result=await request('input',{body:{...body,sync:true,...this.requestFrame()},token:this.session.token,
+      const result=await request('input',{body:{...body,sync:true,afterStep:this.inflightAction?1:0,...this.requestFrame()},token:this.session.token,
         signal:AbortSignal.any([attempt.signal,this.controller.signal,AbortSignal.timeout(7000)])});
       this.acknowledge(body.seq);
       if(result.snapshot && !this.stopped){

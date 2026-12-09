@@ -39,3 +39,20 @@ Run `node tools/online-transport-benchmark.mjs` from the game checkout. Set `RTT
 *The first two-hero baseline measured snapshot callbacks rather than unique tick IDs. Each callback came from a serial full-state request.
 
 `node tools/online-transport-test.mjs` covers stalled idle requests, lost acknowledgements, exact action retries, row reconstruction, stale baselines, stationary aim and waking an idle sender.
+
+### Quiet rooms and action feedback
+
+Clients can request a held state read after the previous frame reports no changes. The server holds it for up to 750 ms only while everyone in the room is warded, inactive or dead. A join, departure, aim update or first movement changes the room signature and wakes the read on the next 20 Hz simulation step. Active combat rooms continue to sample at the regular update cadence. Each hero can hold at most one read and one action response. Disconnecting the HTTP request releases its waiter.
+
+An explicitly initiated attack, cast or interaction can request that its POST response follow the next simulation step, capped at 65 ms. This lets the server include the resolved combat event in the first response. The delay concerns confirmed outcomes; local input handling still happens immediately. An ability on cooldown or a missed interaction may produce no event. New clients also request sparse deltas, which omit unchanged collection fields. Clients using the previous wire format continue receiving its original fields.
+
+In the eight-hero, 80 ms fixture above, the immediately preceding release used 53,436 JSON bytes and 72 requests across all three 2.5-second phases. The quiet-room and action update used 42,764 bytes and 54 requests. Movement and combat delivered 24 and 23 distinct ticks respectively on both versions.
+
+| Two-hero fixture, 80 ms simulated RTT | Previous release | Quiet reads and resolved action replies |
+| --- | ---: | ---: |
+| Requests during three warm, quiet seconds | 28 | 3 |
+| JSON body bytes during those three seconds | 8,145 | 1,126 |
+| Time for one idle observer to see a new player | 81 ms | 65 ms |
+| Median command-to-authoritative-attack-event, nine attacks | 190 ms | 116 ms |
+
+Run `RTT_MS=80 node tools/online-transport-benchmark.mjs --feedback` for the two-hero trial. `node server/wire-wait-test.mjs` separately verifies that a real held request wakes on a new arrival, the initiating POST includes its attack, and the previous wire format is preserved. Measurements use local HTTP with controlled latency. Join discovery is a single sample and attack timing excludes display refresh, hardware, packet loss and real-world routing.

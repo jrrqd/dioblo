@@ -51,7 +51,7 @@ The game has no runtime package dependencies. The release is exported from a Git
 python3 tools/export-runtime.py /tmp/dioblo-release --revision HEAD
 ```
 
-The export directory must be empty. Its release.json identifies the commit and lists SHA-256 hashes of player files. Publish assets and modules first, then publish the entry page and release manifest. Keep the previous build in a private backup. The RADR Git repository lives outside the public web root. Demo films are hosted in the [GitHub media release](https://github.com/jrrqd/dioblo/releases/tag/dioblo-1.5-media).
+The export directory must be empty. Its release.json identifies the commit and lists SHA-256 hashes of player files. Publish assets and modules first, then publish the entry page and release manifest. The export writes a content-addressed JavaScript copy beside each original module. Keep published hash-named modules when updating the site so open tabs can still load their original version. RADR caches those URLs for a year and revalidates the entry page on each visit. Keep the previous build in a private backup. The RADR Git repository lives outside the public web root. Demo films are hosted in the [GitHub media release](https://github.com/jrrqd/dioblo/releases/tag/dioblo-1.5-media).
 
 ## Hunter spell artwork
 
