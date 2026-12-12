@@ -16,9 +16,15 @@ const pages=new Map();
 const peerPages=new Map();
 const reference={};
 for(const [key,poses] of Object.entries(heroPoses)){
-  // Typical standing height guards against a raised staff shrinking an
-  // entire sheet, and keeps a bent knee low to the ground.
-  reference[key]=poses.map(p=>p[3]).sort((a,b)=>a-b)[18];
+  // Match standing height across facings. Travel frames are upright.
+  // Keep one scale through a whole strike or cast so raised weapons
+  // and bent knees cannot resize the body during the action.
+  const evade=poses.map(p=>p[3]).sort((a,b)=>a-b)[18];
+  reference[key]=poses.map((pose,i)=>{
+    if(key.startsWith('travel-') || key.startsWith('battle-pemburu'))return pose[3];
+    if(key.startsWith('evade-'))return evade;
+    return poses[i-i%5][3];
+  });
 }
 // Four sheets stay resident for the active character. The two remaining
 // slots carry recent preview sheets when switching gender or class.
@@ -166,7 +172,6 @@ export function heroStage(state,frame,a){
   if(state==='cast')return ['cast',Math.min(4,Math.floor(tick/4))];
   if(state==='attack')return ['battle',tick<3?0:tick<7?1:tick<11?2:tick<15?3:4];
   if(state==='walk')return ['travel',1+(Math.floor(a?.stride??frame)&3)];
-  if(a?.guardTime>0)return ['evade',4];
   return ['travel',0];
 }
 
@@ -188,23 +193,23 @@ export function heroFrame(id,state,frame,face,a) {
   else if(stage[0]==='cast' && a?.heroCast)direction=a.heroCast.face;
   else if(state==='attack' && a?.swingFace)direction=a.swingFace;
   let {row,mirror}=heroDirection(direction);
-  if(a?.poseOctant!=null && (stage[0]==='travel'||(stage[0]==='evade' && stage[1]===4)) && state!=='dead'){
+  if(a?.poseOctant!=null && stage[0]==='travel' && state!=='dead'){
     mirror=a.poseOctant>4;
     row=mirror?8-a.poseOctant:a.poseOctant;
   }
   const index=row*5+col;
   const [sourceX,sourceY,sw,sh,hip]=heroPoses[key][index];
-  const scale=32/reference[key];
+  const scale=32/reference[key][index];
   const steady=a?.poseSteady ?? a?.game?.app?.data?.settings?.reducedMotion;
   let height=sh*scale,lean=0,bob=0;
   if(!steady && state!=='dead'){
     const time=a?.poseTime??(a?.animT??frame*8)/60;
     const side=Math.sin(row*Math.PI/4);
-    if((set==='travel' && !col) || (set==='evade' && col===4)){
-      // Expand from the foot pivot, leaving the soles on the floor.
+    if(set==='travel' && !col){
+      // Shift weight over planted feet without stretching the sprite.
       const breath=time*style.breath+(a?.poseOffset||0);
-      height+=style.weight*Math.sin(breath);
-      lean=.46*Math.sin(breath*.5)+.22*side*Math.sin(breath);
+      const ready=Math.min(1,(a?.guardTime||0)/.35);
+      lean=style.weight*Math.sin(breath*.5)+side*(.22*Math.sin(breath)+ready*1.1);
     }else if(set==='travel'){
       const phase=(a?.stride??frame)*Math.PI*.5;
       bob=-style.step*Math.sin(phase)**2;
@@ -223,6 +228,6 @@ export function heroFrame(id,state,frame,face,a) {
       pivot,pivotX:.5,bob,lean,mirror,motion:true,key:key+':'+index,index};
   }
   const sx=page.scaleX||1,sy=page.scaleY||1;
-  return {sheet:page.img,sourceX:sourceX*sx,sourceY:sourceY*sy,sw:sw*sx,sh:sh*sy,dw:sw*scale,dh:height,pivot:.99,
+  return {sheet:page.img,sourceX:sourceX*sx,sourceY:sourceY*sy,sw:sw*sx,sh:sh*sy,dw:sw*scale,dh:height,pivot:1,
     pivotX:hip/sw,bob,lean,mirror,motion:state!=='dead',key:key+':'+index,index};
 }

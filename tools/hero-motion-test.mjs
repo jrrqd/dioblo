@@ -84,6 +84,20 @@ for(const id of classes)for(const gender of genders){
     const {row,mirror}=heroDirection(face);
     assert.equal(row,n>4?8-n:n);
     assert.equal(mirror,n>4);
+    const idle=heroFrame(id,'idle',0,face,{char:{gender}});
+    for(const guardTime of [0,.12,1.35])for(const poseTime of [0,.5,1,2]){
+      const rest=heroFrame(id,'idle',0,face,{char:{gender},guardTime,poseTime});
+      assert.equal(rest.key,idle.key);
+      assert.equal(rest.dw,idle.dw);
+      assert.equal(rest.dh,idle.dh);
+      assert.equal(rest.pivot,1);
+    }
+    for(const state of ['idle','walk','attack','cast']){
+      for(let stride=0;stride<4;stride++){
+        const pose=heroFrame(id,state,0,face,{char:{gender},stride,animT:0});
+        assert.ok(Math.abs(pose.dh-32)<1e-6,pose.key+' standing height');
+      }
+    }
     for(let tick=0;tick<=18;tick++){
       const f=heroFrame(id,'attack',3,{x:0,y:1},{animT:tick,swingFace:face,char:{gender}});
       assert.equal(f.key,'battle-'+suffix+':'+(row*5+(tick<3?0:tick<7?1:tick<11?2:tick<15?3:4)));
@@ -124,7 +138,7 @@ while(turning.networkPose){
   advanceHeroPose(turning,1/60);
 }
 assert.deepEqual([...columns],[0,1,2,3,4]);
-assert.deepEqual(heroStage('idle',0,turning),['evade',4]);
+assert.deepEqual(heroStage('idle',0,turning),['travel',0]);
 advanceHeroPose(turning,1.5);
 assert.deepEqual(heroStage('idle',0,turning),['travel',0]);
 const peerLoads=requests.length;

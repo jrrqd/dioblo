@@ -116,12 +116,13 @@ export function attackSheet(img,key,boxes,reference,remote){
   const ctx=canvas.getContext('2d');
   if(!ctx)return null;
   ctx.imageSmoothingQuality='high';
-  const scale=80/reference;
   for(let row=0;row<5;row++)for(let col=0;col<5;col++){
     ctx.setTransform(cell/size,0,0,cell/size,cell*(col+.5),cell*(row+foot/size));
     ctx.save();ctx.beginPath();ctx.rect(-60,-foot,size,size);ctx.clip();
     const draw=(column=col,direction=row)=>{
-      const [x,y,w,h,hip]=boxes[direction*5+column];
+      const index=direction*5+column;
+      const scale=80/reference[index];
+      const [x,y,w,h,hip]=boxes[index];
       ctx.drawImage(img,x,y,w,h,-hip*scale,-h*scale,w*scale,h*scale);
     };
     if(casting && col>=1 && col<=3)spell(ctx,draw,row,col,key.endsWith('-female'));
