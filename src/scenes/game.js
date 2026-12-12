@@ -1,3 +1,4 @@
+import {drawBank} from '../forest-edge.js';
 import {resetEnvironment,breakScenery,advanceEnvironment} from '../environment-feedback.js';
 import {sweepScenery} from '../fractures.js';
 import {drawFractures} from '../fracture-art.js';
@@ -1236,6 +1237,7 @@ export class Game {
               ctx.save();ctx.translate(it.p.x,it.p.y);ctx.scale(1,.55);
               drawWall(ctx,biome,it.x,it.y,0,4);ctx.restore();
             }else drawWall(ctx, biome, it.x, it.y, it.p.x, it.p.y);
+            if(f.biome.id==='hutan_larangan')drawBank(ctx,f,it.x,it.y,it.p.x,it.p.y);
             if(f.breakables?.has(it.y*f.w+it.x)){
               ctx.save();ctx.translate(it.p.x,it.p.y-WALL_H);
               const shift=(it.x*7+it.y*3)%5-2;

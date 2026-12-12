@@ -540,6 +540,7 @@ class TempleRenderer {
       fade=Math.max(fade,Math.min(.86,overlap*.10,(a.size+10-front)*.1));
     }
     const regional=a.slot==null && this.realm>=0 && this.relics.naturalWidth;
+    if(a.forest && (!regional || !this.relics.complete))return 0;
     const court=this.courtLight;
     const carved=a.kind===0 && court.contains(a.x,a.y) && court.statues?.naturalWidth;
     const sheet=a.sheet || (carved?court.statues:regional?this.relics:a.slot!=null?propsSheet:this.candi);
@@ -550,13 +551,18 @@ class TempleRenderer {
     let batch=groups.get(sheet);
     if(!batch){batch=[];groups.set(sheet,batch);}
     const col=a.kind%2, row=Math.floor(a.kind/2);
-    this.contact(a.x,a.y,a.base+.095,a.size*(box?.[2]/box?.[3]||1)*.039,.65);
+    if(a.forest && a.kind===0){
+      // Trunk behind the wall, canopy shade on the stones in front of it.
+      this.contact(a.x+.66,a.y+.66,.818,a.size*.037,.47);
+      this.contact(a.x+1.35,a.y+1.35,.025,a.size*.05,.25);
+    }else this.contact(a.x,a.y,a.base+.095,a.size*(box?.[2]/box?.[3]||1)*.039,.65);
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
-      const side=(u-.5)*a.size/20*(box?box[2]/box[3]:1);
+      const side=(u-.5)*a.size/20*(box?box[2]/box[3]:1)*(a.width||1);
       const elevation=(.97-v)*a.size/13+a.base;
-      const tx=box?(box[0]+.5+u*(box[2]-1))/sheet.width:a.slot!=null?(a.slot+.01+u*.98)/6:(col+.005+u*.99)/2;
+      const tx=box?(box[0]+.5+(a.mirror?1-u:u)*(box[2]-1))/sheet.width:a.slot!=null?(a.slot+.01+u*.98)/6:(col+.005+u*.99)/2;
       const ty=box?(box[1]+.5+v*(box[3]-1))/sheet.height:a.slot!=null?(.01+v*.98)/4:(row+.005+v*.99)/2;
-      batch.push(a.x+side,elevation,a.y-side,tx,ty,fade,.89,.91,.94,-1);
+      const tone=a.tone||1;
+      batch.push(a.x+side,elevation,a.y-side,tx,ty,fade,.89*tone,.91*tone,.94*tone,-1);
     }
     return fade;
   }
@@ -711,6 +717,9 @@ class TempleRenderer {
     const near=(x,z)=>Math.abs(x-z-cam.x+cam.y)*10*zoom<W/2+65 &&
       Math.abs(x+z-cam.x-cam.y)*5*zoom<H/2+110;
     for(const e of scene.enemies||[])if(!e.dead && near(e.x,e.y))this.actors.push(e);
+    if(biomeId==='hutan_larangan'){
+      for(const a of scene.allies||[])if(!a.dead && near(a.x,a.y))this.actors.push(a);
+    }
     if(f.biome)batchBiomeDetails(this.projected,f,cam,time,settings,hero);
     for(let z=Math.max(0,Math.floor((cam.y-radius)/8)*8);z<Math.min(f.h,cam.y+radius);z+=8)
       for(let x=Math.max(0,Math.floor((cam.x-radius)/8)*8);x<Math.min(f.w,cam.x+radius);x+=8) {
@@ -735,6 +744,12 @@ class TempleRenderer {
             if(prop.kind==='rubble'){
               m.tier(cx-.1,0,cz+.06,.20,.13,.12,.085,.17,0x665f51,5);
               m.tier(cx+.14,0,cz-.1,.14,.10,.07,.06,.10,0x797164,5);
+              continue;
+            }
+            // On this atlas the standard pillar slot contains the full banyan.
+            // A blocking stone post gets the smaller guardian carving instead.
+            if(biomeId==='hutan_larangan' && prop.kind==='pillar'){
+              m.monuments.push({x:cx,y:cz,kind:1,size:25,base:.04});
               continue;
             }
             const kind=prop.kind==='pillar'?0:prop.kind==='banner'?1:3;

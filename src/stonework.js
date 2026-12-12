@@ -1,3 +1,4 @@
+import {forestEdge,overgrowth} from './forest-edge.js';
 // Only the two faces turned towards the orthographic camera can be seen.
 // The other sides, and faces shared between level neighbours, never reach the GPU.
 const palettes = {
@@ -74,13 +75,25 @@ export function buildTile(m,f,x,z) {
   }
   const room=f.rooms?.at(-1);
   if(room?.court && Math.abs(x-room.cx)<=9 && Math.abs(z-room.cy)<=9)return;
+  if(f.biome?.id==='hutan_larangan'){
+    const grove=forestEdge(f).get(index);
+    if(!f.torches.some(t=>t.x===x && t.y===z))overgrowth(m,f,x,z,grove);
+    if(grove){
+      m.monuments.push(...grove);
+      return;
+    }
+  }
   const plan=f.sceneryPlan||f;
   const fixed=plan===f?neighbours:[plan.tiles[index-f.w],x+1<f.w?plan.tiles[index+1]:0,plan.tiles[index+f.w],x?plan.tiles[index-1]:0];
   const corner=fixed.some((n,i)=>n===1 && fixed[(i+1)%4]===1);
   const behind=fixed[1]===1 || fixed[2]===1;
   const landmark=f.biome?.tile!==f.biome?.id;
   if(behind && !plan.props?.some(p=>Math.abs(p.x-x)+Math.abs(p.y-z)<=1) && (landmark ? noise%7===0 || (corner && noise%3===0) : corner ? noise%4===0 : noise%9===0) && !f.torches?.some(t=>Math.abs(t.x-x)+Math.abs(t.y-z)<=1)) {
+    if(f.biome?.id==='hutan_larangan'){
+      if(corner && noise%5===0)m.monuments.push({x:x+.5,y:z+.5,kind:1,size:24,base:.76});
+      return;
+    }
     const kind=landmark?((noise>>>4)%2):corner?3:noise%3===0?1:0;
-    m.monuments.push({x:x+.5,y:z+.5,kind,size:landmark?(kind===1?30:f.biome.id==="hutan_larangan"?47:32):corner?25:kind===0?43:28,base:.72});
+    m.monuments.push({x:x+.5,y:z+.5,kind,size:landmark?(kind===1?30:32):corner?25:kind===0?43:28,base:.72});
   }
 }
