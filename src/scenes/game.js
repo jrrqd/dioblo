@@ -725,6 +725,7 @@ export class Game {
       p.hp = p.stats.maxHp;
       p.mana = p.stats.maxMana;
       this.audio.play('levelup');
+      this.audio.hero?.(ch,'level');
       this.say('Naik ke level ' + ch.level + '!', '#f0d070');
       this.combatVfx.emit('rise',p.x,p.y,{radius:1.8,color:'#ffdc85',life:.9});
     }

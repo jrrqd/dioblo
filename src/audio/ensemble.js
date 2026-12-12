@@ -1,3 +1,4 @@
+import { heroParts, printHero } from './hero-voices.js?v=heroes1';
 import { creatures, printCall } from './wilds.js?v=wayang4';
 // Original mono instruments. Render once at half the typical output sample rate,
 // then let the audio thread transpose the finished takes during gameplay.
@@ -64,8 +65,9 @@ const recipes = {
 };
 
 export const instruments = Object.keys(recipes);
-export const parts = [...instruments,...creatures];
+export const parts = [...instruments,...creatures,...heroParts];
 export function renderInstrument(name) {
+  if (name.startsWith('hero:')) return printHero(name,RATE);
   if (creatures.includes(name)) return printCall(name,RATE);
   const [duration,attack,sample] = recipes[name];
   const data = new Float32Array(Math.ceil(duration*RATE));

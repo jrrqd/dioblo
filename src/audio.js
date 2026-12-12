@@ -1,4 +1,5 @@
 // DIOBLO · shared acoustic space for the score, combat and menu.
+import { playHero } from './audio/hero-voices.js';
 import { RATE, instruments, parts, renderInstrument } from './audio/ensemble.js';
 import { habitats, creatures } from './audio/wilds.js';
 import { lords, warnings } from './audio/lords.js';
@@ -162,7 +163,7 @@ export class Audio {
       setTimeout(next,0);
     };
     try {
-      worker=new Worker(new URL('./audio/print.js?v=wayang4',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./audio/print.js?v=heroes1',import.meta.url),{type:'module'});
       worker.onmessage=event=>accept(event.data);
       worker.onerror=event=>{ event.preventDefault(); fallback(); };
       worker.onmessageerror=fallback;
@@ -448,6 +449,10 @@ export class Audio {
     gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
     this.route(gain,bus,pan);
     return gain;
+  }
+
+  hero(char,cue) {
+    playHero(this,char,cue);
   }
 
   play(name,options) {

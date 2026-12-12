@@ -92,11 +92,24 @@ for(const id of classes)for(const gender of genders){
       assert.equal(rest.dh,idle.dh);
       assert.equal(rest.pivot,1);
     }
-    for(const state of ['idle','walk','attack','cast']){
+    for(const state of ['idle','walk']){
       for(let stride=0;stride<4;stride++){
         const pose=heroFrame(id,state,0,face,{char:{gender},stride,animT:0});
         assert.ok(Math.abs(pose.dh-32)<1e-6,pose.key+' standing height');
       }
+    }
+    // Compare anatomy at a common foot pivot. Do not stretch a
+    // crouching fighter to the height of an upright travel frame.
+    for(const state of ['attack','cast','dash','hurt']){
+      const f=heroFrame(id,state,0,face,{char:{gender},poseSteady:true});
+      const [, ,w,h]=heroPoses[state==='attack'?'battle-'+suffix:
+        state==='cast'?'cast-'+suffix:'evade-'+suffix][f.index];
+      assert.ok(Math.abs(f.dw/w-f.dh/h)<1e-6,'aspect ratio '+f.key);
+      assert.equal(f.pivot,1);
+      const ratio=f.dh/idle.dh;
+      if(state==='attack' && id==='pesilat')assert.ok(ratio>.75 && ratio<.85,f.key);
+      else if(state==='dash')assert.ok(ratio>.55 && ratio<.90,f.key);
+      else assert.ok(ratio>.75 && ratio<1.01,f.key);
     }
     for(let tick=0;tick<=18;tick++){
       const f=heroFrame(id,'attack',3,{x:0,y:1},{animT:tick,swingFace:face,char:{gender}});

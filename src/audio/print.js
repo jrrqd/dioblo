@@ -1,4 +1,4 @@
-import { parts, renderInstrument } from './ensemble.js?v=wayang4';
+import { parts, renderInstrument } from './ensemble.js?v=heroes1';
 
 for (const name of parts) {
   const samples = renderInstrument(name);

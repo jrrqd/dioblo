@@ -14,6 +14,28 @@ const pages=new Map();
 // Remote players use compact texture copies. A full party can show eight
 // appearances at once, so their sheets must not evict the local hero.
 const peerPages=new Map();
+// Compare crown-to-chin, shoulder span and collar-to-belt distance
+// against travel art. Wide stances and foreshortened dash paintings
+// otherwise enlarge the upper body. Scale around the feet uniformly,
+// including any limb passes in the padded attack atlas.
+const bodyScale={
+  //                   strike, cast, dash, hurt
+  satria:              [.96, 1,   .78, .89],
+  'satria-female':     [.98, 1,   .76, .87],
+  dukun:               [.97, .98, .81, .90],
+  'dukun-female':      [.98, 1,   .81, .90],
+  pemburu:             [.97, 1,   .77, .88],
+  'pemburu-female':    [.98, 1,   .80, .89],
+  pesilat:             [.78, .90, .75, .83],
+  'pesilat-female':    [.82, .93, .76, .85],
+};
+function poseScale(id,set,col){
+  const body=bodyScale[id];
+  if(set==='battle')return body[0];
+  if(set==='cast')return body[1];
+  if(set==='evade')return body[col===3?3:2];
+  return 1;
+}
 const reference={};
 for(const [key,poses] of Object.entries(heroPoses)){
   // Match standing height across facings. Travel frames are upright.
@@ -199,7 +221,8 @@ export function heroFrame(id,state,frame,face,a) {
   }
   const index=row*5+col;
   const [sourceX,sourceY,sw,sh,hip]=heroPoses[key][index];
-  const scale=32/reference[key][index];
+  const body=poseScale(id,set,col);
+  const scale=32*body/reference[key][index];
   const steady=a?.poseSteady ?? a?.game?.app?.data?.settings?.reducedMotion;
   let height=sh*scale,lean=0,bob=0;
   if(!steady && state!=='dead'){
@@ -224,7 +247,7 @@ export function heroFrame(id,state,frame,face,a) {
   }
   if(page.attack){
     const {canvas,cell,pivot,extent}=page.attack;
-    return {sheet:canvas,sourceX:col*cell,sourceY:row*cell,sw:cell,sh:cell,dw:extent,dh:extent,
+    return {sheet:canvas,sourceX:col*cell,sourceY:row*cell,sw:cell,sh:cell,dw:extent*body,dh:extent*body,
       pivot,pivotX:.5,bob,lean,mirror,motion:true,key:key+':'+index,index};
   }
   const sx=page.scaleX||1,sy=page.scaleY||1;

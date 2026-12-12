@@ -154,6 +154,11 @@ export class OnlineGame extends Game {
         target.networkPose={state:'hurt',tick:0,duration:7,x:target.faceX,y:target.faceY};
       }
     }
+    // Only the local hero speaks. Ignore old events on reconnect.
+    if(target===this.player && target && this.lastTick-e.tick<5 &&
+       ['attack','cast','dash','hurt','level'].includes(e.kind)){
+      this.audio.hero?.(target.char,e.kind);
+    }
     switch(e.kind) {
       case 'hit':case 'hurt':
         this.fx.number(point.x,point.y-18,e.value,e.kind==='hurt'?'#f08a77':'#f5d59b');

@@ -135,6 +135,7 @@ export class Player {
       this.dashBuffer = 0;
       this.perfectWindow = this.iframes === 0 ? .1 : 0;
       this.game.audio.play('dash');
+      this.game.audio.hero?.(this.char,'dash');
       if (wx || wy) {
         this.faceX = wx; this.faceY = wy;
       }
@@ -168,6 +169,7 @@ export class Player {
       const aim = this.aimDir(input);
       this.faceX = aim.x; this.faceY = aim.y;
       this.swingFace=aim;
+      this.game.audio.hero?.(this.char,'attack');
       if(this.isPesilat)startBeat(this,aim);
       else {
         this.pendingAttack = { aim, t: 0.10 };
@@ -236,6 +238,7 @@ export class Player {
     this.skillDurations[skillId] = cd;
     this.anim='cast'; this.animT=0;
     this.game.useSkill(this, def, rank);
+    this.game.audio.hero?.(this.char,'cast');
     // Immediate skills have already emitted their effect. Marked Pesilat
     // skills expose their first pending pulse with its real remaining time.
     const release=this.isPesilat && this.silatQueue.find(effect=>effect.move===skillId);
@@ -275,6 +278,7 @@ export class Player {
     this.game.fx.shake(3.2);
     this.game.combatVfx?.emit('impact',this.x,this.y,{radius:.65,color:'#ef8067',life:.3});
     this.game.audio.play('hurt');
+    this.game.audio.hero?.(this.char,'hurt');
 
     if (srcX !== undefined) {
       const dx = this.x - srcX, dy = this.y - srcY;

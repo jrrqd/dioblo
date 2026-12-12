@@ -29,12 +29,15 @@ function checkAttacks(cls,gender){
     };
     const local=render('attack',actor);
     images.add(local);
+    const pose=heroFrame(cls,'attack',0,retreat,actor);
+    if(cls==='pesilat')check(pose.dh/48<.85 && pose.dh/48>.75,'Pesilat atlas proportion');
     // The release arrowhead must actually reach the aimed octant.
     if(cls==='pemburu'){
       const vertical=n===0||n===4,sign=n>4?-1:1;
       const reach=n===0?28:n===4?36:35;
-      const x=72+1.2*((vertical?1:n===2||n===6?10:6)*sign+dx*reach);
-      const y=1.2*(102+(n===2||n===6?-59:dy<0?-56:-57)+dy*reach);
+      const scale=1.2*pose.dh/48;
+      const x=72+scale*((vertical?1:n===2||n===6?10:6)*sign+dx*reach);
+      const y=122.4+scale*((n===2||n===6?-59:dy<0?-56:-57)+dy*reach);
       const pixels=ctx.getImageData(Math.round(x)-3,Math.round(y)-3,7,7).data;
       check(pixels.some((v,i)=>i%4===1 && v>210 && pixels[i+2]>95),gender+' arrow '+n);
     }
