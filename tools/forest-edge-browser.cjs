@@ -6,6 +6,15 @@ const assert=require('node:assert/strict');
     for(const gpu of [true,false]){
       const page=await b.newPage({viewport:gpu?{width:1200,height:600}:{width:844,height:390},isMobile:!gpu,hasTouch:!gpu});
       const errors=[];
+      await page.addInitScript(()=>{
+        const draw=CanvasRenderingContext2D.prototype.drawImage;
+        window.remainsBaked=0;
+        CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+          const result=draw.call(this,image,...args);
+          if(image instanceof HTMLImageElement && image.src.includes('/tomb-remains.webp'))window.remainsBaked++;
+          return result;
+        };
+      });
       page.on('pageerror',e=>errors.push(e.message));
       if(!gpu)await page.addInitScript(()=>{
         const get=HTMLCanvasElement.prototype.getContext;
@@ -19,6 +28,7 @@ const assert=require('node:assert/strict');
       await page.evaluate(()=>{
         const g=qa.scene;g.update=()=>{};g.floorT=2;g.enemies=[];g.pickups=[];
       });
+      await page.waitForFunction(()=>window.remainsBaked>=8);
       await page.waitForTimeout(950);
       for(const [x,y] of [[34,34],[20,20],[6,20],[20,6]]){
         await page.evaluate(([x,y])=>{
@@ -31,6 +41,7 @@ const assert=require('node:assert/strict');
         await page.waitForTimeout(170);
         if(process.env.QA_OUT)await page.screenshot({path:process.env.QA_OUT+'/edge-'+name+'-'+x+'-'+y+'.png'});
       }
+      assert.equal(await page.evaluate(()=>window.remainsBaked),8);
       assert.deepEqual(errors,[]);console.log(name,'Forbidden Forest entry, interior, low quality and reduced motion painted');
       await page.close();
     }

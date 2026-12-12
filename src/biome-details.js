@@ -9,7 +9,7 @@ const WATER=0, MOSS=1, BLOOD=2, BONES=3, RIPPLE=4, TRACK=5, INLAY=6;
 const WIDTH=144, HEIGHT=80, COLUMNS=8, ROWS=7;
 const TAU=2*Math.PI;
 const plans=new WeakMap();
-let atlas;
+let atlas,remainsRequested=false;
 
 // Water, growth, abandoned remains, wet colour and foliage colour.
 // Higher rates apply at masonry edges, where damp and debris collect.
@@ -93,39 +93,39 @@ function growth(c,r){
     }
   }
 }
-function remains(c,r,index){
-  if(index%2)pool(c,r,true);
-  spot(c,0,3,54,14,'#110c0a80');
-  c.scale(index&2?-1:1,1);
-  c.rotate((index%4-1.5)*.21);
-  const bone=(x,y,u,v,w)=>{
-    stroke(c,x,y+2,u,v+2,w+2,'#231811dc');
-    stroke(c,x,y,u,v,w,'#967950');
-    stroke(c,x,y-1,u,v-1,w*.53,'#e5d4a9');
-    spot(c,u,v,w*.61,w*.59,'#d9c290');
-  };
-  // A broken spine, articulated ribs, pelvis, bent limbs and sunken sockets.
-  bone(-26,0,9,1,5);
-  for(let i=0;i<7;i++)spot(c,-22+i*4,0,1.5,2.8,'#e2cfaa');
-  for(const side of [-1,1]){
-    for(let i=0;i<5;i++){
-      const x=-23+i*4,y=side*(11-i*.85);
-      bone(x,0,x-2,y*.55,2.7);bone(x-2,y*.55,x+2,y,2.4);
+// One compressed sheet supplies four poses. Bake their mirrored counterparts
+// into the existing terrain texture, with the same draw cost as a blood pool.
+function loadRemains(){
+  if(typeof Image==='undefined')return;
+  const image=new Image();
+  image.onload=()=>{
+    // WebGL caches textures by canvas identity. Swap the completed sheet once
+    // so both renderers also pick up art that arrives after the first frame.
+    const next=document.createElement('canvas');
+    next.width=atlas.width;next.height=atlas.height;
+    const c=next.getContext('2d');
+    c.drawImage(atlas,0,0);
+    c.imageSmoothingQuality='high';
+    const cell=image.naturalWidth/2;
+    for(let col=0;col<COLUMNS;col++){
+      const pose=col%4;
+      const w=[113,120,108,106][pose];
+      const h=[67,65,55,66][pose];
+      c.save();
+      c.beginPath();c.rect(col*WIDTH,BONES*HEIGHT,WIDTH,HEIGHT);c.clip();
+      c.translate((col+.5)*WIDTH,(BONES+.5)*HEIGHT);
+      if(col>=4)c.scale(-1,1);
+      c.rotate([-.075,.1,-.18,.055,.09,-.12,.19,-.085][col]);
+      c.shadowColor='#100903ec';c.shadowBlur=4;c.shadowOffsetY=3;
+      c.drawImage(image,(pose%2)*cell,Math.floor(pose/2)*cell+cell*.18,
+        cell,cell*.69,-w/2,-h/2,w,h);
+      c.restore();
     }
-    bone(5,0,10,side*6,5);bone(10,side*6,16,side*3,4);
-    const knee=side*(5+r()*10);
-    bone(15,side*4,33,knee,4);bone(36,knee,52,side*(r()*17-2),3.6);
-    const elbow=side*(14+r()*5);
-    bone(-24,side*7,-12,elbow,3.5);bone(-10,elbow,4,elbow+side*(r()-.5)*11,2.8);
-  }
-  spot(c,-36,2,11,10,'#30261d');
-  spot(c,-36,0,10,9,'#a99470');
-  spot(c,-37,-2,9,7,'#e1d0a5');
-  spot(c,-35,6,6,4,'#c5ac86');
-  for(const x of [-40,-32])spot(c,x,1,3,3.35,'#2d211c');
-  spot(c,-36,4,1.4,1.8,'#362421');
-  for(let i=0;i<4;i++)stroke(c,-39+i*2,7,-39+i*2,9,1,'#594331');
+    atlas=next;
+  };
+  image.src=new URL('../assets/painted/tomb-remains.webp',import.meta.url).href;
 }
+
 // A quarter-cell per material. Bake the eight directions in the horizontal
 // plane, then squash into the camera's 2:1 projection. The light rim on wet
 // stones and droplets on blood prints stay below the actor shadow pass.
@@ -171,7 +171,12 @@ function paintAtlas(){
       pool(c,r,true);
     }
     if(row===MOSS)growth(c,r);
-    if(row===BONES)remains(c,r,col);
+    if(row===BONES){
+      c.globalAlpha=col%3===0 ? .78 : .46;
+      c.scale(1,.85);
+      pool(c,r,true);
+      spot(c,0,3,48,14,'#130b0c99');
+    }
     if(row===TRACK)paintSteps(c,col,r);
     if(row===INLAY)paintInlay(c,col,r);
     if(row===RIPPLE){
@@ -195,6 +200,8 @@ function buildPlan(f,game){
   });
   const chunks=new Map(),surfaces=new Uint8Array(f.tiles.length),r=mulberry32(f.seed^0x3ab159);
   const court=f.rooms?.find(room=>room.court);
+  const nearbyPoses=new Uint8Array(f.tiles.length);
+  const distance=new Uint8Array(8);
   const occupied=new Set((f.props||[]).map(p=>p.y*f.w+p.x));
   function add(x,y,row,width,col){
     // Preserve the central ritual seal and its damage warnings.
@@ -204,6 +211,21 @@ function buildPlan(f,game){
     const key=(y>>3)*f.w+(x>>3);
     if(!chunks.has(key))chunks.set(key,[]);
     const d={x:x+.5,y:y+.5,row,col:col??Math.floor(r()*8),width,color:colors[row]||white};
+    if(row===BONES){
+      // Avoid repeating a silhouette nearby without advancing the floor RNG.
+      distance.fill(255);
+      for(let v=Math.max(0,y-4);v<=Math.min(f.h-1,y+4);v++)
+        for(let u=Math.max(0,x-4);u<=Math.min(f.w-1,x+4);u++){
+          const other=nearbyPoses[v*f.w+u]-1;
+          if(other<0)continue;
+          const dist=2*((u-x)-(v-y))**2+((u-x)+(v-y))**2;
+          distance[other]=Math.min(distance[other],dist);
+          distance[other^4]=Math.min(distance[other^4],dist+1);
+        }
+      for(let i=0;i<8;i++)if(distance[i]>distance[d.col])d.col=i;
+      nearbyPoses[y*f.w+x]=d.col+1;
+      d.width=[37,37,26,30][d.col%4]+(width-28)*.55;
+    }
     chunks.get(key).push(d);
     return d;
   }
@@ -289,6 +311,10 @@ const projected={};
 function renderDetails(ctx,batches,f,cam,time,settings,hero){
   if(!regions[f.biome?.id] || !f.entrance || !f.stairs)return;
   atlas ||= paintAtlas();
+  if(f.biome.id!=='kraton' && !remainsRequested){
+    remainsRequested=true;
+    loadRemains();
+  }
   if(!plans.has(f))plans.set(f,buildPlan(f.sceneryPlan?{...f,...f.sceneryPlan}:f,hero?.game));
   const {chunks,surfaces}=plans.get(f);
   const radius=Math.ceil(29/cam.zoom)+3;
