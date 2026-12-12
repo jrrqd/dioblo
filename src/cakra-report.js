@@ -48,7 +48,7 @@ export function showCakra(ui,run){
   }
   const final=element('section','cakra-cause');
   const who=en?'Slain by ':'Gugur oleh ';
-  const end=cause?who+cause:(en?'Expedition ended':'Ekspedisi berakhir');
+  const end=cause?who+t(cause):(en?'Expedition ended':'Ekspedisi berakhir');
   final.append(element('h3','',end+(run.lastHit?'  ·  \u2212'+run.lastHit+' HP':'')));
   if(run.online)final.append(element('p','',en?'Death is permanent. Your next online hero starts at level 1.':'Kematian bersifat permanen. Pahlawan daring berikutnya mulai dari level 1.'));
   else if(lore)final.append(element('p','',en?lore.gameEn:lore.game));

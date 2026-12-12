@@ -143,6 +143,22 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     await pages[0].keyboard.press('f');
     for(const p of pages)await p.waitForFunction(()=>onlineQA.scene.depth===2 && onlineQA.scene.own.warded);
     const ratih=room.players.find(p=>p.name==='Ratih');
+    // Both clients must regenerate the server's vents after party descent.
+    for(const page of pages)assert.deepEqual(await page.evaluate(()=>
+      onlineQA.scene.hazards.map(({x,y,type,offset})=>({x,y,type,offset}))),room.hazards);
+    const vent=room.hazards[0],hp=ratih.hp;
+    const {PERIOD,WARNING}=await import('../src/hazards.js');
+    const hold=room.enemies;
+    room.enemies=[];
+    room.tick+=(PERIOD*2-WARNING-(room.tick+vent.offset)%PERIOD)%PERIOD;
+    Object.assign(ratih,{x:vent.x,y:vent.y,warded:false,dashUntil:0});
+    await touch.waitForFunction(()=>onlineQA.scene.visibleVents.includes(onlineQA.scene.hazards[0]));
+    await touch.waitForFunction(hp=>onlineQA.scene.own.hp<hp,hp);
+    for(const page of pages)await page.waitForFunction(({id,type})=>
+      onlineQA.scene.snapshot.events.some(e=>e.kind==='hurt' && e.actor===type && e.target===id),
+      {id:ratih.id,type:vent.type});
+    assert.equal(bayu.hp,bayu.maxHp);
+    room.enemies=hold;
     // Resolve a real one-hit finish in the room, including the killer ID.
     const foe=room.enemies[0];
     ratih.hp=1;ratih.warded=false;ratih.dashUntil=0;

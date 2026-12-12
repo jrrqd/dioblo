@@ -1,3 +1,5 @@
+import {placeHazards,insideHazard,hazardDamage,HAZARDS,PERIOD} from '../hazards.js';
+import {visibleVents,drawVents,drawEruptions} from '../hazard-art.js';
 import { drawAim } from '../precision-aim.js';
 import { environment } from '../painted.js';
 import { drawBiomeAir } from '../biome-air.js';
@@ -143,6 +145,7 @@ export class Game {
     this.bossCue=null;
     this.goldGain=null;
     this.canvasCourt=null;
+    this.hazards=placeHazards(f);
     this.tirta=placeTirta(f);
     this._springFloor=f;
     this.tirtaSpent=this.char.tirtaFloors?.includes(this.depth) || false;
@@ -854,6 +857,12 @@ export class Game {
     }
     if (input.pressed('belt2')) this.drink('bai');
     this.player.update(input, dt);
+    // A strike occupies a single simulation frame, even during a long burst.
+    const frame=Math.round(this.floorT*60);
+    if(frame%3===0)for(const h of this.hazards){
+      if((frame/3+h.offset)%PERIOD===0 && insideHazard(h,this.player))
+        this.player.hurt(hazardDamage(this.player.stats.maxHp),h.x,h.y,HAZARDS[h.type].name);
+    }
     this.player.slowT = Math.max(0, (this.player.slowT || 0) - dt);
 
     // Only simulate what the player can plausibly see or hear. A deep floor
@@ -1039,6 +1048,7 @@ export class Game {
       this.fx.drawNumbers(ctx,text);
       ctx.restore();
     }
+    drawEruptions(ctx,this,text);
     this.drawCombatOverlay(ctx);
   }
 
@@ -1192,6 +1202,7 @@ export class Game {
     drawBiomeDetails(ctx,f,this.cam,this.floorT,this.app.data.settings,this.player);
     court.seal(ctx,this);
     this.fx.drawDecals(ctx, this.cam);
+    visibleVents(this);
     this.drawTelegraphs(ctx);
     for (const it of list) {
       switch (it.kind) {
@@ -1428,6 +1439,7 @@ export class Game {
   }
 
   drawTelegraphs(ctx) {
+    drawVents(ctx,this);
     for(const e of this.enemies) {
       if(!showMark(e))continue;
       const atk=e.def.attack;

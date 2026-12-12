@@ -1,5 +1,6 @@
 // A dynamic decal, drawn by exactly the same painter as the Canvas renderer.
 // Sample it only on walkable masonry, ahead of shadows, actors and particles.
+import {visibleVents,extent} from './hazard-art.js';
 import { W, H } from './config.js';
 
 export const markShader=`
@@ -16,6 +17,11 @@ vec3 floorMarks(vec3 base) {
 function circleBounds(scene,scale) {
   const cam=scene.cam;
   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  for(const h of scene.visibleVents){
+    const r=extent*cam.zoom+4,p=h.screen;
+    left=Math.min(left,p.x-r);right=Math.max(right,p.x+r);
+    top=Math.min(top,p.y-r*.5);bottom=Math.max(bottom,p.y+r*.5);
+  }
   for(const e of scene.enemies){
     if(!showMark(e))continue;
     const c=e.cast,atk=e.def?.attack;
@@ -55,7 +61,7 @@ export class FloorMarks {
   }
   bind(scene,resolution){
     const gl=this.gl;
-    if(!scene.drawTelegraphs || !scene.enemies.some(showMark)){
+    if(!scene.drawTelegraphs || (!visibleVents(scene).length && !scene.enemies.some(showMark))){
       gl.uniform2f(this.screen,0,0);
       return;
     }

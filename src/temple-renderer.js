@@ -595,7 +595,9 @@ class TempleRenderer {
   drawCharacters(batches) {
     const gl=this.gl;
     for(const [sheet,vertices] of batches) {
-      if(!vertices.length)continue;
+      // Dimensions arrive before the image finishes loading. Never cache an
+      // incomplete WebGL texture as the permanent atlas for this sheet.
+      if(!vertices.length || sheet.complete===false)continue;
       let texture=this.atlases.get(sheet);
       if(!texture) {
         texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);

@@ -1,3 +1,4 @@
+import {HAZARDS} from '../hazards.js';
 import { MONSTERS } from '../data/monsters.js';
 
 // Freeze the facts on the first authoritative death frame. A later party
@@ -11,7 +12,7 @@ export function fallenReport(frame,hero) {
   return {online:true,name:hero.name,cls:hero.cls,gender:hero.gender,level:hero.level,
     deepest:frame.depth,kills:hero.kills,gold:hero.gold,room:frame.room,
     learned:hero.skills.filter(s=>hero.level>=s.unlockAt).length,
-    cause:MONSTERS[enemy?.type]?.name,lastHit:hit?.value};
+    cause:MONSTERS[enemy?.type]?.name ?? HAZARDS[hit?.actor]?.name,lastHit:hit?.value};
 }
 
 export function canWatch(a){

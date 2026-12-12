@@ -2,7 +2,10 @@
 let language = 'id';
 export function getLanguage() { return language; }
 export function setLanguage(value) { language = value === 'en' ? 'en' : 'id'; if(typeof document!=='undefined' && document.documentElement)document.documentElement.lang=language; }
-const pairs = `Keluar latihan|Leave practice
+const pairs = `Semburan Bara|Ember Vent
+Spora Beracun|Toxic Spores
+Petir Gaib|Spirit Lightning
+Keluar latihan|Leave practice
 Kelas latihan|Practice class
 Latih tanding|Spar
 Latihan berhasil|Practice won

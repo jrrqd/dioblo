@@ -9,6 +9,7 @@ import {generateFloor,isFloorAt} from '../src/dungeon.js';
 import {moveWithSlide,pushOut,firstWallFraction} from '../src/collision.js';
 import {circleContact} from '../src/entities/projectile.js';
 import {PursuitField} from '../src/pursuit.js';
+import {placeHazards,insideHazard,hazardDamage,PERIOD} from '../src/hazards.js';
 import {placeTirta} from '../src/tirta.js';
 
 export const HZ=20, ONLINE_MS=5500, GRACE_MS=30000, CAPACITY=8;
@@ -26,6 +27,7 @@ export function roomWorld(id, seed=freshSeed()){
 }
 export function installFloor(r,populate){
   r.floor=generateFloor(r.depth,r.seed);
+  r.hazards=placeHazards(r.floor);
   r.solid=(x,y)=>!isFloorAt(r.floor,x,y);
   r.scenery=r.floor.props.filter(p=>PROP[p.kind]).map(p=>({x:p.x+.5,y:p.y+.5,radius:PROP[p.kind]}));
   const spring=r.spring=placeTirta(r.floor);
@@ -317,6 +319,23 @@ function disperseCamper(r,e,heroes){
   pushOut(r.solid,e,e.radius,[...r.scenery,...r.enemies]);
   if(bins)relocate(bins,e,old);
 }
+function hurtHero(r,p,actor,dmg){
+  if(p.guard>r.tick)dmg=Math.max(1,Math.round(dmg*.32));
+  p.hp=Math.max(0,p.hp-dmg);
+  event(r,'hurt',p,{actor,target:p.id,value:dmg});
+  if(!p.hp){p.dead=true;p.anim='dead';p.actions={};event(r,'death',p,{actor:p.id});}
+}
+function strikeVents(r,active){
+  for(const h of r.hazards){
+    if((r.tick+h.offset)%PERIOD)continue;
+    for(const p of active){
+      if(p.dead || p.warded || p.dashUntil>r.tick || !insideHazard(h,p))continue;
+      const raw=hazardDamage(p.maxHp)*100/(100+p.stats.armor)*(1-p.stats.resAll/100);
+      hurtHero(r,p,h.type,Math.max(1,Math.round(raw)));
+    }
+  }
+}
+
 function enemyTurn(r,e,heroes){
   const def=MONSTERS[e.type];
   let p,nearestSq=100;
@@ -329,10 +348,8 @@ function enemyTurn(r,e,heroes){
     if(r.tick<e.wind)return;
     e.wind=0;const target=heroes.find(h=>h.id===e.target);
     if(!target||target.dead||distance(e,target)>def.attack.range+.45||!clear(r,e,target)||target.dashUntil>r.tick)return;
-    let dmg=Math.max(1,Math.round(roll(...def.dmg)*(1+(r.depth-1)*.10)*100/(100+target.stats.armor)));
-    if(target.guard>r.tick)dmg=Math.max(1,Math.round(dmg*.32));
-    target.hp=Math.max(0,target.hp-dmg);event(r,'hurt',target,{actor:e.id,target:target.id,value:dmg});
-    if(!target.hp){target.dead=true;target.anim='dead';target.actions={};event(r,'death',target,{actor:target.id});}
+    const dmg=Math.max(1,Math.round(roll(...def.dmg)*(1+(r.depth-1)*.10)*100/(100+target.stats.armor)));
+    hurtHero(r,target,e.id,dmg);
     return;
   }
   const sight=clear(r,e,p);
@@ -386,7 +403,7 @@ export function step(r,now=Date.now()){
   for(const p of r.players)p.away=now-p.lastSeen>GRACE_MS;
   if(!active.length){r.quiet=null;return;}
   r.tick++;
-  if(stillQuiet(r,active,now)){quietUpkeep(r,active);return;}
+  if(stillQuiet(r,active,now)){quietUpkeep(r,active);strikeVents(r,active);return;}
   r.quiet=null;
   contactBins(r);
   let descend=false;
@@ -397,7 +414,8 @@ export function step(r,now=Date.now()){
     for(const p of r.players)if(!p.dead){spawnAtEntrance(r,p);p.sheet.floor=r.depth;p.sheet.deepest=r.depth;p.dx=p.dy=0;}
     event(r,'floor',active[0],{value:r.depth});return;
   }
-  const fighters=active.filter(p=>!p.warded);
+  strikeVents(r,active);
+  const fighters=active.filter(p=>!p.warded && !p.dead);
   for(const e of r.enemies)if(!e.dead)enemyTurn(r,e,fighters);
   // A drop from a later hero may still be waiting for the first hero's
   // pickup check next tick. Moving parties and ongoing fights stay active.

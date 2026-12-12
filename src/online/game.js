@@ -9,6 +9,7 @@ import { generateFloor } from '../dungeon.js';
 import { Enemy } from '../entities/enemy.js';
 import { Pickup } from '../entities/pickup.js';
 import { loadEnvironment, loadProps } from '../painted.js';
+import {placeHazards} from '../hazards.js';
 import { drawPartyPlates } from './party-plates.js';
 import { placeTirta } from '../tirta.js';
 import { OnlineConnection } from './client.js';
@@ -95,6 +96,7 @@ export class OnlineGame extends Game {
     // Geometry is deterministic. Populations, inventory, death and XP are
     // resolved by the server; never spawn or simulate solo actors here.
     this.cam.bounds={minX:0,minY:0,maxX:this.floor.w-1,maxY:this.floor.h-1};
+    this.hazards=placeHazards(this.floor);
     this.tirta=placeTirta(this.floor);this._springFloor=this.floor;
     this.canvasCourt=null;this.pelita=0;this.floorT=0;
     this.fx.reset();this.combatVfx.reset();

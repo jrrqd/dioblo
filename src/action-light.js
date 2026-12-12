@@ -1,3 +1,4 @@
+import {HAZARDS,PERIOD,WARNING,hazardPhase} from './hazards.js';
 import { fireReach } from './fire.js';
 
 const BOSS_AURA = {
@@ -91,6 +92,11 @@ export class ActionLight {
       } else if (e.isChampion) {
         add(e.x, e.y, 0.9, 1.65, e.enraged ? '#ff5238' : '#d876ff', 0.26);
       }
+    }
+    for(const h of scene.hazards || []){
+      const age=hazardPhase(scene,h);
+      const energy=age<10?1-age/10:.55*(1-(PERIOD-age)/WARNING);
+      if(energy>0)add(h.x,h.y,.42,2.65,HAZARDS[h.type].color,energy);
     }
     for (const z of scene.zones || []) {
       const pulse = reduced ? 1 : 0.88 + 0.16 * Math.sin(time * 4.5 + z.x + z.y);
