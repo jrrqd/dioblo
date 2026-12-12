@@ -1,3 +1,4 @@
+import { attackSheet } from './attack-poses.js';
 import { heroPoses } from './hero-frames.js';
 import { MOVE } from './config.js';
 
@@ -46,7 +47,9 @@ function heroPage(key,retry=false,remote=false){
     img.onload=async()=>{
       try {
         if(img.decode)await img.decode();
-        if(remote && typeof document!=='undefined'){
+        page.attack=attackSheet(img,key,heroPoses[key],reference[key],remote);
+        if(page.attack)page.img=page.attack.canvas;
+        else if(remote && typeof document!=='undefined'){
           const tile=document.createElement('canvas');
           tile.width=Math.round(img.width*.375);
           tile.height=Math.round(img.height*.375);
@@ -213,6 +216,11 @@ export function heroFrame(id,state,frame,face,a) {
     }else if(set==='cast'){
       lean=side*(col===2?1.05:col===3?.52:0);
     }else if(set==='evade' && col===3)lean=-side*1.2;
+  }
+  if(page.attack){
+    const {canvas,cell,pivot,extent}=page.attack;
+    return {sheet:canvas,sourceX:col*cell,sourceY:row*cell,sw:cell,sh:cell,dw:extent,dh:extent,
+      pivot,pivotX:.5,bob,lean,mirror,motion:true,key:key+':'+index,index};
   }
   const sx=page.scaleX||1,sy=page.scaleY||1;
   return {sheet:page.img,sourceX:sourceX*sx,sourceY:sourceY*sy,sw:sw*sx,sh:sh*sy,dw:sw*scale,dh:height,pivot:.99,
