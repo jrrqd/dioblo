@@ -57,6 +57,7 @@ function area(p,center,radius,power,aim=null,arc=Math.PI,kind='physical') {
     if(!clearLane(g.floor,center.x,center.y,e.x,e.y))continue;
     if(g.damageEnemy(e,base,{kind,silat:true})>0)hits++;
   }
+  g.breakArea?.(center,radius,aim,threshold);
   return hits>0;
 }
 

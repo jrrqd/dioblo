@@ -9,6 +9,7 @@ import {generateFloor,isFloorAt} from '../src/dungeon.js';
 import {moveWithSlide,pushOut,firstWallFraction} from '../src/collision.js';
 import {circleContact} from '../src/entities/projectile.js';
 import {PursuitField} from '../src/pursuit.js';
+import {prepareScenery,fracture,sceneryHit,sweepScenery} from '../src/fractures.js';
 import {placeHazards,insideHazard,hazardDamage,PERIOD} from '../src/hazards.js';
 import {placeTirta} from '../src/tirta.js';
 
@@ -28,6 +29,8 @@ export function roomWorld(id, seed=freshSeed()){
 export function installFloor(r,populate){
   r.floor=generateFloor(r.depth,r.seed);
   r.hazards=placeHazards(r.floor);
+  prepareScenery(r.floor);
+  r.broken=[];
   r.solid=(x,y)=>!isFloorAt(r.floor,x,y);
   r.scenery=r.floor.props.filter(p=>PROP[p.kind]).map(p=>({x:p.x+.5,y:p.y+.5,radius:PROP[p.kind]}));
   const spring=r.spring=placeTirta(r.floor);
@@ -42,6 +45,20 @@ export function installFloor(r,populate){
       boss:!!def.boss,champion:!!m.champion};
   });
   r.loot=r.floor.items.map(i=>({id:freshId(),kind:'item',x:i.x+.5,y:i.y+.5,value:r.depth,name:'Pusaka',item:generateDrop(r.depth)})).filter(l=>l.item);
+}
+function shatter(r,id){
+  const part=fracture(r.floor,id);
+  if(!part)return;
+  r.broken.push(id);
+  if(part.kind!=='wall'){
+    r.scenery=r.scenery.filter(b=>b.x!==part.x || b.y!==part.y);
+    if(r.contactIndex)contactBins(r);
+  }
+  r.fields.clear();
+}
+function sweep(r,p,range,cos=-1){
+  const aim={x:p.faceX,y:p.faceY};
+  for(const id of sweepScenery(r.floor,p,range,aim,cos))shatter(r,id);
 }
 function refreshed(p){
   const stats=charStats(p.sheet);
@@ -227,8 +244,18 @@ function cast(r,p,slot){
     case 'lunging_kaki':case 'langkah_kabut':move(r,p,p.faceX*2.6,p.faceY*2.6);p.dashUntil=r.tick+4;break;
   }
   const area=['sabet_ganda','sabuk_angin','pusar_bayu','gong_langit','kembang_api','lunging_kaki','langkah_kabut'].includes(id);
+  if(id==='biji_ular' || id==='panah_angin'){
+    const dx=foe?foe.x-p.x:p.faceX*8,dy=foe?foe.y-p.y:p.faceY*8;
+    const hit=sceneryHit(r.floor,p.x,p.y,dx,dy,firstWallFraction(r.floor,p.x,p.y,p.x+dx,p.y+dy));
+    if(hit && (!foe || hit.at<circleContact(p.x,p.y,dx,dy,foe,foe.radius+.32))){
+      shatter(r,hit.id);
+      return;
+    }
+  }
   const victims=area?targets(r,p,id==='gong_langit'?4:2.65):foe?
     targets(r,p,8).filter(e=>distance(e,foe)<(id==='rantai_roh'?3.8:2.1)):[];
+  if(area)sweep(r,p,id==='gong_langit'?4:2.65,id==='kembang_api'?.55:-1);
+  if(id==='gema_telapak')sweep(r,foe||p,1.45);
   for(const e of victims.slice(0,id==='biji_ular'||id==='gema_telapak'?1:8)){
     if(s.snare||s.root)e.root=r.tick+HZ*(s.snare||s.root);
     if(s.slow)e.slow=r.tick+HZ*3;
@@ -280,6 +307,8 @@ function heroTurn(r,p,now){
     if(cls.primary.type==='ranged'){
       const dx=p.faceX*range,dy=p.faceY*range;
       let first=firstWallFraction(r.floor,p.x,p.y,p.x+dx,p.y+dy),victim=null;
+      const part=sceneryHit(r.floor,p.x,p.y,dx,dy,first);
+      if(part)first=part.at;
       for(const enemy of r.enemies){
         if(enemy.dead)continue;
         const hit=circleContact(p.x,p.y,dx,dy,enemy,enemy.radius+.32);
@@ -287,10 +316,21 @@ function heroTurn(r,p,now){
       }
       event(r,'attack',p,{actor:p.id,faceX:p.faceX,faceY:p.faceY,travel:Math.min(1,first)*range});
       if(victim)hurtEnemy(r,victim,p,damage(p));
+      else if(part)shatter(r,part.id);
     }else{
-      event(r,'attack',p,{actor:p.id,faceX:p.faceX,faceY:p.faceY});
-      for(const e of targets(r,p,range,cls.primary.type==='melee'?-.15:.72).slice(0,cls.primary.type==='melee'?2:1))
-        hurtEnemy(r,e,p,damage(p));
+      let travel;
+      const melee=cls.primary.type==='melee';
+      const victims=targets(r,p,range,melee?-.15:.72).slice(0,melee?2:1);
+      if(melee)sweep(r,p,range,Math.cos(cls.primary.arc));
+      else{
+        const dx=p.faceX*range,dy=p.faceY*range;
+        const part=sceneryHit(r.floor,p.x,p.y,dx,dy,firstWallFraction(r.floor,p.x,p.y,p.x+dx,p.y+dy));
+        if(part && (!victims.length || part.at*range<distance(p,victims[0]))){
+          travel=part.at*range;shatter(r,part.id);victims.length=0;
+        }
+      }
+      event(r,'attack',p,{actor:p.id,faceX:p.faceX,faceY:p.faceY,travel});
+      for(const e of victims)hurtEnemy(r,e,p,damage(p));
     }
   }
   if(p.summon>r.tick && r.tick%HZ===0){
@@ -348,6 +388,10 @@ function enemyTurn(r,e,heroes){
     if(r.tick<e.wind)return;
     e.wind=0;const target=heroes.find(h=>h.id===e.target);
     if(!target||target.dead||distance(e,target)>def.attack.range+.45||!clear(r,e,target)||target.dashUntil>r.tick)return;
+    if(def.attack.type==='ranged'){
+      const hit=sceneryHit(r.floor,e.x,e.y,target.x-e.x,target.y-e.y,Infinity);
+      if(hit){shatter(r,hit.id);return;}
+    }
     const dmg=Math.max(1,Math.round(roll(...def.dmg)*(1+(r.depth-1)*.10)*100/(100+target.stats.armor)));
     hurtHero(r,target,e.id,dmg);
     return;
@@ -433,7 +477,7 @@ export function snapshot(r,now=Date.now(),viewer){
   const fallen=r.players.filter(p=>p.dead && now-p.lastSeen<ONLINE_MS).slice(-CAPACITY);
   visible.push(...fallen);
   if(viewer && !visible.includes(viewer))visible.push(viewer);
-  return {room:r.id,depth:r.depth,seed:r.seed,tick:r.tick,stairs:r.floor.stairs,events:r.events,
+  return {room:r.id,depth:r.depth,seed:r.seed,tick:r.tick,stairs:r.floor.stairs,events:r.events,broken:r.broken.slice(),
     players:visible.map(p=>({id:p.id,name:p.name,cls:p.cls,gender:p.gender,x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY,
       hp:p.hp,maxHp:p.maxHp,mana:Math.floor(p.mana),maxMana:p.maxMana,level:p.sheet.level,xp:p.sheet.xp,
       xpNext:xpForLevel(p.sheet.level),gold:p.sheet.gold,dead:p.dead,warded:!!p.warded,online:!p.left && now-p.lastSeen<ONLINE_MS,away:p.away,springUsed:p.springDepth===r.depth,
@@ -446,11 +490,12 @@ export function snapshot(r,now=Date.now(),viewer){
 export function packRoom(r){
   const {id,seed,depth,tick,serial,events,enemies,loot,lastActive}=r;
   const persistent=({stats,actions,...p})=>p;
-  return {id,seed,depth,tick,serial,events,enemies,loot,lastActive,players:r.players.map(persistent),parked:r.parked.map(persistent)};
+  return {id,seed,depth,tick,serial,events,enemies,loot,lastActive,broken:r.broken.slice(),players:r.players.map(persistent),parked:r.parked.map(persistent)};
 }
 export function restoreRoom(data){
   const r={...data,parked:data.parked||[]};
   installFloor(r,false);
+  for(const id of data.broken||[])shatter(r,id);
   for(const p of [...r.players,...r.parked]){refreshed(p);p.actions={};p.dx=p.dy=0;}
   return r;
 }

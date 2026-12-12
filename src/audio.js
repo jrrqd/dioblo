@@ -1,4 +1,5 @@
 // DIOBLO · shared acoustic space for the score, combat and menu.
+import { playEnvironment } from './audio/environment.js';
 import { playHero } from './audio/hero-voices.js';
 import { RATE, instruments, parts, renderInstrument } from './audio/ensemble.js';
 import { habitats, creatures } from './audio/wilds.js';
@@ -459,6 +460,8 @@ export class Audio {
     const ctx = this.ctx;
     if (!this.audible) return;
     const now = this.now;
+    if (name==='ventWarning' || name==='ventImpact' || name==='break')
+      return playEnvironment(this,name,options);
     if (COMBAT.has(name)) this.lastCombat=now;
     if (now-(this.lastSound.get(name)??-Infinity)<(COOLDOWN[name]??.024)) return;
     if (this.voices.size>=48 && name!=='levelup' && name!=='perfect') return;

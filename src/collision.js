@@ -141,3 +141,20 @@ export function pushOut(isSolid,ent,radius,bodies=EMPTY) {
   }
   return false;
 }
+
+// First contact with a circular hitbox, including shots that start inside.
+export function circleContact(x, y, dx, dy, target, radius) {
+  const ox = x - target.x, oy = y - target.y;
+  const nextX = ox + dx, nextY = oy + dy;
+  const bound = radius + 1e-9;
+  if (Math.min(ox,nextX) > bound || Math.max(ox,nextX) < -bound ||
+      Math.min(oy,nextY) > bound || Math.max(oy,nextY) < -bound) return Infinity;
+  const outside = ox*ox + oy*oy - radius*radius;
+  if (outside <= 0) return 0;
+  const lengthSq = dx*dx + dy*dy;
+  const toward = -(ox*dx + oy*dy);
+  const discriminant = toward*toward - lengthSq*outside;
+  if (!lengthSq || toward <= 0 || discriminant < -lengthSq*1e-9) return Infinity;
+  const contact = outside / (toward + Math.sqrt(Math.max(0,discriminant)));
+  return contact <= 1+1e-9 ? Math.min(1,contact) : Infinity;
+}

@@ -9,6 +9,7 @@ import { generateFloor } from '../dungeon.js';
 import { Enemy } from '../entities/enemy.js';
 import { Pickup } from '../entities/pickup.js';
 import { loadEnvironment, loadProps } from '../painted.js';
+import {resetEnvironment,breakScenery,advanceEnvironment} from '../environment-feedback.js';
 import {placeHazards} from '../hazards.js';
 import { drawPartyPlates } from './party-plates.js';
 import { placeTirta } from '../tirta.js';
@@ -97,6 +98,7 @@ export class OnlineGame extends Game {
     // resolved by the server; never spawn or simulate solo actors here.
     this.cam.bounds={minX:0,minY:0,maxX:this.floor.w-1,maxY:this.floor.h-1};
     this.hazards=placeHazards(this.floor);
+    resetEnvironment(this);
     this.tirta=placeTirta(this.floor);this._springFloor=this.floor;
     this.canvasCourt=null;this.pelita=0;this.floorT=0;
     this.fx.reset();this.combatVfx.reset();
@@ -114,6 +116,9 @@ export class OnlineGame extends Game {
     const snap=changed||this.lastTick<0;
     const previous=this.snapshot;
     this.lastTick=s.tick;this.snapshot=s;this.own=own;
+    if(s.broken && s.broken!==previous?.broken){
+      for(const id of s.broken.slice(this.fractures.length))breakScenery(this,id,snap);
+    }
     if(own.dead&&!this.player.dead)forgetOnlineSession(this.session.token);
     position(this.player,own,snap);
     this.player.mana=own.mana;this.player.stats.maxHp=own.maxHp;this.player.stats.maxMana=own.maxMana;
@@ -197,7 +202,7 @@ export class OnlineGame extends Game {
         this.combatVfx.emit(kind,e.x,e.y,{skill:move,move:move==='rentak_empat'?'strike':move,
           stage:move==='gong_langit'?0:1,dx,dy,angle,arc:1.1,radius:reach,color,life:.37,
           to:kind==='dart'?{x:e.x+dx*reach,y:e.y+dy*reach}:undefined});
-        if(cls!=='pesilat')this.audio.play(e.kind==='cast'?'magic':cls==='pemburu'?'bow':'swing');
+        if(cls!=='pesilat')this.audio.play(e.kind==='cast'||cls==='dukun'?'magic':cls==='pemburu'?'bow':'swing');
         break;
       }
       case 'windup':
@@ -283,7 +288,11 @@ export class OnlineGame extends Game {
     this.floorT+=1/60;this.combatVfx.update(1/60);this.fx.update();
     // A local confirmed step reaches 90% in four frames. Remote figures
     // continue through their longer interpolation window between packets.
+    advanceEnvironment(this,1/60);
     const steady=this.app.data?.settings?.reducedMotion;
+    const shake=steady?0:(this.fx.shakeAmt||0);
+    this.cam.shakeX=shake*Math.sin(this.floorT*139);
+    this.cam.shakeY=shake*.6*Math.cos(this.floorT*177);
     advance(this.player,.45,steady,!!input.manualAim || input.mouse.inside&&!input.isTouch&&!input.gamepadActive);
     for(const a of this.allies)advance(a,.27,steady);
     for(const e of this.enemies){

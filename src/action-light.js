@@ -93,10 +93,23 @@ export class ActionLight {
         add(e.x, e.y, 0.9, 1.65, e.enraged ? '#ff5238' : '#d876ff', 0.26);
       }
     }
+    if(!reduced && scene.fractures){
+      for(let i=scene.fractures.length-1;i>=0;i--){
+        const part=scene.fractures[i];
+        if(part.age>=.26)break;
+        const fade=1-part.age/.26;
+        add(part.x,part.y,.6,1.85,'#ffb35d',.85*fade*fade);
+      }
+    }
     for(const h of scene.hazards || []){
       const age=hazardPhase(scene,h);
-      const energy=age<10?1-age/10:.55*(1-(PERIOD-age)/WARNING);
-      if(energy>0)add(h.x,h.y,.42,2.65,HAZARDS[h.type].color,energy);
+      if(age>=18 && age<PERIOD-WARNING)continue;
+      const charge=Math.max(0,1-(PERIOD-age)/WARNING);
+      const storm=h.type==='storm',fire=h.type==='fire';
+      const burst=Math.max(0,1-age/(storm?9:18));
+      const energy=.52*charge**2+(storm?1.64:fire?1.28:.91)*burst;
+      const lift=reduced?0:burst*(storm?1.09:fire?.68:.22);
+      add(h.x,h.y,.36+lift,2.25+1.35*burst,HAZARDS[h.type].color,energy);
     }
     for (const z of scene.zones || []) {
       const pulse = reduced ? 1 : 0.88 + 0.16 * Math.sin(time * 4.5 + z.x + z.y);

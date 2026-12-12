@@ -28,6 +28,9 @@ function difference(prior,current){
   const f=current.frame;
   const out={room:f.room,depth:f.depth,seed:f.seed,tick:f.tick,cursor:f.cursor,
     baseTick:prior.frame.tick,baseCursor:prior.frame.cursor,delta:true,stairs:f.stairs};
+  // Fractures only accumulate within a floor. Every patch that crosses
+  // a break carries the complete short list, even after packet loss.
+  if(f.broken.length!==prior.frame.broken.length)out.broken=f.broken;
   for(const [list,removed] of [['players','removedPlayers'],['enemies','removedEnemies'],['loot','removedLoot']]){
     const changed=out[list]=[],missing=out[removed]=[];
     const before=prior.indices[list],after=current.indices[list];
@@ -88,13 +91,13 @@ export function sparseFrame(frame){
   if(!frame.delta)return frame;
   const out={delta:true,depth:frame.depth,seed:frame.seed,tick:frame.tick,cursor:frame.cursor,
     baseTick:frame.baseTick,baseCursor:frame.baseCursor};
-  for(const key of ['players','enemies','loot','removedPlayers','removedEnemies','removedLoot','events']){
+  for(const key of ['players','enemies','loot','removedPlayers','removedEnemies','removedLoot','events','broken']){
     if(frame[key]?.length)out[key]=frame[key];
   }
   return out;
 }
 
 export function quietFrame(frame){
-  return frame.delta && !['players','enemies','loot','removedPlayers','removedEnemies','removedLoot','events']
+  return frame.delta && !['players','enemies','loot','removedPlayers','removedEnemies','removedLoot','events','broken']
     .some(key=>frame[key]?.length);
 }

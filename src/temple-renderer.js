@@ -718,6 +718,13 @@ class TempleRenderer {
            Math.abs(x+z+8-cam.x-cam.y)>H/(10*zoom)+17)continue;
         const key=z*f.w+x;
         let chunk=this.chunks.get(key);
+        const revision=f.chunkRevisions?.get(key);
+        if(chunk && chunk.revision!==revision){
+          const layout=this.layouts.get(chunk.buffer);
+          if(layout)this.vao.deleteVertexArrayOES(layout);
+          gl.deleteBuffer(chunk.buffer);
+          chunk=null;
+        }
         if(!chunk) {
           const m=new Mesh();
           for(let j=z;j<Math.min(z+8,f.h);j++)for(let i=x;i<Math.min(x+8,f.w);i++) buildTile(m,f,i,j);
@@ -735,7 +742,7 @@ class TempleRenderer {
             const size=kind===0?34:kind===1?23:15;
             m.monuments.push({x:prop.x+.5,y:prop.y+.5,kind,slot,size,base:.04});
           }
-          chunk={buffer:gl.createBuffer(),count:m.data.length/10,monuments:m.monuments};
+          chunk={revision,buffer:gl.createBuffer(),count:m.data.length/10,monuments:m.monuments};
           gl.bindBuffer(gl.ARRAY_BUFFER,chunk.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.data),gl.STATIC_DRAW);this.chunks.set(key,chunk);
         }
         if(chunk.count)this.drawBuffer(chunk.buffer,chunk.count);

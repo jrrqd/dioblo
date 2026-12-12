@@ -14,6 +14,8 @@ Enter the public dungeon with up to eight heroes per room. See who is online, ea
 
 ## Expedition update · 9 December 2026
 
+**Break through.** Look for amber cracks in interior walls. Stray arrows and spells can shatter a partition or smash a pillar, urn, banner or loose stone. Close-range strikes work too. The first projectile stops on impact. Walk or fire through the breach once it opens. In multiplayer the whole party shares the damage, including players who rejoin the floor. Chests, structural walls, guardian arenas and practice rooms are protected.
+
 **Watch the floor seals.** Ember vents, toxic spores and spirit lightning strike once every six seconds in both modes. The red ring fills over the last two seconds. Move outside the circle or time a dash as it closes. A direct hit costs about 14% of maximum health before defenses. The Kraton, practice and guardian floors are safe from these traps.
 
 Follow the bronze route through the dungeon, find a Tirta spring, inspect equipment and spell costs in the bag, and practise dodging guardian attacks. The revised combat and reward rules, browser checks and deployment procedure are in the [expedition release notes](docs/EXPEDITION-RELEASE.md), and the lighting, combat VFX, HUD and boss-court overhaul is documented in the [AAA overhaul devlog](docs/DEVLOG-2026-12-09-AAA-OVERHAUL.md).

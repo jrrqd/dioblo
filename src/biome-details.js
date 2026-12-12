@@ -289,7 +289,7 @@ const projected={};
 function renderDetails(ctx,batches,f,cam,time,settings,hero){
   if(!regions[f.biome?.id] || !f.entrance || !f.stairs)return;
   atlas ||= paintAtlas();
-  if(!plans.has(f))plans.set(f,buildPlan(f,hero?.game));
+  if(!plans.has(f))plans.set(f,buildPlan(f.sceneryPlan?{...f,...f.sceneryPlan}:f,hero?.game));
   const {chunks,surfaces}=plans.get(f);
   const radius=Math.ceil(29/cam.zoom)+3;
   const animate=!settings.lowQuality && !settings.reducedMotion;

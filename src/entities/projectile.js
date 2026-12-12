@@ -1,26 +1,12 @@
+import {sceneryHit} from '../fractures.js';
 // DIOBLO — Loka Kadhaton · projectiles.
 
-import { firstWallFraction } from '../collision.js';
+import { firstWallFraction, circleContact } from '../collision.js';
 
 // Shared with the forecast drawn on the floor before a volley.
 export const PROJECTILE_RADIUS=.32, HERO_CONTACT=.35;
 
-// First contact with a circular hitbox, including shots that start inside.
-export function circleContact(x, y, dx, dy, target, radius) {
-  const ox = x - target.x, oy = y - target.y;
-  const nextX = ox + dx, nextY = oy + dy;
-  const bound = radius + 1e-9;
-  if (Math.min(ox,nextX) > bound || Math.max(ox,nextX) < -bound ||
-      Math.min(oy,nextY) > bound || Math.max(oy,nextY) < -bound) return Infinity;
-  const outside = ox*ox + oy*oy - radius*radius;
-  if (outside <= 0) return 0;
-  const lengthSq = dx*dx + dy*dy;
-  const toward = -(ox*dx + oy*dy);
-  const discriminant = toward*toward - lengthSq*outside;
-  if (!lengthSq || toward <= 0 || discriminant < -lengthSq*1e-9) return Infinity;
-  const contact = outside / (toward + Math.sqrt(Math.max(0,discriminant)));
-  return contact <= 1+1e-9 ? Math.min(1,contact) : Infinity;
-}
+export {circleContact};
 
 export class Projectile {
   constructor(game, o) {
@@ -73,7 +59,8 @@ export class Projectile {
       const dx = this.dx * this.speed * remaining;
       const dy = this.dy * this.speed * remaining;
       const wall = firstWallFraction(this.game.floor, this.x, this.y, this.x+dx, this.y+dy);
-      let first = wall, target = null;
+      const obstruction=sceneryHit(this.game.floor,this.x,this.y,dx,dy,wall);
+      let first = obstruction?.at ?? wall, target = null;
       if (this.owner === 'player') {
         for (const e of this.game.enemies) {
           if (e.dead || this.hitSet.has(e)) continue;
@@ -97,7 +84,10 @@ export class Projectile {
       this.x += dx * travel;
       this.y += dy * travel;
       if (!target) {
-        if (wall !== Infinity) {
+        if(obstruction){
+          this.dead=true;
+          this.game.breakScenery(obstruction.id);
+        }else if (wall !== Infinity) {
           this.dead = true;
           this.game.fx.sparks(this.game.sx(this.x),this.game.sy(this.y),4,this.color);
         }

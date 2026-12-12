@@ -1,5 +1,6 @@
 // Floor coordinates are measured from the attack origin. Keep the footprint
 // fixed through the tell. The inward marks and brighter rim show time left.
+import {sceneryHit} from './fractures.js';
 import { firstWallFraction } from './collision.js';
 import { PROJECTILE_RADIUS, HERO_CONTACT } from './entities/projectile.js';
 
@@ -11,7 +12,8 @@ const INK='#280f1a', IVORY='#fff2c5';
 export function warningRay(floor,x,y,angle,range){
   const dx=Math.cos(angle),dy=Math.sin(angle);
   const wall=firstWallFraction(floor,x,y,x+dx*range,y+dy*range);
-  return {dx,dy,angle,reach:range*Math.min(1,wall),width:PROJECTILE_RADIUS+HERO_CONTACT};
+  const cover=sceneryHit(floor,x,y,dx*range,dy*range,wall);
+  return {dx,dy,angle,reach:range*Math.min(1,cover?.at??wall),width:PROJECTILE_RADIUS+HERO_CONTACT};
 }
 
 // The online simulation tests line of sight to a single target at release.

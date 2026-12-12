@@ -51,16 +51,35 @@ export function buildTile(m,f,x,z) {
     masonry(m.data,x+Number(side),z+Number(!side),next===1?0:-2.2,h,side,stone);
   }
   if(!wall)return;
+  if(f.breakables?.has(index)){
+    // A split across the cap and down the exposed face catches the torchlight.
+    const shift=(noise%7-3)*.06;
+    const seam=[[.08,.8,.41+shift],[.52,.8,.57],[.65,.8,.35+shift],[1,.8,.55],[1,.49,.41+shift],[1,.16,.65]];
+    if(neighbours[1]!==1)seam.length=4;
+    for(let i=1;i<seam.length;i++){
+      const point=(v,d)=>[x+v[0]+(i>=4?.008:0),v[1]+(i<4?.008:0),z+v[2]+d];
+      for(const [width,color,light] of [[.067,0x221812,0],[.025,0xce7238,.26]]){
+        const a=seam[i-1],b=seam[i];
+        const lift=width<.05?.006:0;
+        const edge=(v,d)=>{const p=point(v,d);p[i<4?1:0]+=lift;return p;};
+        m.tri(edge(a,-width),edge(a,width),edge(b,width),color,light);
+        m.tri(edge(a,-width),edge(b,width),edge(b,-width),color,light);
+      }
+    }
+    return;
+  }
   if(f.sentinels?.some(t=>t.x===x && t.y===z)){
     m.monuments.push({x:x+.5,y:z+.5,kind:0,size:31,base:.75});
     return;
   }
   const room=f.rooms?.at(-1);
   if(room?.court && Math.abs(x-room.cx)<=9 && Math.abs(z-room.cy)<=9)return;
-  const corner=neighbours.some((n,i)=>n===1 && neighbours[(i+1)%4]===1);
-  const behind=neighbours[1]===1 || neighbours[2]===1;
+  const plan=f.sceneryPlan||f;
+  const fixed=plan===f?neighbours:[plan.tiles[index-f.w],x+1<f.w?plan.tiles[index+1]:0,plan.tiles[index+f.w],x?plan.tiles[index-1]:0];
+  const corner=fixed.some((n,i)=>n===1 && fixed[(i+1)%4]===1);
+  const behind=fixed[1]===1 || fixed[2]===1;
   const landmark=f.biome?.tile!==f.biome?.id;
-  if(behind && !f.props?.some(p=>Math.abs(p.x-x)+Math.abs(p.y-z)<=1) && (landmark ? noise%7===0 || (corner && noise%3===0) : corner ? noise%4===0 : noise%9===0) && !f.torches?.some(t=>Math.abs(t.x-x)+Math.abs(t.y-z)<=1)) {
+  if(behind && !plan.props?.some(p=>Math.abs(p.x-x)+Math.abs(p.y-z)<=1) && (landmark ? noise%7===0 || (corner && noise%3===0) : corner ? noise%4===0 : noise%9===0) && !f.torches?.some(t=>Math.abs(t.x-x)+Math.abs(t.y-z)<=1)) {
     const kind=landmark?((noise>>>4)%2):corner?3:noise%3===0?1:0;
     m.monuments.push({x:x+.5,y:z+.5,kind,size:landmark?(kind===1?30:f.biome.id==="hutan_larangan"?47:32):corner?25:kind===0?43:28,base:.72});
   }

@@ -1,3 +1,6 @@
+import {resetEnvironment,breakScenery,advanceEnvironment} from '../environment-feedback.js';
+import {sweepScenery} from '../fractures.js';
+import {drawFractures} from '../fracture-art.js';
 import {placeHazards,insideHazard,hazardDamage,HAZARDS,PERIOD} from '../hazards.js';
 import {visibleVents,drawVents,drawEruptions} from '../hazard-art.js';
 import { drawAim } from '../precision-aim.js';
@@ -146,6 +149,7 @@ export class Game {
     this.goldGain=null;
     this.canvasCourt=null;
     this.hazards=placeHazards(f);
+    resetEnvironment(this);
     this.tirta=placeTirta(f);
     this._springFloor=f;
     this.tirtaSpent=this.char.tirtaFloors?.includes(this.depth) || false;
@@ -193,6 +197,12 @@ export class Game {
   sy(wy) { return this.cam.project(this.player.x, wy).y; }
 
   floorSolid(x, y) { return isFloorAt(this.floor, x, y); }
+
+  breakScenery(id) { breakScenery(this,id); }
+
+  breakArea(center,radius,aim,cos) {
+    for(const id of sweepScenery(this.floor,center,radius,aim,cos))this.breakScenery(id);
+  }
 
   sceneryBodies() {
     if (this._collisionFloor !== this.floor) {
@@ -316,6 +326,7 @@ export class Game {
         }
         this.damageEnemy(e, base * (p.combo===0?1+upgradeValue(this.char,'finisher'):1), { kind: 'physical' });
       }
+      this.breakArea(p,reach,aim,threshold);
       this.combatVfx.emit('slash',p.x,p.y,{skill:'sabet',radius:reach,angle:direction,arc:Math.min(Math.PI, wide),life:.26,color:p.combo===0?'#ffc376':'#faebce'});
       // Swing arc visual.
       const pp = this.cam.project(p.x + aim.x * reach, p.y + aim.y * reach);
@@ -450,6 +461,7 @@ export class Game {
       case 'sabet_ganda': {
         this.audio.play('swing');
         const reach = CLASSES[p.char.cls].base.reach + 0.8;
+        this.breakArea(p,reach);
         this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,angle:Math.atan2(aim.y,aim.x),radius:reach,color:'#eee0c0',life:.38});
         for (const e of this.enemies) {
           if (e.dead) continue;
@@ -488,6 +500,7 @@ export class Game {
         break;
       }
       case 'sabuk_angin': {
+        this.breakArea(p,3.2*scale);
         this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,radius:3.2*scale,color:'#dfebe4',life:.6});
         this.audio.play('swing');
         for (const e of this.enemies) {
@@ -561,6 +574,7 @@ export class Game {
       case 'kembang_api': {
         this.audio.play('fire');
         const range = def.cone * scale;
+        this.breakArea(p,range,aim,.55);
         this.combatVfx.emit('cone',p.x,p.y,{skill:def.id,radius:range,angle:Math.atan2(aim.y,aim.x),arc:Math.acos(.55),color:ELEMENT_COLORS.fire,life:.6});
         for (const e of this.enemies) {
           if (e.dead) continue;
@@ -844,6 +858,7 @@ export class Game {
     }
 
     this.floorT += dt;
+    advanceEnvironment(this,dt);
     if (this.messageT > 0) this.messageT--;
     if (this.relicNotice && (this.relicNotice.time -= dt) <= 0) this.relicNotice = null;
     this.perfectDodgeT = Math.max(0, this.perfectDodgeT - dt);
@@ -1030,7 +1045,6 @@ export class Game {
       drawForestCasts(ctx,this);
       drawDropLight(ctx,this);
       drawFarewell(ctx,this);
-      this.fx.drawNumbers(ctx,text);
     }else{
       // Keep the fallback painter in native tile units. Only the world is
       // enlarged. Interface controls, safe insets and type stay at 1:1.
@@ -1045,10 +1059,17 @@ export class Game {
       drawForestCasts(ctx,this);
       drawDropLight(ctx,this);
       drawFarewell(ctx,this);
-      this.fx.drawNumbers(ctx,text);
       ctx.restore();
     }
+    drawFractures(ctx,this);
     drawEruptions(ctx,this,text);
+    ctx.save();
+    const scale=this.cam.canvasScale;
+    if(scale!==1){
+      ctx.translate(W*.5,H*.5);ctx.scale(scale,scale);ctx.translate(-W*.5,-H*.5);
+    }
+    this.fx.drawNumbers(ctx,text);
+    ctx.restore();
     this.drawCombatOverlay(ctx);
   }
 
@@ -1215,6 +1236,15 @@ export class Game {
               ctx.save();ctx.translate(it.p.x,it.p.y);ctx.scale(1,.55);
               drawWall(ctx,biome,it.x,it.y,0,4);ctx.restore();
             }else drawWall(ctx, biome, it.x, it.y, it.p.x, it.p.y);
+            if(f.breakables?.has(it.y*f.w+it.x)){
+              ctx.save();ctx.translate(it.p.x,it.p.y-WALL_H);
+              const shift=(it.x*7+it.y*3)%5-2;
+              ctx.beginPath();ctx.moveTo(-6,-1);ctx.lineTo(shift,-1);ctx.lineTo(shift-1,1);
+              ctx.lineTo(3,2);ctx.lineTo(2+shift,7);ctx.lineTo(4,12);
+              ctx.moveTo(2+shift,7);ctx.lineTo(1,8);ctx.lineTo(-2,7);
+              ctx.strokeStyle='#21110a';ctx.lineWidth=2;ctx.stroke();
+              ctx.strokeStyle='#bc703b';ctx.lineWidth=.6;ctx.stroke();ctx.restore();
+            }
             ctx.globalAlpha=1;
           }
           break;

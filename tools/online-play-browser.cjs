@@ -158,6 +158,16 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
       onlineQA.scene.snapshot.events.some(e=>e.kind==='hurt' && e.actor===type && e.target===id),
       {id:ratih.id,type:vent.type});
     assert.equal(bayu.hp,bayu.maxHp);
+    // Release an attack against a partition between two open, empty tiles.
+    const f=room.floor;
+    const [id,wall]=[...f.breakables].find(([id,p])=>p.kind==='wall' &&
+      [1,-1,f.w,-f.w].some(k=>f.tiles[id+k]===1 && !f.breakables.has(id+k)));
+    const k=[1,-1,f.w,-f.w].find(k=>f.tiles[id+k]===1 && !f.breakables.has(id+k));
+    const x=wall.x+k%f.w,y=wall.y+Math.trunc(k/f.w);
+    Object.assign(ratih,{x,y,cd:0,faceX:wall.x-x,faceY:wall.y-y,actions:{attack:{x:wall.x-x,y:wall.y-y}}});
+    for(const page of pages)await page.waitForFunction(id=>
+      onlineQA.scene.snapshot.broken.includes(id) && onlineQA.scene.floor.tiles[id]===1 &&
+      onlineQA.scene.fractures.some(part=>part.kind==='wall'),id);
     room.enemies=hold;
     // Resolve a real one-hit finish in the room, including the killer ID.
     const foe=room.enemies[0];
@@ -204,6 +214,8 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     });
     await pages[0].waitForFunction(()=>onlineQA.scene.depth===2&&onlineQA.scene.own.name==='Bayu');
     assert.equal(await pages[0].evaluate(()=>onlineQA.character),null);
+    assert.ok(await pages[0].evaluate(id=>onlineQA.scene.floor.tiles[id]===1 &&
+      onlineQA.scene.fractures.some(p=>p.age===Infinity),id));
     await report.getByText('Gerbang Nusantara').tap();
     await touch.waitForFunction(()=>onlineQA.sceneName==='onlineLobby');
     assert.equal(await touch.evaluate(()=>onlineQA.scene.profile.token),'');

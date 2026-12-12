@@ -61,7 +61,7 @@ export function mergeOnlineFrame(previous,frame){
   if(!previous || frame.baseCursor!==previous.cursor || frame.baseTick!==previous.tick ||
      frame.depth!==previous.depth || frame.seed!==previous.seed)return null;
   return {...previous,room:frame.room??previous.room,depth:frame.depth,seed:frame.seed,tick:frame.tick,
-    cursor:frame.cursor,stairs:frame.stairs??previous.stairs,events:frame.events||[],
+    cursor:frame.cursor,broken:frame.broken??previous.broken,stairs:frame.stairs??previous.stairs,events:frame.events||[],
     players:mergeRows(previous.players,frame.players,frame.removedPlayers),
     enemies:mergeRows(previous.enemies,frame.enemies,frame.removedEnemies),
     loot:mergeRows(previous.loot,frame.loot,frame.removedLoot)};
