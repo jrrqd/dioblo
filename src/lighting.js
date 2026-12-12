@@ -41,6 +41,26 @@ function parseColor(color) {
   return cached;
 }
 
+// Cache the two falloff profiles. Quantise only the colour of the stamp,
+// leaving its position, radius and intensity free to change every frame.
+const stamps = new Map();
+function lightStamp(red,green,blue,bloom) {
+  const r=red|7,g=green|7,b=blue|7;
+  const key=(bloom?1<<24:0)|(r<<16)|(g<<8)|b;
+  let stamp=stamps.get(key);
+  if(stamp)return stamp;
+  stamp=makeCanvas(96,96);
+  const ctx=stamp.getContext('2d');
+  const gradient=ctx.createRadialGradient(48,48,0,48,48,48);
+  const stops=bloom?[[0,1],[.5,.32],[1,0]]:[[0,1],[.28,.88],[.62,.42],[.86,.11],[1,0]];
+  for(const [position,alpha] of stops)gradient.addColorStop(position,`rgba(${r},${g},${b},${alpha})`);
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,96,96);
+  if(stamps.size>=64)stamps.delete(stamps.keys().next().value);
+  stamps.set(key,stamp);
+  return stamp;
+}
+
 export class Lighting {
   constructor() {
     this.canvas = makeCanvas(Math.ceil(W / SCALE), Math.ceil(H / SCALE));
@@ -67,17 +87,9 @@ export class Lighting {
     const x = sx / SCALE, y = sy / SCALE, r = radius / SCALE;
     const [cr, cg, cb, ca] = parseColor(color);
     const peak = Math.min(1, ca);
-    const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, `rgba(${cr},${cg},${cb},${peak})`);
-    grad.addColorStop(0.28, `rgba(${cr},${cg},${cb},${(peak * 0.88).toFixed(3)})`);
-    grad.addColorStop(0.62, `rgba(${cr},${cg},${cb},${(peak * 0.42).toFixed(3)})`);
-    grad.addColorStop(0.86, `rgba(${cr},${cg},${cb},${(peak * 0.11).toFixed(3)})`);
-    grad.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-    g.globalAlpha = intensity;
-    g.fillStyle = grad;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
+    if(x+r<0 || y+r<0 || x-r>this.canvas.width || y-r>this.canvas.height)return;
+    g.globalAlpha = Math.min(1,intensity*peak);
+    g.drawImage(lightStamp(cr,cg,cb,false),x-r,y-r,r*2,r*2);
     g.globalAlpha = 1;
     if (intensity * peak >= 0.42 && radius >= 48 && this._blooms.length < 10) {
       this._blooms.push({ sx, sy, r: radius * 0.56, cr, cg, cb, a: Math.min(0.11, intensity * peak * 0.1) });
@@ -94,14 +106,8 @@ export class Lighting {
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < this._blooms.length; i++) {
         const b = this._blooms[i];
-        const grad = ctx.createRadialGradient(b.sx, b.sy, 0, b.sx, b.sy, b.r);
-        grad.addColorStop(0, `rgba(${b.cr},${b.cg},${b.cb},${b.a.toFixed(3)})`);
-        grad.addColorStop(0.5, `rgba(${b.cr},${b.cg},${b.cb},${(b.a * 0.32).toFixed(3)})`);
-        grad.addColorStop(1, `rgba(${b.cr},${b.cg},${b.cb},0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(b.sx, b.sy, b.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha=b.a;
+        ctx.drawImage(lightStamp(b.cr,b.cg,b.cb,true),b.sx-b.r,b.sy-b.r,b.r*2,b.r*2);
       }
     }
     ctx.restore();

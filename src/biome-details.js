@@ -1,0 +1,242 @@
+// Small ground paintings share a single atlas. All variation comes from the
+// floor seed, independent of the gameplay RNG and the order chunks are seen.
+import { FLOOR, mulberry32 } from './dungeon.js';
+
+const WATER=0, MOSS=1, BLOOD=2, BONES=3, RIPPLE=4;
+const WIDTH=144, HEIGHT=80, COLUMNS=8, ROWS=5;
+const TAU=2*Math.PI;
+const plans=new WeakMap();
+let atlas;
+
+// Water, growth, abandoned remains, wet colour and foliage colour.
+// Higher rates apply at masonry edges, where damp and debris collect.
+const regions={
+  reruntuhan_kuil:[.035,.12,.017,'#8cb6be','#b2be6b'],
+  makam_jeruk_purut:[.045,.11,.036,'#a7a0dd','#adab80'],
+  hutan_larangan:[.064,.32,.013,'#89bc9d','#bbda58'],
+  goa_nangka:[.048,.09,.022,'#c1bba2','#beaa5d'],
+  kawah_bara:[.013,.025,.021,'#f19b68','#b17449'],
+  sumur_abadi:[.14,.16,.013,'#63ecf4','#87d599'],
+  pura_senja:[.025,.06,.025,'#f2a17b','#d3ac65'],
+  akar_prahara:[.05,.26,.015,'#81cbc7','#a4c05e'],
+  kadhaton_murni:[.024,.05,.028,'#b7a0de','#dfc082'],
+};
+
+function spot(c,x,y,w,h,color,angle=0){
+  c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,angle,0,TAU);c.fill();
+}
+function stroke(c,x,y,u,v,width,color){
+  c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();
+}
+function pool(c,r,blood){
+  const phase=r()*TAU;
+  c.beginPath();
+  for(let i=0;i<64;i++){
+    const a=i*TAU/64;
+    const d=.76+.12*Math.sin(a*3+phase)+.075*Math.cos(a*7)+r()*.15;
+    const x=Math.cos(a)*d*61,y=Math.sin(a)*d*26;
+    if(i)c.lineTo(x,y);else c.moveTo(x,y);
+  }
+  c.closePath();
+  if(!blood)c.globalAlpha=.66;
+  c.strokeStyle=blood?'#3508108c':'#10282e65';c.lineWidth=blood?4:1.5;c.stroke();
+  const wash=c.createLinearGradient(0,-25,0,28);
+  wash.addColorStop(0,blood?'#450f12eb':'#0b1f29d9');
+  wash.addColorStop(.55,blood?'#721212e6':'#245765bc');
+  wash.addColorStop(1,blood?'#390b14d9':'#60999d70');
+  c.fillStyle=wash;c.fill();
+  c.save();c.clip();
+  for(let i=0;i<49;i++){
+    const x=r()*108-54,y=r()*48-24;
+    const light=r()>.52;
+    spot(c,x,y,1+r()*(blood?5:15),r()*1.4+.3,
+      blood?(light?'#c242264f':'#21070b80'):(light?'#cdf9ff4d':'#05152370'),r()*.14-.07);
+  }
+  c.restore();
+  if(!blood){
+    c.globalAlpha=.46;
+    for(let i=0;i<6;i++){
+      const x=r()*40-24,y=6+r()*10;
+      stroke(c,x,y,x+5+r()*14,y-.6,.85,'#cfeff3');
+    }
+    return;
+  }
+  for(let i=0;i<68;i++){
+    const a=r()*TAU,d=32+r()*34;
+    const x=Math.cos(a)*d,y=Math.sin(a)*d*.53;
+    spot(c,x,y,.7+5*r()**3,.4+1.9*r(),r()<.5?'#4e0a0ce6':'#8c1919c9',Math.atan2(y,x));
+  }
+}
+function growth(c,r){
+  for(let i=0;i<11;i++){
+    const x=r()*92-46,y=(r()-.5)*(43-.42*Math.abs(x));
+    spot(c,x,y,17,9,'#18200ecc');
+    for(let j=0;j<39;j++){
+      const a=r()*TAU,d=r()*15;
+      const u=x+Math.cos(a)*d,v=y+Math.sin(a)*d*.54;
+      spot(c,u,v,r()*4+1,1+r()*2,r()<.5?'#485821':'#353f18');
+      spot(c,u-1,v-1,1+r()*1.9,.5+r(),r()<.74?'#859646':'#bfbe69');
+    }
+    if(i<7)continue;
+    for(let j=-2;j<=2;j++){
+      const dx=j*6,dy=-6-r()*9;
+      stroke(c,x,y,x+dx,y+dy,1.6,'#768135');
+      for(let n=1;n<=4;n++){
+        const u=x+dx*n/5,v=y+dy*n/5;
+        spot(c,u-2,v,3,1.5,'#8f9c4b',.47);
+        spot(c,u+2,v-1,3,1.5,'#bfbe64',-.57);
+      }
+    }
+  }
+}
+function remains(c,r,index){
+  if(index%2)pool(c,r,true);
+  spot(c,0,3,54,14,'#110c0a80');
+  c.scale(index&2?-1:1,1);
+  c.rotate((index%4-1.5)*.21);
+  const bone=(x,y,u,v,w)=>{
+    stroke(c,x,y+2,u,v+2,w+2,'#231811dc');
+    stroke(c,x,y,u,v,w,'#967950');
+    stroke(c,x,y-1,u,v-1,w*.53,'#e5d4a9');
+    spot(c,u,v,w*.61,w*.59,'#d9c290');
+  };
+  // A broken spine, articulated ribs, pelvis, bent limbs and sunken sockets.
+  bone(-26,0,9,1,5);
+  for(let i=0;i<7;i++)spot(c,-22+i*4,0,1.5,2.8,'#e2cfaa');
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const x=-23+i*4,y=side*(11-i*.85);
+      bone(x,0,x-2,y*.55,2.7);bone(x-2,y*.55,x+2,y,2.4);
+    }
+    bone(5,0,10,side*6,5);bone(10,side*6,16,side*3,4);
+    const knee=side*(5+r()*10);
+    bone(15,side*4,33,knee,4);bone(36,knee,52,side*(r()*17-2),3.6);
+    const elbow=side*(14+r()*5);
+    bone(-24,side*7,-12,elbow,3.5);bone(-10,elbow,4,elbow+side*(r()-.5)*11,2.8);
+  }
+  spot(c,-36,2,11,10,'#30261d');
+  spot(c,-36,0,10,9,'#a99470');
+  spot(c,-37,-2,9,7,'#e1d0a5');
+  spot(c,-35,6,6,4,'#c5ac86');
+  for(const x of [-40,-32])spot(c,x,1,3,3.35,'#2d211c');
+  spot(c,-36,4,1.4,1.8,'#362421');
+  for(let i=0;i<4;i++)stroke(c,-39+i*2,7,-39+i*2,9,1,'#594331');
+}
+function paintAtlas(){
+  const sheet=document.createElement('canvas');
+  sheet.width=WIDTH*COLUMNS;sheet.height=HEIGHT*ROWS;
+  const c=sheet.getContext('2d');
+  c.lineCap='round';
+  for(let row=0;row<ROWS;row++)for(let col=0;col<COLUMNS;col++){
+    const r=mulberry32(1337+row*45+col);
+    c.save();c.translate((col+.5)*WIDTH,(row+.5)*HEIGHT);
+    c.beginPath();c.rect(2-WIDTH/2,2-HEIGHT/2,WIDTH-4,HEIGHT-4);c.clip();
+    if(row===WATER)pool(c,r,false);
+    if(row===BLOOD){
+      c.rotate((col%4-1.5)*.23);
+      c.scale(.78+r()*.2,.48+r()*.44);
+      pool(c,r,true);
+    }
+    if(row===MOSS)growth(c,r);
+    if(row===BONES)remains(c,r,col);
+    if(row===RIPPLE){
+      for(let i=0;i<2;i++){
+        const t=((col+i*4)%8)/8;
+        c.globalAlpha=Math.sin(t*Math.PI)*.86;
+        c.strokeStyle='#cff8ff';c.lineWidth=1.7;
+        c.beginPath();c.ellipse(i?10:-10,i?-3:3,t*24+1,t*10+1,0,.2,5.7);c.stroke();
+      }
+    }
+    c.restore();
+  }
+  return sheet;
+}
+
+function buildPlan(f){
+  const [wet,green,dead,water,moss]=regions[f.biome.id];
+  const colors=[water,moss,'#ffffff','#ffffff',water].map(hex=>{
+    const n=parseInt(hex.slice(1),16);
+    return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];
+  });
+  const chunks=new Map(),r=mulberry32(f.seed^0x3ab159);
+  const court=f.rooms?.find(room=>room.court);
+  const occupied=new Set((f.props||[]).map(p=>p.y*f.w+p.x));
+  function add(x,y,row,width){
+    // Preserve the central ritual seal and its damage warnings.
+    if(court && (x-court.cx)**2+(y-court.cy)**2 < (court.half*.9)**2)return;
+    const key=(y>>3)*f.w+(x>>3);
+    if(!chunks.has(key))chunks.set(key,[]);
+    chunks.get(key).push({x:x+.5,y:y+.5,row,col:Math.floor(r()*8),width,color:colors[row]});
+  }
+  for(let y=1;y<f.h-1;y++)for(let x=1;x<f.w-1;x++){
+    const k=y*f.w+x;
+    if(f.tiles[k]!==FLOOR || occupied.has(k))continue;
+    if(Math.abs(x-f.entrance.x)+Math.abs(y-f.entrance.y)<2 ||
+       Math.abs(x-f.stairs.x)+Math.abs(y-f.stairs.y)<2)continue;
+    const edge=f.tiles[k-1]!==FLOOR || f.tiles[k+1]!==FLOOR || f.tiles[k-f.w]!==FLOOR || f.tiles[k+f.w]!==FLOOR;
+    const roll=r(),waterLimit=wet*(edge ? .45 : .72),mossLimit=waterLimit+green*(edge ? 1 : .09);
+    if(roll<waterLimit)add(x,y,WATER,edge?19:29+r()*13);
+    else if(roll<mossLimit)add(x,y,MOSS,edge?20+r()*10:18);
+    else if(roll<mossLimit+dead)add(x,y,r()<.42?BONES:BLOOD,23+r()*11);
+  }
+  for(const p of f.props||[])if(p.kind==='bones' && f.tiles[p.y*f.w+p.x]===FLOOR)add(p.x,p.y,BONES,31);
+  return chunks;
+}
+
+const corners=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]];
+// Invert the 2:1 projection, putting the quad flat on the floor below
+// character shadows. One draw per atlas using the renderer's alpha pass.
+function groundQuad(vertices,detail,row,col){
+  const {x,y,width,color}=detail;
+  for(const [u,v] of corners){
+    const across=(u-.5)*width/20,along=(v-.5)*width*HEIGHT/WIDTH/10;
+    vertices.push(x+along+across,.012,y+along-across,(col*WIDTH+1+u*(WIDTH-2))/atlas.width,
+      (row*HEIGHT+1+v*(HEIGHT-2))/atlas.height,1,color[0],color[1],color[2],-6.25);
+  }
+}
+function renderDetails(ctx,batches,f,cam,time,settings,hero){
+  if(!regions[f.biome?.id] || !f.entrance || !f.stairs)return;
+  atlas ||= paintAtlas();
+  if(!plans.has(f))plans.set(f,buildPlan(f));
+  const chunks=plans.get(f);
+  const radius=Math.ceil(29/cam.zoom)+3;
+  const animate=!settings.lowQuality && !settings.reducedMotion;
+  const frame=Math.floor(time*8);
+  let vertices=batches?.get(atlas);
+  if(ctx){ctx.save();ctx.imageSmoothingEnabled=true;}
+  for(let y=Math.max(0,(cam.y-radius)>>3);y<=(cam.y+radius)>>3;y++){
+    for(let x=Math.max(0,(cam.x-radius)>>3);x<=(cam.x+radius)>>3;x++){
+      const chunk=chunks.get(y*f.w+x);
+      if(!chunk)continue;
+      for(const d of chunk){
+        const dx=d.x-cam.x,dy=d.y-cam.y;
+        const sx=240+(dx-dy)*10*cam.zoom+cam.shakeX,sy=135+(dx+dy)*5*cam.zoom+cam.shakeY;
+        if(sx< -36 || sx>516 || sy< -22 || sy>292)continue;
+        // A drop breaks the surface for one second, then the water settles.
+        // A footfall disturbs nearby water even between ambient drips.
+        if(animate && d.row===WATER && hero?.anim==='walk' &&
+           (hero.x-d.x)**2+(hero.y-d.y)**2<.65 &&
+           (d.lastStep===undefined || frame-d.lastStep>=8))d.lastStep=frame;
+        const age=frame-d.lastStep;
+        const phase=age>=0 && age<8?age:(frame+d.col*7)%29;
+        const ripple=animate && d.row===WATER && phase<8;
+        if(ctx){
+          const w=d.width*cam.zoom,h=w*HEIGHT/WIDTH;
+          ctx.drawImage(atlas,d.col*WIDTH,d.row*HEIGHT,WIDTH,HEIGHT,sx-w/2,sy-h/2,w,h);
+          if(ripple)ctx.drawImage(atlas,phase*WIDTH,RIPPLE*HEIGHT,WIDTH,HEIGHT,sx-w/2,sy-h/2,w,h);
+        }else{
+          if(!vertices){vertices=[];batches.set(atlas,vertices);}
+          groundQuad(vertices,d,d.row,d.col);
+          if(ripple)groundQuad(vertices,d,RIPPLE,phase);
+        }
+      }
+    }
+  }
+  if(ctx)ctx.restore();
+}
+export function drawBiomeDetails(ctx,f,cam,time,settings,hero){
+  renderDetails(ctx,null,f,cam,time,settings,hero);
+}
+export function batchBiomeDetails(batches,f,cam,time,settings,hero){
+  renderDetails(null,batches,f,cam,time,settings,hero);
+}

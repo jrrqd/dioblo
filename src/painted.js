@@ -139,6 +139,7 @@ export function drawPainted(ctx,id,state,frame,x,y,flip=false,face=null,size=nul
   if(state==='hurt')ctx.globalAlpha*=0.65;
   if(state==='dead')ctx.globalAlpha*=Math.max(0.1,1-frame/8);
   ctx.translate(x,y); if(mirror)ctx.scale(-1,1);
+  if(pose.lean)ctx.transform(1,0,-pose.lean/dh,1,0,0);
   if(pose.motion || Object.hasOwn(heroColumns,id)) {
     ctx.drawImage(sheet,sourceX,sourceY,sw,sh,-dw*pivotX,-dh*pivot+bob,dw,dh);
     ctx.restore();return true;
@@ -155,7 +156,7 @@ export function drawPainted(ctx,id,state,frame,x,y,flip=false,face=null,size=nul
 }
 
 const environmentCache=new Map();
-let environment=null;
+export let environment=null;
 export async function loadEnvironment() {
   const img=await fetchImage('environment-master.webp');if(img){environment=img;environmentCache.clear();}return !!img;
 }

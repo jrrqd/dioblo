@@ -280,7 +280,7 @@ class App {
   frame(now) {
     // Only adjust world detail on the live clock. HUD and type stay native.
     const dt=now-this.last;
-    if(this.sceneName==='game' && !document.hidden && dt>0 && dt<100 && !this.data.settings.lowQuality) {
+    if((this.sceneName==='game' || this.sceneName==='online' || this.sceneName==='hub') && !document.hidden && dt>0 && dt<100 && !this.data.settings.lowQuality) {
       this.slowFrames=dt>22 ? this.slowFrames+1 : Math.max(0,this.slowFrames-1);
       this.fastFrames=dt<18 ? this.fastFrames+1 : 0;
       if(this.slowFrames>=20 && this.worldScale>1) {

@@ -1,4 +1,4 @@
-import { advanceHeroCast, beginHeroCast, releaseHeroCast } from '../hero-motion.js';
+import { advanceHeroPose, advanceHeroCast, beginHeroCast, releaseHeroCast } from '../hero-motion.js';
 import { startBeat, updateSilat, guardHit, resetSilat, visibleSilatTarget } from '../pesilat.js';
 import { upgradeValue } from '../run-upgrades.js';
 // DIOBLO — Loka Kadhaton · the player.
@@ -196,6 +196,7 @@ export class Player {
     } else {
       this.anim = moving ? 'walk' : 'idle';
     }
+    advanceHeroPose(this,dt,this.game.app?.data?.settings?.reducedMotion);
     this.animT += dt * 60;
     // Each state has its own pace: a strike snaps, a walk rolls, an idle
     // breathes. One global frame rate made every action feel the same.

@@ -1,3 +1,4 @@
+import { batchBiomeDetails } from './biome-details.js';
 import { tirtaArt } from './tirta.js';
 import { batchReward } from './reward-art.js';
 import { batchSorcery } from './sorcery.js';
@@ -22,6 +23,7 @@ uniform vec2 shake;
 varying vec3 world, face, color;
 varying float emission;
 uniform vec4 lamp;
+uniform vec4 skyBeam;
 uniform vec4 fires[8];
 uniform vec3 fireTint,skyTint;
 uniform vec4 actionPosition[4];
@@ -61,8 +63,16 @@ void main() {
     vec3 bounce=fireTint*(.09*max(0.,.5-n.y*.5));
     vec3 lantern=vec3(1.32,.71,.30)*(.36+incidence)*lamp.w/(1.+dist2*.155);
     vec3 light=(fill+rim)*skyTint+bounce+lantern+firelight(n)+actionLight(n)*1.32;
+    // Moving patches of skylight remain attached to the masonry as the
+    // camera scrolls. Evaluate at mesh vertices, never per screen pixel.
+    if(skyBeam.w>0. && glow==2.) {
+      vec2 ground=position.xz+position.y*vec2(.32,.17);
+      float band=sin(dot(ground,vec2(.74,.38))+skyBeam.w);
+      float gap=sin(dot(ground,vec2(-.53,.93))-skyBeam.w*.57);
+      light+=skyBeam.rgb*smoothstep(.25,1.85,band+gap)*(.5+.5*n.y);
+    }
     color=pigment*(light+(glow==2.?0.:glow));
-  } else if(glow== -1.) {
+  } else if(glow== -1. || glow== -6.25) {
     vec3 delta=position-lamp.xyz;
     float warmth=1./(1.+dot(delta,delta)*.17);
     color*=vec3(.92,.96,1.04)+warmth*vec3(.33,.17,.065)+actionLight(vec3(.4,.8,.4))*.68+firelight(vec3(.4,.8,.4))*.45;
@@ -351,7 +361,7 @@ class TempleRenderer {
     gl.attachShader(p,compile(gl,gl.VERTEX_SHADER,vertex));gl.attachShader(p,compile(gl,gl.FRAGMENT_SHADER,fragment));gl.linkProgram(p);
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     gl.useProgram(p);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
-    this.uniform={};for(const name of ['camera','shake','lamp','fires','texel','atmo']) this.uniform[name]=gl.getUniformLocation(p,name==='fires'?'fires[0]':name);
+    this.uniform={};for(const name of ['camera','shake','lamp','skyBeam','fires','texel','atmo']) this.uniform[name]=gl.getUniformLocation(p,name==='fires'?'fires[0]':name);
     this.attrs=['position','normal','pigment','glow'].map(n=>gl.getAttribLocation(p,n));
     this.uniform.actionPosition=gl.getUniformLocation(p,'actionPosition[0]');
     this.uniform.actionColor=gl.getUniformLocation(p,'actionColor[0]');
@@ -361,6 +371,9 @@ class TempleRenderer {
     this.ready=Promise.allSettled([stone,this.candi,this.sky,this.landscapes,this.relics].map(image=>image.decode()));
     this.action=new ActionLight();
     this.lights=new Float32Array(32);
+    this.nearestFires=[];
+    this.fireDistances=new Float32Array(8);
+    this.flameFlow={};
     this.mesh=new Mesh();
     this.batches=new Map();
     this.projected=new Map();
@@ -411,7 +424,7 @@ class TempleRenderer {
     if(hero && !a.dead)this.hiddenHero.set(sheet,this.outline);
     const tint=a.dead?[.51,.43,.43]:a.hurtT>0 ? [1.32,.82,.80] : a.enraged?[1.28,.87,.81]:id==='banaspati'?[1.55,1.32,1.08]:[1,1,1];
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
-      const lateral=(u-pivotX)*dw*scale/20*(mirror?-1:1);
+      const lateral=((u-pivotX)*dw+(pose.lean||0)*(pivot-v))*scale/20*(mirror?-1:1);
       const elevation=((pivot-v)*dh-bob)*scale/13*(1-collapse*.84)+.04-collapse*.39;
       const texX=(sourceX+.5+u*(sw-1))/sheet.width;
       const texY=(sourceY+.5+v*(sh-1))/sheet.height;
@@ -504,6 +517,10 @@ class TempleRenderer {
     gl.uniform3fv(this.uniform.actionColor,this.action.colors);
     const biomeId=f.biome?.id;
     const baseAtmo=BIOME_ATMO[biomeId]||[0.085,0.072,0.068,0.22];
+    const drift=settings.reducedMotion?0:time*.32;
+    const beam=settings.lowQuality || !biomeId ? 0 : 1-this.courtLight.weight;
+    gl.uniform4f(this.uniform.skyBeam,baseAtmo[0]*2.3*beam,baseAtmo[1]*2.3*beam,
+      baseAtmo[2]*2.3*beam,beam>0?1+drift:0);
     const boss=this.courtLight.lord;
     const bossPhase=boss&&!boss.dead?(boss.phase||1):0;
     const cw=this.courtLight.weight||0;
@@ -531,17 +548,35 @@ class TempleRenderer {
     const lampPulse=settings.reducedMotion?1:1+Math.sin(time*3.1)*.045;
     gl.uniform4f(this.uniform.lamp,hero.x,1.4,hero.y,(1+(scene.pelita||0)*.12)*lampPulse);
     const flames=f.torches||[];
-    const distance=t=>(t.x-hero.x)**2+(t.y-hero.y)**2;
-    const closest=[...flames].sort((a,b)=>distance(a)-distance(b)).slice(0,8);
+    // Only eight lamps fit the shader. Ignore zero-gain sources and
+    // keep a bounded shortlist instead of sorting the entire floor.
+    const closest=this.nearestFires,distances=this.fireDistances;
+    closest.length=0;
+    for(const torch of flames){
+      const d=(torch.x-hero.x)**2+(torch.y-hero.y)**2;
+      if(d>=225 || (closest.length===8 && d>=distances[7]))continue;
+      let slot=Math.min(7,closest.length);
+      while(slot>0 && d<distances[slot-1]){
+        distances[slot]=distances[slot-1];
+        closest[slot]=closest[slot-1];
+        slot--;
+      }
+      closest[slot]=torch;
+      distances[slot]=d;
+    }
     const lights=this.lights;lights.fill(0);
     const fireTime=settings.reducedMotion ? 0 : time;
-    const flow={};
+    const flow=this.flameFlow;
     const torchPower=1-.58*this.courtLight.weight;
-    closest.forEach((t,i)=>{
-      const gain=torchPower*Math.min(1,Math.max(0,(225-distance(t))/100));
+    for(let i=0;i<closest.length;i++){
+      const t=closest[i];
+      const gain=torchPower*Math.min(1,(225-distances[i])/100);
       flameResponse(scene,this.courtLight.lord,t.x+.5,t.y+.5,settings.reducedMotion,flow);
-      lights.set([t.x+.5+flow.lean*.48,1.75*flow.power,t.y+.5-flow.lean*.48,gain*flow.power*torchPulse(fireTime,t.x*2.371+t.y*5.183)],i*4);
-    });
+      lights[i*4]=t.x+.5+flow.lean*.48;
+      lights[i*4+1]=1.75*flow.power;
+      lights[i*4+2]=t.y+.5-flow.lean*.48;
+      lights[i*4+3]=gain*flow.power*torchPulse(fireTime,t.x*2.371+t.y*5.183);
+    }
     gl.uniform4fv(this.uniform.fires,lights);
     this.steady=!!settings.reducedMotion;
     this.hiddenHero.clear();this.outline.length=0;
@@ -561,6 +596,7 @@ class TempleRenderer {
     const near=(x,z)=>Math.abs(x-z-cam.x+cam.y)*10*zoom<W/2+65 &&
       Math.abs(x+z-cam.x-cam.y)*5*zoom<H/2+110;
     for(const e of scene.enemies||[])if(!e.dead && near(e.x,e.y))this.actors.push(e);
+    if(f.biome)batchBiomeDetails(this.projected,f,cam,time,settings,hero);
     for(let z=Math.max(0,Math.floor((cam.y-radius)/8)*8);z<Math.min(f.h,cam.y+radius);z+=8)
       for(let x=Math.max(0,Math.floor((cam.x-radius)/8)*8);x<Math.min(f.w,cam.x+radius);x+=8) {
         if(Math.abs(x-z-cam.x+cam.y)>W/(20*zoom)+9 ||
@@ -573,15 +609,10 @@ class TempleRenderer {
           for(const prop of f.props||[]) {
             if(prop.x<x || prop.x>=x+8 || prop.y<z || prop.y>=z+8)continue;
             const cx=prop.x+.5,cz=prop.y+.5;
-            if(prop.kind==='rubble' || prop.kind==='bones'){
-              // Keep ground debris low; a standing statue implies a much larger obstacle.
-              if(prop.kind==='rubble'){
-                m.tier(cx-.1,0,cz+.06,.20,.13,.12,.085,.17,0x665f51,5);
-                m.tier(cx+.14,0,cz-.1,.14,.10,.07,.06,.10,0x797164,5);
-              }else{
-                m.tier(cx,.025,cz,.26,.043,.24,.032,.048,0xad9d7a,5);
-                m.tier(cx-.11,.025,cz+.06,.055,.18,.038,.15,.043,0x96886f,5);
-              }
+            if(prop.kind==='bones')continue;
+            if(prop.kind==='rubble'){
+              m.tier(cx-.1,0,cz+.06,.20,.13,.12,.085,.17,0x665f51,5);
+              m.tier(cx+.14,0,cz-.1,.14,.10,.07,.06,.10,0x797164,5);
               continue;
             }
             const kind=prop.kind==='pillar'?0:prop.kind==='banner'?1:3;
@@ -668,7 +699,10 @@ class TempleRenderer {
       if(!scene.tirtaSpent && !settings.reducedMotion)fireHalo(halos,x,y,.45,.65,[.28,.81,.66]);
     }
     for(const e of scene.enemies||[])if(near(e.x,e.y)&&(!e.dead||e.deadT<35))this.addCharacter(m,batches,e,e.type,time);
-    for(const a of [...(scene.allies||[]),...(scene.decoys||[]),...stations])this.addCharacter(m,batches,a,a.art||a.kind||a.id,time);
+    for(const group of [scene.allies,scene.decoys,stations]){
+      if(!group)continue;
+      for(const a of group)if(near(a.x,a.y))this.addCharacter(m,batches,a,a.art||a.kind||a.id,time);
+    }
     for(const drop of scene.pickups||[])if(!drop.dead&&near(drop.x,drop.y)) {
       if(batchReward(batches,drop,settings.reducedMotion)){
         const color=parseInt(drop.color.slice(1),16);
@@ -692,7 +726,7 @@ class TempleRenderer {
     }
     this.addCharacter(m,batches,hero,scene.char?.cls||'satria',time,true);
     this.stream(m.data);
-    if(this.shadows.length) {
+    if(this.shadows.length || this.projected.size) {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);

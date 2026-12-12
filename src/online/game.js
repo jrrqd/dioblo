@@ -1,3 +1,4 @@
+import { advanceHeroPose, warmHero } from '../hero-motion.js';
 import { Game } from '../scenes/game.js';
 import { SKILLS } from '../skills.js';
 import { CLASSES, makeCharacter } from '../classes.js';
@@ -35,11 +36,15 @@ function position(actor,state,snap) {
   actor.faceX=state.faceX;actor.faceY=state.faceY;
   actor.dead=state.dead;actor.hp=state.hp;actor.maxHp=state.maxHp;
 }
-function advance(actor,blend=.27) {
-  actor.x+=(actor.tx-actor.x)*blend;actor.y+=(actor.ty-actor.y)*blend;
+function advance(actor,blend=.27,steady=false,aiming=false) {
+  const dx=(actor.tx-actor.x)*blend,dy=(actor.ty-actor.y)*blend;
+  actor.x+=dx;actor.y+=dy;
   actor.animT=(actor.animT||0)+1;
   actor.frame=Math.floor(actor.animT/5)%4;
-  if(actor.anim==='walk')actor.stride=(actor.stride||0)+.13;
+  if(actor.char){
+    if(actor.anim==='walk')actor.stride=((actor.stride||0)+Math.hypot(dx,dy)*2.85)%4;
+    advanceHeroPose(actor,1/60,steady,aiming);
+  }else if(actor.anim==='walk')actor.stride=(actor.stride||0)+.13;
   if(actor.dead)actor.deadT=(actor.deadT||0)+1;
 }
 function syncList(rows,map,actors,revision,snap,create,update,skip) {
@@ -75,7 +80,10 @@ export class OnlineGame extends Game {
       if(this.closed)return;
       if(s==='expired')forgetOnlineSession(session.token);
       this.controls.connection(s);
-      if(s==='connected')void warmOnlineScenery();
+      if(s==='connected'){
+        void warmOnlineScenery();
+        this.heroReady ||= warmHero(this.char.cls,this.char.gender);
+      }
     });
   }
   spawnFloor() {
@@ -112,7 +120,7 @@ export class OnlineGame extends Game {
     this.tirtaSpent=!!own.springUsed;
     const revision=++this.viewRevision;
     if(snap || s.players!==previous.players)syncList(s.players,this.peers,this.allies,revision,snap,p=>{
-      return {id:p.id,kind:p.cls,char:{cls:p.cls,gender:p.gender}};
+      return {id:p.id,remoteHero:true,poseOffset:p.x+p.y,kind:p.cls,char:{cls:p.cls,gender:p.gender}};
     },(a,p)=>{a.name=p.name;position(a,p,snap);},p=>p.id===own.id||p.away);
     if(snap || s.enemies!==previous.enemies)syncList(s.enemies,this.mobs,this.enemies,revision,snap,
       e=>new Enemy(this,{type:e.type,x:e.x,y:e.y,lord:e.boss,champion:e.champion}),
@@ -131,6 +139,21 @@ export class OnlineGame extends Game {
     const cls=actor?.char?.cls;
     const point=this.cam.project(e.x,e.y);
     const color=cls?CLASSES[cls].accent:'#df9169';
+    // A short snapshot can end before the painted recovery frames arrive.
+    // Play each confirmed gesture once, without extending its gameplay time.
+    const target=e.kind==='hurt'?(e.target===this.session.id?this.player:this.peers.get(e.target)):actor;
+    if(target && !target.dead && this.lastTick-e.tick<5){
+      if(e.kind==='attack'||e.kind==='cast'){
+        const spell=e.kind==='cast'||cls==='dukun';
+        target.networkPose={state:spell?'cast':'attack',tick:0,duration:spell?20:19,x:e.faceX??target.faceX,y:e.faceY??target.faceY};
+      }else if(e.kind==='dash'){
+        const x=target.tx-target.x,y=target.ty-target.y;
+        const moved=Math.hypot(x,y)>.01;
+        target.networkPose={state:'dash',tick:0,duration:13,x:moved?x:target.faceX,y:moved?y:target.faceY};
+      }else if(e.kind==='hurt' && !target.networkPose){
+        target.networkPose={state:'hurt',tick:0,duration:7,x:target.faceX,y:target.faceY};
+      }
+    }
     switch(e.kind) {
       case 'hit':case 'hurt':
         this.fx.number(point.x,point.y-18,e.value,e.kind==='hurt'?'#f08a77':'#f5d59b');
@@ -198,7 +221,9 @@ export class OnlineGame extends Game {
     this.floorT+=1/60;this.combatVfx.update(1/60);this.fx.update();
     // A local confirmed step reaches 90% in four frames. Remote figures
     // continue through their longer interpolation window between packets.
-    advance(this.player,.45);for(const a of this.allies)advance(a);
+    const steady=this.app.data?.settings?.reducedMotion;
+    advance(this.player,.45,steady,input.mouse.inside&&!input.isTouch&&!input.gamepadActive);
+    for(const a of this.allies)advance(a,.27,steady);
     for(const e of this.enemies)advance(e);
     for(const p of this.pickups)p.t+=1/60;
     this.cam.x+=(this.player.x-this.cam.x)*.28;this.cam.y+=(this.player.y-this.cam.y)*.28;

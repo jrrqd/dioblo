@@ -149,7 +149,7 @@ export class Interface {
     g.showInv=false;
     this.app.input.reset();
   }
-  get touchLayout() { return this.app.input.isTouch || this.coarse.matches; }
+  get touchLayout() { return this.app.input.isTouch || !!this.coarse?.matches; }
   get blocking() { return !!this.settingsOpen; }
   update() {
     if (!this.available) return;
@@ -476,7 +476,7 @@ export class Interface {
   skillbook(g,list) {
     const ch=g.char,en=getLanguage()==='en';
     const format=new Intl.NumberFormat(en?'en':'id',{maximumFractionDigits:2});
-    const scheme=this.app.input.gamepadActive?'pad':this.app.input.isTouch || this.coarse.matches?'touch':'keys';
+    const scheme=this.app.input.gamepadActive?'pad':this.touchLayout?'touch':'keys';
     const labels={pad:['LB','RB','LT','RT','Y'],keys:['Z','X','C','V','B'],touch:['I','II','III','IV','V']};
     const ids=CLASSES[ch.cls].skills;
     list.classList.add('has-spells');

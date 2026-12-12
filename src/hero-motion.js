@@ -10,6 +10,9 @@ export function heroDirection(face) {
 }
 
 const pages=new Map();
+// Remote players use compact texture copies. A full party can show eight
+// appearances at once, so their sheets must not evict the local hero.
+const peerPages=new Map();
 const reference={};
 for(const [key,poses] of Object.entries(heroPoses)){
   // Typical standing height guards against a raised staff shrinking an
@@ -20,14 +23,15 @@ for(const [key,poses] of Object.entries(heroPoses)){
 // slots carry recent preview sheets when switching gender or class.
 const PAGE_LIMIT=6;
 let access=0;
-function heroPage(key,retry=false){
+function heroPage(key,retry=false,remote=false){
+  const cache=remote?peerPages:pages;
   if(!Object.hasOwn(heroPoses,key)||typeof Image==='undefined')return null;
-  let page=pages.get(key);
+  let page=cache.get(key);
   if(page && !(retry && page.failed)){
     page.used=++access;
     return page;
   }
-  if(!page && pages.size>=PAGE_LIMIT){
+  if(!remote && !page && cache.size>=PAGE_LIMIT){
     let oldest=null;
     for(const entry of pages.values()){
       if(!oldest || entry.used<oldest.used)oldest=entry;
@@ -36,12 +40,25 @@ function heroPage(key,retry=false){
   }
   const img=new Image();
   page={key,img,ready:false,failed:false,used:++access};
-  pages.set(key,page);
+  cache.set(key,page);
   page.loaded=new Promise(resolve=>{
     const fail=()=>{page.failed=true;resolve(false);};
     img.onload=async()=>{
       try {
         if(img.decode)await img.decode();
+        if(remote && typeof document!=='undefined'){
+          const tile=document.createElement('canvas');
+          tile.width=Math.round(img.width*.375);
+          tile.height=Math.round(img.height*.375);
+          const ctx=tile.getContext('2d');
+          if(ctx){
+            ctx.imageSmoothingQuality='high';
+            ctx.drawImage(img,0,0,tile.width,tile.height);
+            page.scaleX=tile.width/img.width;
+            page.scaleY=tile.height/img.height;
+            page.img=tile;
+          }
+        }
         page.ready=true;
         resolve(true);
       } catch { fail(); }
@@ -97,8 +114,46 @@ function castColumn(cast) {
   return cast.age<.16?3:4;
 }
 
+// The actor only turns visually. Hit tests, aim and projectile origins
+// always use the authoritative face, including on the first attack frame.
+export function advanceHeroPose(actor,dt,steady=false,aiming=false){
+  actor.poseTime=(actor.poseTime||0)+dt;
+  actor.poseSteady=steady;
+  if(actor.networkPose){
+    actor.networkPose.tick+=dt*60;
+    if(actor.dead || actor.networkPose.tick>=actor.networkPose.duration)actor.networkPose=null;
+  }
+  const active=actor.networkPose||actor.anim==='attack'||actor.anim==='cast'||actor.dashT>0||actor.heroCast;
+  actor.guardTime=active?1.35:Math.max(0,(actor.guardTime||0)-dt);
+  const {row,mirror}=heroDirection({x:actor.faceX,y:actor.faceY});
+  const target=mirror?8-row:row;
+  if(steady || aiming || active || actor.poseOctant==null){
+    actor.poseOctant=target;
+    actor.turnDelay=0;
+    return;
+  }
+  actor.turnDelay=Math.max(0,actor.turnDelay-dt);
+  if(!actor.turnDelay && actor.poseOctant!==target){
+    const diff=(target-actor.poseOctant+8)%8;
+    actor.poseOctant=(actor.poseOctant+(diff>4?7:1))%8;
+    actor.turnDelay=.033;
+  }
+}
+
+const acting={
+  satria:{breath:2.4,weight:.44,step:.65,reach:1.7},
+  pemburu:{breath:2.9,weight:.32,step:.82,reach:-.68},
+  dukun:{breath:1.9,weight:.51,step:.45,reach:.78},
+  pesilat:{breath:3.6,weight:.68,step:.94,reach:1.96},
+};
+
 export function heroStage(state,frame,a){
-  const tick=a?.animT??frame*3;
+  const action=a?.networkPose;
+  if(action && state!=='dead'){
+    state=action.state;
+    if(state==='dash')return ['evade',action.tick<3?0:action.tick<9?1:2];
+  }
+  const tick=action?.tick??a?.animT??frame*3;
   const dash=a?.dashT??0;
   if(state==='dead')return null;
   if(dash>0||state==='dash')
@@ -108,34 +163,58 @@ export function heroStage(state,frame,a){
   if(state==='cast')return ['cast',Math.min(4,Math.floor(tick/4))];
   if(state==='attack')return ['battle',tick<3?0:tick<7?1:tick<11?2:tick<15?3:4];
   if(state==='walk')return ['travel',1+(Math.floor(a?.stride??frame)&3)];
+  if(a?.guardTime>0)return ['evade',4];
   return ['travel',0];
 }
 
 export function heroFrame(id,state,frame,face,a) {
+  const style=acting[id];
   id=heroKey(id,a?.char?.gender ?? a?.game?.char?.gender);
   if(!Object.hasOwn(heroPoses,'travel-'+id))return null;
   const stage=state==='dead'?['evade',2]:heroStage(state,frame,a);
   if(!stage)return null;
   let [set,col]=stage;
-  let key=set+'-'+id,page=heroPage(key);
+  let key=set+'-'+id,page=heroPage(key,false,a?.remoteHero);
   if(!page?.ready) {
-    set='travel';col=0;key=set+'-'+id;page=heroPage(key);
+    set='travel';col=0;key=set+'-'+id;page=heroPage(key,false,a?.remoteHero);
     if(!page?.ready)return null;
   }
   let direction=face||{x:1,y:0};
-  if(a?.dashT>0 && state!=='dead')direction={x:a.dashX,y:a.dashY};
+  if(a?.networkPose && state!=='dead')direction=a.networkPose;
+  else if(a?.dashT>0 && state!=='dead')direction={x:a.dashX,y:a.dashY};
   else if(stage[0]==='cast' && a?.heroCast)direction=a.heroCast.face;
   else if(state==='attack' && a?.swingFace)direction=a.swingFace;
-  const {row,mirror}=heroDirection(direction);
+  let {row,mirror}=heroDirection(direction);
+  if(a?.poseOctant!=null && (stage[0]==='travel'||(stage[0]==='evade' && stage[1]===4)) && state!=='dead'){
+    mirror=a.poseOctant>4;
+    row=mirror?8-a.poseOctant:a.poseOctant;
+  }
   const index=row*5+col;
   const [sourceX,sourceY,sw,sh,hip]=heroPoses[key][index];
   const scale=32/reference[key];
-  const steady=a?.game?.app?.data?.settings?.reducedMotion;
-  let bob=0;
-  if(!steady && set==='travel' && stage[0]==='travel'){
-    if(col===0)bob=-.36*Math.sin((a?.animT??frame*8)*.049);
-    else bob=-.9*Math.sin((a?.stride??frame)*Math.PI/2)**2;
+  const steady=a?.poseSteady ?? a?.game?.app?.data?.settings?.reducedMotion;
+  let height=sh*scale,lean=0,bob=0;
+  if(!steady && state!=='dead'){
+    const time=a?.poseTime??(a?.animT??frame*8)/60;
+    const side=Math.sin(row*Math.PI/4);
+    if((set==='travel' && !col) || (set==='evade' && col===4)){
+      // Expand from the foot pivot, leaving the soles on the floor.
+      const breath=time*style.breath+(a?.poseOffset||0);
+      height+=style.weight*Math.sin(breath);
+      lean=.46*Math.sin(breath*.5)+.22*side*Math.sin(breath);
+    }else if(set==='travel'){
+      const phase=(a?.stride??frame)*Math.PI*.5;
+      bob=-style.step*Math.sin(phase)**2;
+      lean=.56*Math.cos(phase)+side*.52;
+    }else if(set==='battle'){
+      const tick=a?.networkPose?.tick??a?.animT??frame*3;
+      const strike=Math.max(0,1-Math.abs(tick-8)/6);
+      lean=side*style.reach*strike;
+    }else if(set==='cast'){
+      lean=side*(col===2?1.05:col===3?.52:0);
+    }else if(set==='evade' && col===3)lean=-side*1.2;
   }
-  return {sheet:page.img,sourceX,sourceY,sw,sh,dw:sw*scale,dh:sh*scale,pivot:.99,
-    pivotX:hip/sw,bob,mirror,motion:state!=='dead',key:key+':'+index,index};
+  const sx=page.scaleX||1,sy=page.scaleY||1;
+  return {sheet:page.img,sourceX:sourceX*sx,sourceY:sourceY*sy,sw:sw*sx,sh:sh*sy,dw:sw*scale,dh:height,pivot:.99,
+    pivotX:hip/sw,bob,lean,mirror,motion:state!=='dead',key:key+':'+index,index};
 }

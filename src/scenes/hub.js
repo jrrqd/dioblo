@@ -1,4 +1,4 @@
-import { warmHero } from '../hero-motion.js';
+import { advanceHeroPose, warmHero } from '../hero-motion.js';
 import { getLanguage } from '../i18n.js';
 import { templeRenderer } from '../temple-renderer.js';
 import { torchAtmosphere } from '../environment.js';
@@ -204,6 +204,7 @@ export class Hub {
     this.move(wx * speed * dt, wy * speed * dt);
     this.stride=(this.stride+2.85*Math.hypot(this.px-x,this.py-y))%4;
     this.anim = Math.hypot(this.px-x,this.py-y)>0.0001 ? 'walk' : 'idle';
+    advanceHeroPose(this,dt,this.app.data.settings.reducedMotion);
     this.animT += dt * 60;
     this.frame = Math.floor(this.animT / 9) % 4;
 
@@ -341,7 +342,7 @@ export class Hub {
       s.frame=this.app.data.settings.reducedMotion?0:(Math.round(cycle*idleWeight*24)+24)%24;
       s.greetingFrame=strength>.25?5+Math.sign(s.attention)*Math.round((strength-.25)/.75*5):null;
     }
-    const hero = {x:this.px,y:this.py,faceX:this.faceX,faceY:this.faceY,frame:this.frame,anim:this.anim,animT:this.animT,stride:this.stride,game:this};
+    const hero = {x:this.px,y:this.py,faceX:this.faceX,faceY:this.faceY,frame:this.frame,anim:this.anim,animT:this.animT,stride:this.stride,poseTime:this.poseTime,poseSteady:this.poseSteady,poseOctant:this.poseOctant,game:this};
     const gpu = templeRenderer();
     if (gpu?.render(ctx,this.hub,this.cam,hero,this.t,this,this.hub.stations)) {
       this.rendererName = 'WebGL';

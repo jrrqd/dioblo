@@ -26,8 +26,10 @@ const assert=require('node:assert/strict');
     await page.waitForFunction(()=>!appTest.scene.panel && appTest.input.hubWalk);
     const kitab=await page.evaluate(()=>{
       const g=appTest.scene;
-      for(let y=5;y<240;y++)for(let x=5;x<180;x+=2)
-        if(g.stationAt({x,y,inside:true})?.id==='kitab')return {x,y};
+      const station=g.hub.stations.find(s=>s.id==='kitab');
+      const p=g.cam.project(station.x,station.y);
+      const point={x:p.x,y:p.y-station.drawHeight*.43,inside:true};
+      if(point.x<180 && g.stationAt(point)?.id==='kitab')return point;
     });
     assert.ok(kitab,'Kitab should be in the left movement area');
     const npc=point(kitab.x,kitab.y);

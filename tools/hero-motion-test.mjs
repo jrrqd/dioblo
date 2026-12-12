@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {heroPoses} from '../src/hero-frames.js';
-import {heroFrame,heroDirection,heroStage,warmHero,warmHeroTravel} from '../src/hero-motion.js';
+import {advanceHeroPose,heroFrame,heroDirection,heroStage,warmHero,warmHeroTravel} from '../src/hero-motion.js';
 import {Camera} from '../src/iso.js';
 
 const classes=['satria','dukun','pemburu','pesilat'];
@@ -105,6 +105,35 @@ for(const id of classes)for(const gender of genders){
   assert.equal(requests.length,before,'active appearance evicted during playback');
 }
 assert.equal(heroStage('dead',1),null);
+const turning={faceX:1,faceY:1,anim:'idle'};
+advanceHeroPose(turning,1/60);
+turning.faceX=turning.faceY=-1;
+const octants=new Set([turning.poseOctant]);
+for(let i=0;i<8;i++){
+  advanceHeroPose(turning,1/60);
+  octants.add(turning.poseOctant);
+}
+assert.deepEqual([...octants],[0,1,2,3,4]);
+turning.faceX=turning.faceY=1;
+advanceHeroPose(turning,1/60,true);
+assert.equal(turning.poseOctant,0);
+turning.networkPose={state:'attack',tick:0,duration:19,x:1,y:0};
+const columns=new Set();
+while(turning.networkPose){
+  columns.add(heroStage('idle',0,turning)[1]);
+  advanceHeroPose(turning,1/60);
+}
+assert.deepEqual([...columns],[0,1,2,3,4]);
+assert.deepEqual(heroStage('idle',0,turning),['evade',4]);
+advanceHeroPose(turning,1.5);
+assert.deepEqual(heroStage('idle',0,turning),['travel',0]);
+const peerLoads=requests.length;
+for(let i=0;i<6;i++){
+  for(const id of classes)for(const gender of genders)heroFrame(id,'idle',0,east,{remoteHero:true,char:{gender}});
+  await Promise.resolve();
+}
+assert.equal(requests.length-peerLoads,8,'party sheets must not evict each other');
+assert.ok(heroFrame('pesilat','cast',0,east,female).key.startsWith('cast-'),'peer party evicted local actions');
 const cam=new Camera();
 cam.x=45;cam.y=28;cam.shakeX=1;cam.shakeY=2;
 for(const [zoom,scale] of [[1.65,1],[1,1.48]]){

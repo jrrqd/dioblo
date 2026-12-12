@@ -1,3 +1,6 @@
+import { environment } from '../painted.js';
+import { drawBiomeAir } from '../biome-air.js';
+import { drawBiomeDetails } from '../biome-details.js';
 import { drawTirta, placeTirta, tirtaArt } from '../tirta.js';
 import { drawFloorChart, routeDescription } from '../floor-chart.js';
 import { strike, castSilat, resetSilat } from '../pesilat.js';
@@ -24,7 +27,7 @@ import { upgradeValue } from '../run-upgrades.js';
 // Everything else (item rolling, dungeon generation, art) lives elsewhere.
 
 import { W, H, TILE_W, TILE_H, WALL_H, COMBAT, RARITY_COLOR, clamp, rand, randInt, choice, DIFFICULTIES } from '../config.js';
-import { generateFloor, isFloorAt, VOID, FLOOR, WALL } from '../dungeon.js';
+import { generateFloor, isFloorAt, FLOOR, WALL } from '../dungeon.js';
 import { Camera } from '../iso.js';
 import { Fx } from '../fx.js';
 import { Lighting, torchColor } from '../lighting.js';
@@ -994,6 +997,7 @@ export class Game {
     this.cam.canvasScale=1;
     if (gpu?.render(ctx, f, this.cam, this.player, this.floorT, this)) {
       this.rendererName = 'WebGL';
+      drawBiomeAir(ctx,this);
       this.fx.drawParticles(ctx);
       this.combatVfx.draw(ctx,this.cam,this.app.data.settings,true);
       drawHeroCastArt(ctx,this);
@@ -1009,6 +1013,7 @@ export class Game {
       ctx.save();
       ctx.translate(W*.5,H*.5);ctx.scale(scale,scale);ctx.translate(-W*.5,-H*.5);
       this.drawCanvas(ctx,f);
+      drawBiomeAir(ctx,this);
       this.combatVfx.draw(ctx,this.cam,this.app.data.settings,false);
       drawHeroCastArt(ctx,this);
       drawForestCasts(ctx,this);
@@ -1018,6 +1023,28 @@ export class Game {
       ctx.restore();
     }
     this.drawCombatOverlay(ctx);
+  }
+
+  // Cache the static masonry in a small overscanned window. Actors, marks,
+  // water and lighting still update every frame. Repaint on artwork arrival.
+  drawPaving(ctx,f) {
+    const origin=this.cam.project(0,0,this._scratch);
+    const cache=this.paving ||= {canvas:makeCanvas((W+128)*2,(H+128)*2)};
+    if(cache.floor!==f || cache.art!==environment ||
+       Math.abs(origin.x-cache.x)>60 || Math.abs(origin.y-cache.y)>60){
+      cache.floor=f;cache.art=environment;
+      cache.x=Math.round(origin.x);cache.y=Math.round(origin.y);
+      const g=cache.canvas.getContext('2d');
+      g.setTransform(2,0,0,2,128,128);
+      g.clearRect(-64,-64,W+128,H+128);
+      for(let y=0;y<f.h;y++)for(let x=0;x<f.w;x++){
+        if(f.tiles[y*f.w+x]!==FLOOR)continue;
+        const px=cache.x+(x-y)*TILE_W/2,py=cache.y+(x+y+1)*TILE_H/2;
+        if(px< -74 || py< -69 || px>W+74 || py>H+69)continue;
+        drawFloor(g,f.biome.tile,x,y,px,py);
+      }
+    }
+    ctx.drawImage(cache.canvas,origin.x-cache.x-64,origin.y-cache.y-64,W+128,H+128);
   }
 
   drawCanvas(ctx,f) {
@@ -1048,24 +1075,17 @@ export class Game {
       return it;
     };
 
-    // Tiles.
+    // The fallback magnifies the world around screen centre. Cull the
+    // hidden margins before queuing tile draws, retaining lifted wall faces.
+    const insetX=W*.5*(1-1/this.cam.canvasScale);
+    const insetY=H*.5*(1-1/this.cam.canvasScale);
     for (let y = r.minY; y <= r.maxY; y++) {
       for (let x = r.minX; x <= r.maxX; x++) {
         const t = f.tiles[y * f.w + x];
-        if (t === VOID) continue;
-        // Cull what cannot be on screen. The visible range is a generous
-        // SQUARE in tile space, but the viewport is a diamond, so most of the
-        // tiles in the range were being drawn entirely off-screen. Those
-        // wasted drawImage calls are what filled Chrome's canvas command
-        // buffer, and the buffer flush is what produced a multi-millisecond
-        // hitch every sixth frame.
+        if (t !== WALL) continue;
         const p = this.cam.project(x + 0.5, y + 0.5, this._scratch);
-        // The EXACT footprint of the tile, not a generous box. A floor is a
-        // diamond 32 wide and 16 tall centred on p; a wall adds a 26 pixel
-        // face above it. Anything outside that cannot touch the screen.
-        if (p.x < -TILE_W / 2 || p.x > W + TILE_W / 2) continue;
-        if (p.y < -TILE_H / 2) continue;
-        if (p.y > (t === WALL ? H + TILE_H / 2 + WALL_H : H + TILE_H / 2)) continue;
+        if (p.x < insetX-TILE_W/2 || p.x > W-insetX+TILE_W/2) continue;
+        if (p.y < insetY-TILE_H/2 || p.y > H-insetY+TILE_H/2+WALL_H) continue;
         const it = take();
         it.d = x + y; it.kind = 'tile'; it.x = x; it.y = y; it.t = t;
         it.p.x = p.x; it.p.y = p.y;
@@ -1074,7 +1094,7 @@ export class Game {
     }
     // Props.
     for (const pr of f.props) {
-      if (!isFloorAt(f, pr.x, pr.y)) continue;
+      if (pr.kind==='bones' || !isFloorAt(f, pr.x, pr.y)) continue;
       if (pr.x < r.minX || pr.x > r.maxX || pr.y < r.minY || pr.y > r.maxY) continue;
       const p = this.cam.project(pr.x + 0.5, pr.y + 0.5, this._scratch);
       if (p.x < -TILE_W / 2 || p.x > W + TILE_W / 2) continue;
@@ -1148,13 +1168,8 @@ export class Game {
 
     list.sort((a, b) => a.d - b.d);
 
-    // Floor pass first: every tile, so the ground is never missing under a
-    // wall that sorts later.
-    for (const it of list) {
-      if (it.kind === 'tile') {
-        if (it.t === FLOOR) drawFloor(ctx, biome, it.x, it.y, it.p.x, it.p.y);
-      }
-    }
+    this.drawPaving(ctx,f);
+    drawBiomeDetails(ctx,f,this.cam,this.floorT,this.app.data.settings,this.player);
     court.seal(ctx,this);
     this.fx.drawDecals(ctx, this.cam);
     this.drawTelegraphs(ctx);
