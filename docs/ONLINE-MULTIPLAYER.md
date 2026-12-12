@@ -11,6 +11,8 @@ Open [Nusantara Gate](https://radr.nxtdev.xyz/gameradr/dioblo/?mode=online) to s
 - Death ends that hero permanently. Leaving or losing the connection leaves the hero vulnerable for up to 30 seconds. Leave from a safe spot.
 - Return using the same browser profile and the same site to resume a surviving hero. Clearing site storage removes the browser’s recovery credential. Online progress is separate from the solo campaign and its settings.
 
+Select **Party → Track** to follow another player on the compass. The party list and map do not pause combat. After a defeat, **Watch party** follows a survivor. The camera returns to the results if nobody remains. [See the online controls and results](KRATON-TRAILS.md#watch-an-online-party).
+
 ## Running the realm
 
 The Node process owns movement, combat, skill eligibility, loot, and death. Clients send input and render shared snapshots. Repeated input packets carry a sequence number so that a retried attack cannot apply twice. Keeping game decisions on the server follows the approach described in the [Steamworks multiplayer guidance](https://partner.steamgames.com/doc/features/anticheat).

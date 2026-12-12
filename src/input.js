@@ -1,3 +1,4 @@
+import { aimVector } from './precision-aim.js';
 import { Controller } from './gamepad.js';
 // DIOBLO — Loka Kadhaton · input.
 //
@@ -81,6 +82,24 @@ export class Input {
       const p = toLocal(e);
       if (e.pointerType === 'touch') {
         this.isTouch = true;
+        const stick=this.aimStick;
+        if (stick?.id===e.pointerId && this.gameplay) {
+          const dx=p.x-stick.x,dy=p.y-stick.y;
+          // A touch alone never attacks. Once engaged, a smaller inner
+          // dead zone prevents flicker as the thumb changes direction.
+          if(Math.hypot(dx,dy)>(stick.vector?5:9)){
+            if(!stick.vector){
+              if(!this.isDown('attack') && !this.pressed('attack'))stick.trigger={};
+              this.pressPointer(e.pointerId,'attack');
+            }
+            stick.vector=aimVector(dx,dy);
+            if(stick.trigger)stick.trigger.vector=stick.vector;
+          }else if(stick.vector){
+            stick.vector=null;
+            this.releaseAction(e.pointerId);
+            this.cancelAimPress();
+          }
+        }
         if (this.touch.active && this.stickId === e.pointerId) {
           this.touch.mx = p.x; this.touch.my = p.y;
           if (Math.hypot(p.x-this.touch.originX,p.y-this.touch.originY)>8) this.hubTap=false;
@@ -105,6 +124,8 @@ export class Input {
           this.stickId = e.pointerId;
           this.hubTap = !!this.hubWalk;
           Object.assign(this.touch, { active: true, originX: p.x, originY: p.y, mx: p.x, my: p.y });
+        } else if (this.gameplay && p.x>=240 && !this.aimStick) {
+          this.aimStick={id:e.pointerId,x:p.x,y:p.y,vector:null};
         } else if (!this.gameplay) {
           Object.assign(this.mouse, p, { inside: true });
           this.clicked = true;
@@ -129,7 +150,9 @@ export class Input {
           this.clicked=true;
         }
       }
-      this.releasePointer(e.pointerId);
+      if(e.type==='pointerup' && this.aimStick?.id===e.pointerId && this.aimStick.trigger && this.pressed('attack'))
+        this.flickAim=this.aimStick.vector;
+      this.releasePointer(e.pointerId,e.type!=='pointerup');
     };
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
@@ -150,11 +173,39 @@ export class Input {
     this.anyPressed = true;
   }
 
-  releasePointer(id) {
+  releaseAction(id) {
     const action = this.pointerActions.get(id);
     this.pointerActions.delete(id);
     if (action && !this.isDown(action)) this.justReleased.add(action);
+  }
+
+  cancelAimPress() {
+    // The hero may already have buffered this press during recovery.
+    // Cancel only this gesture, leaving other held attack controls intact.
+    const stick=this.aimStick;
+    if(!stick?.trigger)return;
+    stick.trigger.cancelled=true;
+    stick.trigger=null;
+    if(!this.isDown('attack'))this.justPressed.delete('attack');
+  }
+
+  releasePointer(id,cancelled=true) {
+    this.releaseAction(id);
+    if(this.aimStick?.id===id){
+      if(cancelled)this.cancelAimPress();
+      this.aimStick=null;
+    }
     if (this.stickId === id) { this.stickId = null; this.touch.active = false; }
+  }
+
+  cancelSticks() {
+    if(this.aimStick)this.releasePointer(this.aimStick.id);
+    if(this.stickId!==null)this.releasePointer(this.stickId);
+    this.flickAim=null;
+  }
+
+  get manualAim() {
+    return this.aimStick?.vector || this.flickAim || (this.pad.active ? this.pad.aim : null);
   }
 
   get gamepadActive() { return this.pad.active; }
@@ -165,6 +216,7 @@ export class Input {
 
   reset() {
     this.pad.reset();
+    this.cancelSticks();
     this.down.clear(); this.justPressed.clear(); this.justReleased.clear();
     this.pointerActions.clear(); this.touch.active = false; this.stickId = null;
     this.clicked = false; this.rightClicked = false;
@@ -200,6 +252,7 @@ export class Input {
   }
 
   endFrame() {
+    this.flickAim=null;
     this.justPressed.clear();
     this.justReleased.clear();
     this.clicked = false;

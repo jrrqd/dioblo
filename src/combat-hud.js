@@ -1,4 +1,4 @@
-import { routeFor } from './floor-chart.js';
+import { routeFor, routeColor } from './floor-chart.js';
 import { drawHeroPortrait } from './hero-portraits.js';
 import { metalwork } from './hud-metal.js';
 import { drawRhythm } from './pesilat-hud.js';
@@ -108,7 +108,9 @@ function drawSkills(ctx,g,readyGleam) {
     const hot=g.hoverSlot===i;
     const cx=x+w/2,cy=y+h/2;
     const cd=player.skillCds[id]||0;
-    const gleam=readyGleam[id]||0;
+    const cost=g.own?.skills[i]?.mana ?? player.skillCost(SKILLS[id]);
+    const missing=rank && !cd?Math.max(0,Math.ceil(cost-player.mana)):0;
+    const gleam=missing?0:readyGleam[id]||0;
     const border=gleam>0&&!reduced?'#fff3be':hot?'#ffe8a1':rank?GOLD:'#514637';
     brass(ctx,x,y,w,h,2,'#15151b',border);
     ctx.globalAlpha=rank?1:.36;
@@ -134,6 +136,9 @@ function drawSkills(ctx,g,readyGleam) {
       ctx.beginPath();ctx.arc(cx,cy,8,-Math.PI/2,TAU*(1-remaining)-Math.PI/2);
       ctx.strokeStyle='#9beaf5';ctx.lineWidth=1.05;ctx.stroke();
       label(ctx,Math.ceil(cd),cx,cy,13);
+    } else if(missing){
+      ctx.fillStyle='#02162ac9';ctx.fillRect(x+1,y+1,w-2,h-2);
+      label(ctx,'\u2212'+missing,cx,cy,w-2,'#a5dcff',8);
     } else {
       // Diagonal specular gleam sweeps across the slot when a skill finishes cooling down
       if(gleam>0 && !reduced) {
@@ -155,7 +160,9 @@ function drawSkills(ctx,g,readyGleam) {
     }
     label(ctx,pad?PAD_KEYS[i]:KEYS[i],cx,y+h+6,17,hot||gleam>0?IVORY:rank?GOLD:'#a79780',7);
     if(hot) {
-      const info=t(SKILLS[id].name)+'  ·  '+(rank?'Lv '+rank:t('Kitab'));
+      const unlock=g.own?.skills[i]?.unlockAt;
+      const spirit=getLanguage()==='en'?' Spirit':' Roh';
+      const info=t(SKILLS[id].name)+'  ·  '+(rank?'Lv '+rank+'  ·  '+Math.ceil(cost)+spirit:unlock?'Lv '+unlock:t('Kitab'));
       brass(ctx,MID-64,204,128,15,3,'#0d1014',BRONZE);
       label(ctx,info,MID,211.5,118);
     }
@@ -164,8 +171,12 @@ function drawSkills(ctx,g,readyGleam) {
 
 function currency(ctx,g,x,y) {
   const english=getLanguage()==='en';
-  label(ctx,english?'Lantern':'Pelita',x,y,34,GOLD,7,'left');
-  for(let i=0;i<5;i++) {
+  if(g.session){
+    label(ctx,(english?'Slain  ':'Musuh  ')+(g.own?.kills||0),x,y,60,GOLD,7,'left');
+  }else{
+    label(ctx,english?'Lantern':'Pelita',x,y,34,GOLD,7,'left');
+  }
+  for(let i=0;!g.session && i<5;i++) {
     const point=x+36+i*6;
     diamond(ctx,point,y,2.65,i<g.pelita?'#ffc065':'#8a6d47');
     diamond(ctx,point,y,1.72,i<g.pelita?'#fff8bd':'#13161a');
@@ -177,7 +188,8 @@ function currency(ctx,g,x,y) {
 }
 
 function dashGauge(ctx,g,x,y,w) {
-  const ready=1-g.player.dashCd/MOVE.dashCooldown;
+  // Realm snapshot cooldowns are in seconds. Campaign movement uses frames.
+  const ready=clamp(1-g.player.dashCd/(g.session?1:MOVE.dashCooldown),0,1);
   const full=ready>=.999;
   const pulse=full && !g.app.data.settings.reducedMotion ? .5+.5*Math.sin(g.floorT*5.5) : 0;
   ctx.fillStyle='#3f4646';ctx.fillRect(x,y,w,2);
@@ -242,7 +254,7 @@ export class CombatHud {
       }
       return;
     }
-    const need=xpForLevel(ch.level);
+    const need=g.own?.xpNext || xpForLevel(ch.level);
     const place=t('Lantai')+' '+g.depth+'  ·  '+t(ZONE_LORE[f.biome.id]?.name || f.biome.name);
     const heading=boss?(boss.title?boss.title+' · ':'')+boss.def.name:place;
     label(ctx,heading,MID,11,176,boss?'#ffe2b1':IVORY,10,'center',true);
@@ -301,6 +313,11 @@ export class CombatHud {
       if(dx*dx+dy*dy>MAP_RADIUS*MAP_RADIUS)continue;
       diamond(ctx,dx,dy,e.isBoss?2.6:1.3,e.isBoss?'#ffb974':'#ff8367');
     }
+    if(g.session)for(const ally of g.allies){
+      if(ally.dead || ally.snapshotRow?.online===false)continue;
+      const x=(ally.x-p.x)*MAP_STEP,y=(ally.y-p.y)*MAP_STEP;
+      diamond(ctx,x,y,g.routeStop?.target===ally?2.4:1.6,ally.hp*4<=ally.maxHp?'#ff8678':'#8beed5');
+    }
     // The direction of the next corridor remains useful even when the exit
     // itself lies on the other side of a wall.
     const route=routeFor(g);
@@ -312,9 +329,9 @@ export class CombatHud {
       if(x*x+y*y>(MAP_RADIUS-3)**2)break;
       ctx.lineTo(x,y);lastX=x;lastY=y;
     }
-    ctx.strokeStyle='#e9bf7a';ctx.globalAlpha=.66;ctx.lineWidth=.7;ctx.stroke();ctx.globalAlpha=1;
+    ctx.strokeStyle=routeColor(g);ctx.globalAlpha=.83;ctx.lineWidth=.7;ctx.stroke();ctx.globalAlpha=1;
     if(route.length){
-      diamond(ctx,lastX,lastY,2.4,'#ffdb83');
+      diamond(ctx,lastX,lastY,2.4,routeColor(g));
       diamond(ctx,lastX,lastY,1.1,'#3a2115');
     }
     ctx.restore();
@@ -340,8 +357,9 @@ export class CombatHud {
     const vessel={time:g.floorT,px:p.x,py:p.y,reducedMotion:g.app.data.settings.reducedMotion};
     this.orbs.draw(ctx,{...vessel,key:'hp',x:31,y:H-29,value:Math.max(0,p.hp),max:p.stats.maxHp});
     this.orbs.draw(ctx,{...vessel,key:'mp',x:touch?89:W-31,y:H-29,value:p.mana,max:p.stats.maxMana});
-    if(p.isPesilat)drawRhythm(ctx,p,touch,getLanguage()==='en');
-    currency(ctx,g,touch?10:62,touch?(p.isPesilat?159:183):238);
+    const rhythm=p.isPesilat && !g.session;
+    if(rhythm)drawRhythm(ctx,p,touch,getLanguage()==='en');
+    currency(ctx,g,touch?10:62,touch?(rhythm?159:183):238);
     if(!touch) {
       ctx.save();
       circle(ctx,393,220,10);

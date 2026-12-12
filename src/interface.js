@@ -1,3 +1,4 @@
+import { showCakra } from './cakra-report.js';
 import { rhythmValue, rhythmText } from './pesilat-hud.js';
 import { cardIcon } from './reward-art.js';
 import { t, getLanguage, setLanguage } from './i18n.js';
@@ -10,8 +11,8 @@ import { MOVE } from './config.js';
 import { navigationIcon } from './navigation-icons.js';
 import { itemName, charStats, canEquip } from './items.js';
 import { equipmentChanges } from './inventory-view.js';
-import { CLASSES, makeCharacter } from './classes.js';
-import { offers, grantUpgrade } from './run-upgrades.js';
+import { CLASSES } from './classes.js';
+import { offers, grantUpgrade, upgradePreview } from './run-upgrades.js';
 import { assets, loadAllAssets } from './painted.js';
 
 const node = (tag, text, cls) => {
@@ -132,6 +133,7 @@ export class Interface {
     e.stopPropagation();
     if ((e.key==='Escape' || (mode==='inventory' && ['KeyI','KeyM'].includes(e.code))) && !e.repeat) {
       if (mode==='settings') this.closeSettings();
+      if (mode==='death' && this.app.sceneName==='online') this.app.scene.leave();
       if (mode==='inventory') this.closeInventory(this.app.scene);
       e.preventDefault();
       return;
@@ -159,16 +161,17 @@ export class Interface {
     const combat = game || onlineTouch;
     if (a.sceneName==='online') g.controls.root.classList.toggle('shared-touch-hud',touch);
     const practice=game && !!g.practice;
-    const dead = game && !practice && !!g.deathSummary;
+    const dead = (game && !practice || a.sceneName==='online') && !!g.deathSummary;
     const bestiary = (a.sceneName === 'hub' || a.sceneName === 'title') && g.panel === 'gema';
     const mode = this.settingsOpen ? 'settings' : bestiary ? 'bestiary' : dead ? 'death' : game && g.char.pendingUpgrade ? 'upgrade' : game && g.showInv ? 'inventory' : '';
     if(combat)this.prepareEmblems();
     const previousMode=this.panel.dataset.mode;
     if (mode && !previousMode) this.dialogOpener=document.activeElement;
     if (mode==='inventory' && previousMode!==mode) this.gearView='bag';
-    this.tools.hidden = !combat || !!mode || practice;
+    this.tools.hidden = !combat || !!mode || practice || !!g.watching;
     const mapOpen=!!(combat && g.showMap);
-    if(this.mapOpen!==mapOpen || (mapOpen && this.language!==getLanguage())){
+    if(this.mapOpen!==mapOpen || (mapOpen && (this.language!==getLanguage() || this.mapStop!==g.routeStop))){
+      this.mapStop=g.routeStop;
       this.mapOpen=mapOpen;
       this.tools.classList.toggle('map-open',mapOpen);
       const mapButton=this.tools.querySelector('[data-label="Peta"]');
@@ -235,7 +238,7 @@ export class Interface {
       this.inDuel=focused;this.tools.classList.toggle('duel-tools',focused);
     }
     this.panel.classList.toggle('primbon', mode === 'bestiary');
-    a.input.gameplay = !mode && (game && !g.showMap && !g.player.dead || a.sceneName==='online' && !g.player?.dead);
+    a.input.gameplay = !mode && (game && !g.showMap && !g.player.dead || a.sceneName==='online' && !g.showMap && !g.player?.dead);
     if(this.language !== getLanguage()) {
       this.language = getLanguage();this.signature='';this.tutorialIndex=-1;this.assetState='';
       for(const el of [...this.root.querySelectorAll('[data-i18n]'),...this.rotate.querySelectorAll('[data-i18n]')])el.textContent=t(el.dataset.i18n);
@@ -264,7 +267,7 @@ export class Interface {
       this.archive = null; this.panel.removeAttribute('aria-label');
       this.signature = sig; if(mode) a.input.reset(); this.panel.replaceChildren();
       if (mode === 'inventory') this.inventory(g);
-      if (mode === 'death') this.death(g);
+      if (mode === 'death') showCakra(this,g.deathSummary);
       if (mode === 'upgrade') this.upgrade(g);
       if (mode === 'settings') this.settings();
       if (mode === 'bestiary') this.archive = new Bestiary(this, g);
@@ -300,9 +303,9 @@ export class Interface {
       if (i === -1) { a.data.settings.tutorialDone = true; a.persist(); return; }
       const pad=a.input.gamepadActive;
       const controls=getLanguage()==='en'
-        ? ['Move with the left stick.','Hold A to attack.','Press B to dash.','Cast with LB, RB, LT, RT or Y.','D-pad left opens your bag. Equip a drop.']
-        : ['Gerakkan stik kiri.','Tahan A untuk menyerang.','Tekan B untuk dash.','Jurus memakai LB, RB, LT, RT atau Y.','D-pad kiri membuka Tas. Pasang barang.'];
-      const lines = pad ? controls : touch ? ['Geser sisi kiri untuk bergerak.', 'Tahan Serang untuk menyerang.', 'Ketuk Dash untuk menghindar.', 'Pelajari jurus di Kitab, lalu ketuk I-V.', 'Ambil loot, buka Tas, lalu Pasang.'] : ['WASD untuk bergerak.', 'Tahan J / Spasi / mouse untuk menyerang.', 'Shift untuk dash.', 'Pelajari jurus di Kitab, lalu tekan Z-X-C-V-B.', 'Ambil loot, tekan I, lalu Pasang.'];
+        ? ['Move with the left stick.','Aim with the right stick. Hold A to attack.','Press B to dash.','Cast with LB, RB, LT, RT or Y.','D-pad left opens your bag. Equip a drop.']
+        : ['Gerakkan stik kiri.','Bidik dengan stik kanan. Tahan A untuk menyerang.','Tekan B untuk dash.','Jurus memakai LB, RB, LT, RT atau Y.','D-pad kiri membuka Tas. Pasang barang.'];
+      const lines = pad ? controls : touch ? ['Geser sisi kiri untuk bergerak.', 'Tahan Serang atau geser sisi kanan untuk membidik.', 'Ketuk Dash untuk menghindar.', 'Pelajari jurus di Kitab, lalu ketuk I-V.', 'Ambil loot, buka Tas, lalu Pasang.'] : ['WASD untuk bergerak.', 'Tahan J / Spasi / mouse untuk menyerang.', 'Shift untuk dash.', 'Pelajari jurus di Kitab, lalu tekan Z-X-C-V-B.', 'Ambil loot, tekan I, lalu Pasang.'];
       if (this.tutorialIndex !== i || this.tutorialTouch !== touch || this.tutorialPad !== pad) {
         this.tutorialPad=pad;
         this.tutorialIndex = i; this.tutorialTouch = touch;
@@ -341,20 +344,28 @@ export class Interface {
         const idx=Number(action.slice(5))-1;
         const id=CLASSES[g.char.cls].skills[idx],cd=g.player.skillCds[id]||0;
         const locked=!(g.char.skills[id]>0),seconds=Math.ceil(cd);
+        const onlineSkill=onlineTouch?g.own.skills[idx]:null;
+        const unlock=locked && onlineSkill?.unlockAt;
+        const cost=onlineSkill?onlineSkill.mana:g.player.skillCost(SKILLS[id]);
+        const missing=locked || cd>0?0:Math.max(0,Math.ceil(cost-g.player.mana));
         const step=cd>0?Math.round(36*(1-cd/(g.player.skillDurations[id]||cd))):36;
         const silat=g.char.cls==='pesilat',ready=!!(silat?silatSheet:skillSheet);
-        if(el.skillId!==id || el.language!==this.language || el.locked!==locked || el.seconds!==seconds || el.art!==ready){
+        if(el.skillId!==id || el.language!==this.language || el.locked!==locked || el.seconds!==seconds || el.art!==ready || el.missing!==missing || el.unlock!==unlock){
           el.skillId=id;el.language=this.language;el.locked=locked;el.seconds=seconds;el.art=ready;
           const en=this.language==='en';
-          const label=t(SKILLS[id].name)+(locked?(en?' · Locked':' · Terkunci'):cd?' · '+seconds+' s':'');
+          el.missing=missing;el.unlock=unlock;
+          const shortage=en?' · Need '+missing+' more Spirit':' · Kurang '+missing+' Roh';
+          const label=t(SKILLS[id].name)+(unlock?' · Lv '+unlock:locked?(en?' · Locked':' · Terkunci'):
+            cd?' · '+seconds+' s':missing?shortage:'');
+          el.classList.toggle('low-spirit',missing>0);
           el.setAttribute('aria-label',label);el.title=label;
           el.classList.toggle('painted-skill',ready);
           el.classList.toggle('locked',locked);
           el.classList.toggle('recovering',cd>0);
           setSkillTile(el,g.char.cls,idx);
-          el.caption.textContent=cd?String(seconds):String(idx+1);
+          el.caption.textContent=unlock?'Lv '+unlock:cd?String(seconds):missing?'\u2212'+missing:String(idx+1);
         }
-        const disabled=locked || cd>0 || (onlineTouch && g.own.mana<g.own.skills[idx].mana);
+        const disabled=locked || cd>0 || missing>0;
         if(el.disabled!==disabled)el.disabled=disabled;
         if(el.skillStep!==step){
           el.skillStep=step;
@@ -514,6 +525,9 @@ export class Interface {
   }
   upgrade(g) {
     this.heading('Pilih Warisan Run', 'Satu pilihan. Berlaku sampai karakter gugur. Penguat yang sama dapat ditumpuk.');
+    const en=getLanguage()==='en';
+    const title=this.panel.querySelector('h2');
+    title.append(node('small',((g.char.runUpgrades||[]).length+1)+' / 3'));
     const choices=node('div',undefined,'inheritance');
     offers(g.char).forEach((offer,i)=>{
       const option=button('',()=>{
@@ -525,21 +539,14 @@ export class Interface {
       const art=node('canvas');
       art.width=art.height=160;
       drawSkillIcon(art.getContext('2d'),g.char.cls,[0,3,5][i],0,0,160);
-      option.append(art,node('strong',offer.name),node('span',offer.desc));
+      const preview=upgradePreview(g.char,offer,en);
+      const values=node('div',undefined,'legacy-change');
+      values.append(node('small',preview.label),node('span',preview.before+' → '),node('b',preview.after));
+      option.dataset.legacy=offer.id;
+      option.append(art,node('strong',offer.name),node('span',offer.desc),values);
       choices.appendChild(option);
     });
     this.panel.appendChild(choices);
-  }
-  death(g) {
-    const r = g.deathSummary;
-    this.heading('Kisahmu Tercatat', `${r.name} - ${CLASSES[r.cls].name}`);
-    this.panel.appendChild(node('p', `Gugur oleh ${r.cause}. Lantai ${r.deepest} / ${r.kills} musuh / ${Math.floor(r.time/60)}m ${Math.floor(r.time%60)}s.`));
-    this.panel.appendChild(node('p', 'Warisan: ' + (r.upgrades.map(id=>offers({cls:r.cls}).find(x=>x.id===id)?.name || id).join(', ') || 'Belum ada')));
-    this.panel.appendChild(button('Mulai lagi - ' + CLASSES[r.cls].name, () => {
-      this.app.character = makeCharacter(r.cls, r.name, r.gender); this.app.go('hub'); this.app.input.reset();
-    }));
-    this.panel.appendChild(button('Pilih kelas lain', () => this.app.go('classSelect')));
-    this.panel.appendChild(button('Menu utama', () => this.app.go('title')));
   }
   closeSettings() {
     this.settingsOpen=false;

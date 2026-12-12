@@ -1,8 +1,10 @@
+import { drawAim } from '../precision-aim.js';
 import { environment } from '../painted.js';
 import { drawBiomeAir } from '../biome-air.js';
 import { drawBiomeDetails } from '../biome-details.js';
 import { drawTirta, placeTirta, tirtaArt } from '../tirta.js';
-import { drawFloorChart, routeDescription } from '../floor-chart.js';
+import { floorHunt, claimHunt, drawHunt } from '../kraton-hunt.js';
+import { drawFloorChart, routeDescription, updateChart } from '../floor-chart.js';
 import { strike, castSilat, resetSilat } from '../pesilat.js';
 import { drawForestCasts } from '../forest-cast-art.js';
 import { drawFarewell } from '../guardian-farewell.js';
@@ -14,13 +16,13 @@ import { drawSorcery, loadSorcery } from '../sorcery.js';
 import { warmFloor } from '../monster-motion.js';
 import { showMark } from '../floor-marks.js';
 import { templeRenderer } from '../temple-renderer.js';
-import { torchAtmosphere, stairBeacon } from '../environment.js';
+import { brazierFire, stairBeacon } from '../environment.js';
 import { CombatVfx, ELEMENT_COLORS } from '../combat-vfx.js';
 import { awardRelic, drawRelicNotice } from '../boss-relics.js';
 import { drawCast, releaseCast } from '../encounter.js';
 import { CombatHud } from '../combat-hud.js';
 import { CONSUMABLES } from '../data/items.js';
-import { upgradeValue } from '../run-upgrades.js';
+import { BASE_POISON_SECONDS, upgradeValue } from '../run-upgrades.js';
 // DIOBLO — Loka Kadhaton · the dungeon scene.
 //
 // Owns the floor, the entities on it, the combat resolution and the HUD.
@@ -150,6 +152,7 @@ export class Game {
     this.pursuit = null;
     this.perfectDodgeT = 0;
     this.player.attackBuffer = this.player.dashBuffer = 0;
+    this.player.bufferedAim = null;
     this.player.pendingAttack = null;
     this.player.heroCast = null;
     if(this.player.anim==='cast')this.player.anim='idle';
@@ -160,6 +163,7 @@ export class Game {
       if (!isFloorAt(f, m.x, m.y)) continue;
       this.enemies.push(new Enemy(this, m));
     }
+    this.hunt=floorHunt(this);
     this.settleEntity(this.player);
     for (const enemy of this.enemies) this.settleEntity(enemy);
     // Fetch only the active cast near spawn and the guardian on this floor.
@@ -368,7 +372,7 @@ export class Game {
     if (proj.poison > 0) {
       e.slowT = 2.5;
       e.slowAmt = Math.max(e.slowAmt, 0.25);
-      e.poisonT = 2.5 + upgradeValue(this.char,'venom');
+      e.poisonT = BASE_POISON_SECONDS + upgradeValue(this.char,'venom');
       e.poisonDps = proj.poison;
       e.poisonTick = 0;
     }
@@ -425,12 +429,12 @@ export class Game {
 
   // ── skills ───────────────────────────────────────────────────────────────
 
-  useSkill(p, def, rank) {
-    if(p.isPesilat)return castSilat(p,def,rank);
+  useSkill(p, def, rank, manual) {
+    if(p.isPesilat)return castSilat(p,def,rank,manual);
     const st = p.stats;
     const scale = 1 + (rank - 1) * 0.22;
     const aim = { x: p.faceX, y: p.faceY };
-    const target = this.nearestEnemy(p.x, p.y, 12);
+    const target = !manual && this.nearestEnemy(p.x, p.y, 12);
     if (target) {
       const dx = target.x - p.x, dy = target.y - p.y;
       const len = Math.hypot(dx, dy) || 1;
@@ -660,6 +664,7 @@ export class Game {
       if(!e.isBoss)this.app.persist();
     }
     if (e.isBoss) awardRelic(this, e);
+    else claimHunt(this,e);
 
     // Fan the two magnetic pickups to the sides of the equipment. Both
     // rendering paths and the magnet use the same walkable landing point.
@@ -742,10 +747,14 @@ export class Game {
   finishDeath() {
     if (this.deathSummary) return;
     const ch = this.char;
+    // The Kraton gate can take a hero directly to their next unexplored floor.
+    const deepest = Math.max(ch.deepest || 0, this.depth);
     const run = {
-      cls: ch.cls, gender: ch.gender==='female'?'female':'male', name: ch.name, deepest: ch.deepest || this.depth,
+      cls: ch.cls, gender: ch.gender==='female'?'female':'male', name: ch.name, deepest,
       kills: ch.kills || 0, bosses: ch.bosses || 0, gold: ch.gold || 0,
-      time: ch.time || 0, clean: !ch.died,
+      time: ch.time || 0, clean: !ch.died, level:ch.level,
+      lastHit:this.lastHit, dodges:ch.perfectDodges||0,
+      record:deepest>(this.app.data.settings.bestFloor||0),
     };
     this.deathSummary = {...run, cause:this.lastDamageSource || 'Makhluk Kadhaton', upgrades:[...ch.runUpgrades]};
     this.app.recordRun(this.deathSummary);
@@ -799,7 +808,13 @@ export class Game {
     if (this.pendingFloor || this.char.pendingUpgrade && this.app.interface?.available) return;
 
     // Panels toggle.
-    if (input.pressed('map')) { if (this.showInv) this.showInv=false; else this.showMap = !this.showMap; }
+    if (input.pressed('map')) {
+      if (this.showInv) this.showInv=false;
+      else {
+        this.showMap=!this.showMap;
+        if(this.showMap)input.cancelSticks?.();
+      }
+    }
     if (input.pressed('inventory')) this.showInv = !this.showInv;
     if (input.pressed('menu')) {
       if(this.showMap){this.showMap=false;return;}
@@ -808,6 +823,7 @@ export class Game {
     }
 
     if (this.showMap || this.showInv) {
+      if(this.showMap && !this.showInv)updateChart(this,input);
       this.fx.update();
       this.hoverSlot = -1;
       return;
@@ -1123,10 +1139,13 @@ export class Game {
       if (!f.tiles[t.y*f.w+t.x]) continue;
       if (t.x < r.minX || t.x > r.maxX || t.y < r.minY || t.y > r.maxY) continue;
       const p = this.cam.project(t.x + 0.5, t.y + 0.5, this._scratch);
-      if (p.x < -TILE_W / 2 || p.x > W + TILE_W / 2) continue;
-      if (p.y < -TILE_H * 3 || p.y > H + TILE_H / 2) continue;
+      // Include the flame and rising sparks when clipping a tall brazier.
+      if (p.x < insetX-16 || p.x > W-insetX+16) continue;
+      if (p.y < insetY-8 || p.y > H-insetY+56) continue;
       const it = take();
-      it.d = t.x + t.y + 0.02; it.kind = 'torch';it.x=t.x;it.y=t.y;
+      // Two neighbouring wall faces share the torch's vertical seam.
+      // Paint after both halves, still behind the next row of actors.
+      it.d = t.x + t.y + 1.02; it.kind = 'torch';it.x=t.x;it.y=t.y;
       it.p.x = p.x; it.p.y = p.y;
       list.push(it);
     }
@@ -1196,14 +1215,10 @@ export class Game {
           break;
         case 'torch': {
           if(court.local(it.x,it.y) && court.stand(ctx,it.p,false,this.floorT,this.app.data.settings,it.x*2.37+it.y*5.18))break;
-          drawPropAt(ctx, 'torch', it.p.x, it.p.y);
-          torchAtmosphere(ctx,it.p.x,it.p.y-23,this.floorT,it.p.x*.03,this.app.data.settings);
-          const ph = this.floorT * 7 + it.p.x * 0.3;
-          const c = torchColor(ph);
-          ctx.fillStyle = c + '1)';
-          ctx.fillRect(Math.round(it.p.x) - 1, Math.round(it.p.y) - 22, 3, 3);
-          ctx.fillStyle = c + '0.55)';
-          ctx.fillRect(Math.round(it.p.x) - 2, Math.round(it.p.y) - 24, 5, 5);
+          const base=it.p.y+TILE_H/2;
+          drawPropAt(ctx, 'torch', it.p.x, base);
+          const seed=it.x*2.371+it.y*5.183;
+          brazierFire(ctx,it.p.x,base-19,this.floorT,seed,this.app.data.settings);
           break;
         }
         case 'stairs': {
@@ -1273,15 +1288,16 @@ export class Game {
     // most of the screen read as solid black.
     this.lighting.begin(court.near?'#787687':this.ambientColour());
     if(court.near)this.lighting.add(court.p.x,court.p.y,132,court.sky,.52);
-    const pp = this.cam.project(this.player.x, this.player.y, this._scratch);
+    const lightOwner=this.watching||this.player;
+    const pp = this.cam.project(lightOwner.x, lightOwner.y, this._scratch);
     this.lighting.add(pp.x, pp.y - 10, 118 + 8 * this.pelita, 'rgba(255,196,132,0.62)', 1);
     for (const t of f.torches) {
       if (t.x < r.minX - 2 || t.x > r.maxX + 2 || t.y < r.minY - 2 || t.y > r.maxY + 2) continue;
       const tp = this.cam.project(t.x + 0.5, t.y + 0.5, this._scratch2);
-      const ph = this.floorT * 7 + t.x * 0.3;
+      const ph = (this.app.data.settings.reducedMotion?0:this.floorT * 7) + t.x*2.371+t.y*5.183;
       const c = torchColor(ph);
       if(court.local(t.x,t.y))this.lighting.add(tp.x,tp.y-23,55,court.tint,.49);
-      else this.lighting.add(tp.x, tp.y - 20, 90, c + '0.9)', 1);
+      else this.lighting.add(tp.x, tp.y+TILE_H/2-21, 90, c + '0.9)', 1);
     }
     for (const e of this.enemies) {
       if (e.isChampion || e.isBoss) {
@@ -1326,6 +1342,8 @@ export class Game {
   }
 
   drawHud(ctx) {
+    drawHunt(ctx,this);
+    drawAim(ctx,this);
     this.hud.draw(ctx,this);
     if (this.relicNotice) drawRelicNotice(ctx,this.relicNotice);
     if (this.showMap) this.drawBigMap(ctx);

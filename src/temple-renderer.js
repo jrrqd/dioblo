@@ -233,6 +233,69 @@ class Mesh {
     }
   }
 }
+// The plinths and stains are lit every frame, but their geometry is fixed.
+// Keep only the current visible set in GPU memory. Compare actual inputs so
+// camera scrolls, in-place edits, decal eviction and delayed court art all
+// invalidate the right layer even when the number of objects stays constant.
+class SurfaceLayer {
+  constructor(gl,build) {
+    this.buffer=gl.createBuffer();
+    this.build=build;
+    this.keys=[];
+    this.capacity=0;
+  }
+  begin(simple=false) {
+    this.used=0;
+    this.first=Infinity;
+    this.last=-1;
+    // Each layer has a fixed vertex count per instance at a given quality.
+    if(this.simple!==simple)this.stride=0;
+    this.simple=simple;
+  }
+  add(x,y,r=0,seed=0) {
+    const k=this.keys,index=this.used++,i=index*4;
+    if(k[i]!==x || k[i+1]!==y || k[i+2]!==r || k[i+3]!==seed){
+      this.first=Math.min(this.first,index);
+      this.last=index;
+      k[i]=x;k[i+1]=y;k[i+2]=r;k[i+3]=seed;
+    }
+  }
+  draw(renderer) {
+    const k=this.keys;
+    k.length=this.used*4;
+    if(!this.used)return;
+    const gl=renderer.gl;
+    if(!this.stride || this.used*this.stride>this.capacity){
+      this.first=0;
+      this.last=this.used-1;
+    }
+    if(this.last>=0){
+      const m=new Mesh();
+      for(let i=this.first*4;i<=this.last*4;i+=4){
+        this.build(m,{x:k[i],y:k[i+1],r:k[i+2],seed:k[i+3]},this.simple);
+      }
+      this.stride=m.data.length/(this.last-this.first+1);
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
+      // Spare room for incoming stains. Ordinary hits append just one
+      // instance and avoid uploading all the preceding puddles again.
+      if(this.used*this.stride>this.capacity){
+        this.capacity=Math.ceil(this.used*1.35)*this.stride;
+        gl.bufferData(gl.ARRAY_BUFFER,this.capacity*4,gl.DYNAMIC_DRAW);
+      }
+      gl.bufferSubData(gl.ARRAY_BUFFER,this.first*this.stride*4,new Float32Array(m.data));
+    }
+    renderer.drawBuffer(this.buffer,this.used*this.stride/10);
+  }
+}
+
+function plinth(m,{x,y:z}) {
+  m.tier(x,0,z,.57,.57,.41,.41,.93,0x393033);
+  m.tier(x,.93,z,.44,.44,.26,.26,.24,0x594139,8);
+  m.tier(x,1.17,z,.26,.26,.48,.48,.21,0x4a2921,8);
+  m.tier(x,1.38,z,.49,.49,.49,.49,.05,0x91502a,8);
+  m.tier(x,1.43,z,.39,.39,.35,.35,.035,0xfa5511,8,.6);
+}
+
 const slate=[0x53576a,0x595869,0x55515b,0x4e5260];
 const metal=0xc09450, dark=0x32323e;
 function shrine(m,x,z,size=1) {
@@ -381,15 +444,38 @@ class TempleRenderer {
     this.outline=[];
     this.translucent=new Map();
     this.actors=[];
+    this.plinths=new SurfaceLayer(gl,plinth);
+    this.stains=new SurfaceLayer(gl,bloodStain);
     this.storage=new Float32Array(8192);
+    this.offsets=new WeakMap();
+    this.vao=gl.getExtension('OES_vertex_array_object');
+    this.layouts=new WeakMap();
     this.haloVertices=[];
     this.fireVertices=[];
     this.chunks=new Map();this.dynamic=gl.createBuffer();this.atlases=new WeakMap();
   }
-  drawBuffer(buffer,count) {
-    const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    this.attrs.forEach((a,i)=>{gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,i===3?1:3,gl.FLOAT,false,40,i*12);});
-    gl.drawArrays(gl.TRIANGLES,0,count);
+  drawBuffer(buffer,count,first=0) {
+    if(!count)return;
+    const gl=this.gl;
+    if(this.bound!==buffer){
+      this.bound=buffer;
+      let layout=this.layouts.get(buffer);
+      if(layout)this.vao.bindVertexArrayOES(layout);
+      else {
+        if(this.vao){
+          layout=this.vao.createVertexArrayOES();
+          this.vao.bindVertexArrayOES(layout);
+          this.layouts.set(buffer,layout);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+        for(let i=0;i<this.attrs.length;i++) {
+          const a=this.attrs[i];
+          gl.enableVertexAttribArray(a);
+          gl.vertexAttribPointer(a,i===3?1:3,gl.FLOAT,false,40,i*12);
+        }
+      }
+    }
+    gl.drawArrays(gl.TRIANGLES,first,count);
   }
   // Camera-facing planes use the original foot pivots and the world's depth buffer.
   addCharacter(mesh, batches, a, id, time, hero=false) {
@@ -475,14 +561,36 @@ class TempleRenderer {
     return fade;
   }
 
-  stream(vertices) {
-    if(!vertices.length)return;
+  // Stage all dynamic ranges together, including separate materials.
+  // Overwriting the same GPU buffer between individual atlas draws forces
+  // drivers to allocate or wait for every preceding draw to finish.
+  uploadFrame() {
     const gl=this.gl;
-    if(this.storage.length<vertices.length)this.storage=new Float32Array(2**Math.ceil(Math.log2(vertices.length)));
-    this.storage.set(vertices);
+    let used=0;
+    const append=vertices=>{
+      if(!vertices.length)return;
+      const end=used+vertices.length;
+      if(end>this.storage.length){
+        const next=new Float32Array(2**Math.ceil(Math.log2(end)));
+        next.set(this.storage);
+        this.storage=next;
+      }
+      this.offsets.set(vertices,used/10);
+      this.storage.set(vertices,used);
+      used=end;
+    };
+    append(this.mesh.data);
+    append(this.shadows);
+    for(const pool of [this.projected,this.batches,this.translucent,this.hiddenHero]){
+      for(const vertices of pool.values())append(vertices);
+    }
+    append(this.fireVertices);
+    append(this.haloVertices);
     gl.bindBuffer(gl.ARRAY_BUFFER,this.dynamic);
-    gl.bufferData(gl.ARRAY_BUFFER,this.storage.subarray(0,vertices.length),gl.STREAM_DRAW);
-    this.drawBuffer(this.dynamic,vertices.length/10);
+    gl.bufferData(gl.ARRAY_BUFFER,this.storage.subarray(0,used),gl.STREAM_DRAW);
+  }
+  stream(vertices) {
+    if(vertices.length)this.drawBuffer(this.dynamic,vertices.length/10,this.offsets.get(vertices));
   }
   drawCharacters(batches) {
     const gl=this.gl;
@@ -505,14 +613,19 @@ class TempleRenderer {
     const gl=this.gl;
     if(gl.isContextLost())return false;
     if(this.floor!==f) {
-      for(const c of this.chunks.values()) gl.deleteBuffer(c.buffer);
+      for(const c of this.chunks.values()){
+        const layout=this.layouts.get(c.buffer);
+        if(layout)this.vao.deleteVertexArrayOES(layout);
+        gl.deleteBuffer(c.buffer);
+      }
       this.courtLight.enter(f,scene);
       this.chunks.clear();this.floor=f;this.realm=realms.indexOf(f.biome?.id);
     }
     const settings=scene.app?.data.settings || {};
     this.simple=settings.lowQuality;
     this.courtLight.bind(cam,time,settings);
-    this.action.collect(scene,hero,settings,time);
+    const lightOwner=scene.watching||hero;
+    this.action.collect(scene,lightOwner,settings,time);
     gl.uniform4fv(this.uniform.actionPosition,this.action.positions);
     gl.uniform3fv(this.uniform.actionColor,this.action.colors);
     const biomeId=f.biome?.id;
@@ -546,14 +659,14 @@ class TempleRenderer {
     gl.uniform4f(this.uniform.camera,cam.x,cam.y,zoom,0);
     gl.uniform2f(this.uniform.shake,cam.shakeX||0,cam.shakeY||0);
     const lampPulse=settings.reducedMotion?1:1+Math.sin(time*3.1)*.045;
-    gl.uniform4f(this.uniform.lamp,hero.x,1.4,hero.y,(1+(scene.pelita||0)*.12)*lampPulse);
+    gl.uniform4f(this.uniform.lamp,lightOwner.x,1.4,lightOwner.y,(1+(scene.pelita||0)*.12)*lampPulse);
     const flames=f.torches||[];
     // Only eight lamps fit the shader. Ignore zero-gain sources and
     // keep a bounded shortlist instead of sorting the entire floor.
     const closest=this.nearestFires,distances=this.fireDistances;
     closest.length=0;
     for(const torch of flames){
-      const d=(torch.x-hero.x)**2+(torch.y-hero.y)**2;
+      const d=(torch.x-lightOwner.x)**2+(torch.y-lightOwner.y)**2;
       if(d>=225 || (closest.length===8 && d>=distances[7]))continue;
       let slot=Math.min(7,closest.length);
       while(slot>0 && d<distances[slot-1]){
@@ -590,7 +703,7 @@ class TempleRenderer {
       else vertices.length=0;
     }
     this.actors.length=0;
-    this.actors.push(hero);
+    this.actors.push(lightOwner);
     this.shadows.length=0;
     const radius=Math.ceil(28/zoom)+5;
     const near=(x,z)=>Math.abs(x-z-cam.x+cam.y)*10*zoom<W/2+65 &&
@@ -656,6 +769,8 @@ class TempleRenderer {
         fireHalo(halos,e.x,e.y,bp,1.18,this.courtLight.info?.fire||[1,.48,.22]);
       }
     }
+    const beforePlinths=m.data.length/10;
+    this.plinths.begin();
     const fire=this.fireVertices;fire.length=0;
     for(const t of flames)if(near(t.x,t.y)) {
       const first=fire.length;
@@ -669,12 +784,7 @@ class TempleRenderer {
         fade=this.drawMonument({x,y:z,base,size,sheet:court.bowls,box:court.bowlBox});
         lip=base+size*.91/13;
       } else {
-        // Carved plinth and a dark bronze lip around the coals.
-        m.tier(x,0,z,.57,.57,.41,.41,.93,0x393033);
-        m.tier(x,.93,z,.44,.44,.26,.26,.24,0x594139,8);
-        m.tier(x,1.17,z,.26,.26,.48,.48,.21,0x4a2921,8);
-        m.tier(x,1.38,z,.49,.49,.49,.49,.05,0x91502a,8);
-        m.tier(x,1.43,z,.39,.39,.35,.35,.035,0xfa5511,8,.6);
+        this.plinths.add(x,z);
       }
       const {lean:gust,power}=flameResponse(scene,court.lord,x,z,settings.reducedMotion,flow);
       const seed=t.x*2.371+t.y*5.183, pulse=torchPulse(fireTime,seed)*power;
@@ -712,8 +822,10 @@ class TempleRenderer {
       }else treasure(m,drop,settings.reducedMotion ? 0 : time);
     }
 
+    const beforeStains=m.data.length/10;
+    this.stains.begin(settings.lowQuality);
     for(const stain of scene.fx?.decals || []) {
-      if(near(stain.x,stain.y))bloodStain(m,stain,settings.lowQuality);
+      if(near(stain.x,stain.y))this.stains.add(stain.x,stain.y,stain.r,stain.seed);
     }
     for(const shot of scene.projectiles||[]) {
       if(!shot.dead && near(shot.x,shot.y))missile(m,shot,settings.lowQuality || settings.reducedMotion);
@@ -725,7 +837,15 @@ class TempleRenderer {
       else if(!settings.reducedMotion)spellVolume(m,effect,settings.lowQuality);
     }
     this.addCharacter(m,batches,hero,scene.char?.cls||'satria',time,true);
-    this.stream(m.data);
+    batchSorcery(this.translucent,scene);
+    if(!settings.reducedMotion)this.action.halos(halos);
+    this.uploadFrame();
+    // Keep the opaque depth order, including coincident surfaces.
+    this.drawBuffer(this.dynamic,beforePlinths);
+    this.plinths.draw(this);
+    this.drawBuffer(this.dynamic,beforeStains-beforePlinths,beforePlinths);
+    this.stains.draw(this);
+    this.drawBuffer(this.dynamic,m.data.length/10-beforeStains,beforeStains);
     if(this.shadows.length || this.projected.size) {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -736,7 +856,6 @@ class TempleRenderer {
       gl.disable(gl.BLEND);
     }
     this.drawCharacters(batches);
-    batchSorcery(this.translucent,scene);
     if(fire.length || this.translucent.size) {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -746,7 +865,6 @@ class TempleRenderer {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }
-    if(!settings.reducedMotion)this.action.halos(halos);
     if(halos.length) {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -779,7 +897,7 @@ class TempleRenderer {
     });
     if(!settings.lowQuality) {
       const combatHeat=Math.min(1,activeEnemies*.18+(cw>.3?.4:0));
-      const lowHp=hero.maxHp?Math.max(0,Math.min(1,1-(hero.hp||0)/(hero.maxHp*.42))):0;
+      const lowHp=lightOwner.maxHp?Math.max(0,Math.min(1,1-(lightOwner.hp||0)/(lightOwner.maxHp*.42))):0;
       drawCinematicGrade(ctx,[ar,ag,ab],combatHeat,bossPhase,lowHp,time,!!settings.reducedMotion);
     }
     return true;

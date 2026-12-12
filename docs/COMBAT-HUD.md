@@ -4,6 +4,8 @@ The dungeon HUD uses aged bronze fittings around the life and spirit glass, an i
 
 Skill cooldowns uncover the illustrated icons clockwise. Pesilat’s four rhythm sockets have distinct empty and filled states. The final beat keeps a double rim and a text cue. Desktop players see their selected character appearance above the dash meter. Touch players retain the existing twin-gauge and action-control layout.
 
+A dim blue skill with a negative number shows the missing Spirit. A padlock indicates an unavailable skill. On mobile, online locks display the required level. When aiming with a controller or a second touch, follow the bronze chevrons beside the hero. See [Kraton trails](KRATON-TRAILS.md) for map routes and after-action reports.
+
 [Watch the four-class combat HUD in gameplay](https://github.com/jrrqd/dioblo/releases/download/dioblo-1.5-media/cinematic-heroes-hud.mp4).
 
 The rhythm, guardian and vital-orb suites cover keyboard and touch layouts, both languages, reduced motion, damage and recovery, and boss phases. A local browser gameplay capture was checked for framing and control spacing.

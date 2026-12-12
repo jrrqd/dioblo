@@ -4,7 +4,11 @@ An isometric dark-fantasy action RPG set beneath a Javanese Kraton. Choose a Sat
 
 [Play on RADR](https://radr.nxtdev.xyz/gameradr/dioblo/) · [Choose a character](https://radr.nxtdev.xyz/gameradr/dioblo/?scene=classSelect) · [About the game](docs/ABOUT.md)
 
-## Online hardcore
+## Kraton trails · 12 December 2026
+
+Move and aim independently on touch screens and controllers. Open the map to hunt a marked enemy, find a healing spring or track a teammate. After a defeat, practise against the creature that ended your campaign or watch the survivors in an online room. [Controls, screenshots and performance checks](docs/KRATON-TRAILS.md)
+
+## Online hardcore (beta)
 
 Enter the public dungeon with up to eight heroes per room. See who is online, earn skills through combat and keep a surviving hero between visits. Death is permanent. The single-player campaign has its own save. [Join online hardcore](https://radr.nxtdev.xyz/gameradr/dioblo/?mode=online) · [Player and server guide](docs/ONLINE-MULTIPLAYER.md)
 
@@ -25,7 +29,9 @@ The current build uses the selected appearance for walking, combat and casting a
 
 Keempat kelas memiliki pilihan karakter pria dan wanita dengan kemampuan yang sama. Pesilat bertarung tanpa senjata. Sambungkan empat pukulan untuk memulihkan Roh, atau gunakan Cermin Batin untuk menangkis dan menyiapkan pukulan terakhir. Pegang perangkat layar sentuh dalam posisi mendatar. Tombol **Peta** ada di kiri atas.
 
-Di **Primbon Roh → 6 Penjaga**, pilih satu kelas dan hadapi Buto Ijo, Sundel Bolong, Rangda, Bujang Ganong, Nyi Roro Kidul, lalu Batara Kala. Darah, Roh, dan obat pulih setelah setiap kemenangan. Sekali gugur, tantangan berakhir. Rekor terbaik per kelas tersimpan selama sesi halaman. Untuk melatih satu pola, buka catatan penjaga dan pilih **Pilih jurus → Latih jurus ini**. [Mainkan tantangan Enam Penjaga](https://radr.nxtdev.xyz/gameradr/dioblo/?rush=1)
+Geser sisi kanan layar untuk membidik sambil menyerang. Di **Peta**, pilih **Buruan** untuk menerima misi atau **Tirta** untuk mencari mata air. Saat bermain daring, buka **Grup** lalu pilih **Lacak** untuk mengikuti rekan. Setelah gugur, pilih **Tonton grup** untuk menyaksikan rekan yang masih hidup.
+
+Di **Primbon Roh → 6 Penjaga**, pilih satu kelas dan hadapi Buto Ijo, Sundel Bolong, Rangda, Bujang Ganong, Nyi Roro Kidul, lalu Batara Kala. Darah, Roh, dan obat pulih setelah setiap kemenangan. Sekali gugur, tantangan berakhir. Peramban menyimpan waktu terbaik setiap kelas beserta waktu tiap duel dalam satu tantangan yang tuntas. Pilih **Rekor lama** pada layar hasil untuk membandingkan catatan sebelumnya. Jika penyimpanan diblokir, rekor hanya berlaku selama sesi ini. Untuk melatih satu pola, buka catatan penjaga dan pilih **Pilih jurus → Latih jurus ini**. [Mainkan tantangan Enam Penjaga](https://radr.nxtdev.xyz/gameradr/dioblo/?rush=1)
 
 Pelita bertambah terang setiap kali kamu mengalahkan musuh. Pada takaran kelima, pelita memulihkan 25% Roh maksimum dan mulai mengisi lagi. Tekan Shift atau ketuk Dash untuk melesat ke arah gerak terakhir, termasuk saat berdiri diam.
 
@@ -91,7 +97,7 @@ The campaign adds Makam Jeruk Purut on floors 2–3, Hutan Larangan on 4–5, Ka
 | Interact / recover dropped items | F |
 | Menu / close | Esc |
 
-Touch gameplay uses landscape orientation. Standard gamepads are also supported.
+On landscape touch screens, drag left to move and drag on open ground on the right to aim and attack. On a standard gamepad, move with the left stick, aim with the right and hold A to attack. Open the map with D-pad right, choose a route with left or right, and close it with A or B.
 
 ## Run locally
 

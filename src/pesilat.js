@@ -137,13 +137,13 @@ function pull(p,center,radius) {
   return moved;
 }
 
-export function castSilat(p,def,rank) {
+export function castSilat(p,def,rank,manual) {
   const scale=1+(rank-1)*.17;
   const move=def.id;
   const center={x:p.x,y:p.y};
   switch(move) {
     case 'gema_telapak': {
-      const to=visibleSilatTarget(p,4.65);
+      const to=!manual && visibleSilatTarget(p,4.65);
       const aim=direction(p,to);
       if(to) {center.x=to.x;center.y=to.y;}
       else for(let s=1;s<=15;s++) {
@@ -156,7 +156,7 @@ export function castSilat(p,def,rank) {
       break;
     }
     case 'langkah_kabut':
-      mistStep(p,direction(p,visibleSilatTarget(p,5.5)),scale);
+      mistStep(p,manual || direction(p,visibleSilatTarget(p,5.5)),scale);
       break;
     case 'cermin_batin':
       p.silatGuard=def.dur;

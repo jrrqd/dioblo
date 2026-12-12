@@ -1,12 +1,70 @@
-// A run belongs to the practice scenes and their shared, in-memory results
-// page. No references to the campaign inventory, journals or save format.
+// Practice records are local to this browser. A class keeps one complete
+// six-round route, never a composite of different runs or campaign saves.
+import { CLASSES } from './classes.js';
 import { lordFor } from './data/biomes.js';
 
 export const order=[5,10,15,20,30,40].map(lordFor);
 
-export function runTime(ticks) {
-  const tenths=Math.floor(ticks/6),seconds=Math.floor(tenths/10);
-  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'.'+tenths%10;
+export const GUARDIAN_KEY='dioblo.six-guardians.v1';
+
+function completed(splits){
+  if(!Array.isArray(splits) || splits.length!==order.length)return null;
+  let total=0;
+  for(const ticks of splits){
+    if(!Number.isSafeInteger(ticks) || ticks<=0)return null;
+    total+=ticks;
+  }
+  return Number.isSafeInteger(total)?{splits:splits.slice(),total}:null;
+}
+
+// Only the six tick counts are stored. Recompute totals and ignore damaged
+// class entries independently. Re-read before a win to see other tabs.
+export function guardianRecords(ui){
+  let raw,available=true;
+  try{raw=localStorage.getItem(GUARDIAN_KEY);}catch{available=false;}
+  let stored;
+  try{stored=JSON.parse(raw||'{}');}catch{/* Invalid JSON is an empty book. */}
+  const records={},best={};
+  for(const cls of Object.keys(CLASSES)){
+    const disk=completed(stored?.[cls]);
+    const session=ui.guardianRecords?.[cls];
+    if(disk)records[cls]={...disk,saved:true};
+    if(session && (!available || !session.saved) && (!disk || session.total<disk.total))
+      records[cls]=session;
+    if(records[cls])best[cls]=records[cls].total;
+  }
+  ui.guardianRecords=records;
+  ui.runBest=best;
+  return {records,available};
+}
+
+function recordResult(ui,run,result,roundTicks){
+  const {records,available}=guardianRecords(ui);
+  const {cls}=run,previous=records[cls];
+  const next=result==='won' && Object.hasOwn(CLASSES,cls) && completed(run.splits);
+  const improved=!!next && next.total===run.total && (!previous || next.total<previous.total);
+  // Snapshot the old benchmark before replacing it. A faster result can
+  // still have slower individual fights, and those deltas matter.
+  ui.runResult={...run,result,roundTicks,previous,improved};
+  if(!improved)return;
+  records[cls]={...next,saved:false};
+  ui.runBest[cls]=next.total;
+  if(!available)return;
+  const data={};
+  for(const [key,record] of Object.entries(records))data[key]=record.splits;
+  try{
+    localStorage.setItem(GUARDIAN_KEY,JSON.stringify(data));
+    for(const record of Object.values(records))record.saved=true;
+  }catch{/* Quota limits leave this session's records available. */}
+}
+
+// Keep the live clock quiet at tenths. Results show hundredths so a
+// difference of a single simulation tick remains visible in both times.
+export function runTime(ticks,digits=1) {
+  const unit=10**digits;
+  const stamp=digits===1?Math.floor(ticks/6):Math.round(ticks*unit/60);
+  const seconds=Math.floor(stamp/unit);
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'.'+String(stamp%unit).padStart(digits,'0');
 }
 
 export function startRun(app,cls,returnTo,gender='male') {
@@ -29,11 +87,7 @@ export function finishRound(app,scene,result){
     }
   }
   const ui=app.interface;
-  ui.runResult={...run,result,roundTicks};
-  if(result==='won'){
-    ui.runBest ||= {};
-    ui.runBest[cls]=Math.min(ui.runBest[cls]??Infinity,run.total);
-  }
+  recordResult(ui,run,result,roundTicks);
   ui.openRun=true;
   app.go(returnTo,{reopenArchive:true});
 }

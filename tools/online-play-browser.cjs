@@ -14,15 +14,15 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
   let browser;
   try{
     browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
-    const pages=[],errors=[];
+    const pages=[],errors=[],swap=process.env.SWAP_GPU==='1';
     for(const [i,cls] of ['pemburu','pesilat'].entries()){
       const ctx=await browser.newContext({viewport:{width:900,height:450},hasTouch:!!i});
       await ctx.route('**/api/multi/**',async route=>{
         const req=route.request(),u=new URL(req.url());
-        try{const response=await route.fetch({url:'http://127.0.0.1:'+api.server.address().port+u.pathname+u.search});
+        try{const response=await route.fetch({url:'http://127.0.0.1:'+api.server.address().port+u.pathname.slice(u.pathname.indexOf('/api/multi/'))+u.search});
           await route.fulfill({response});}catch{await route.abort().catch(()=>{});}
       });
-      if(i)await ctx.addInitScript(()=>{
+      if(!!i!==swap)await ctx.addInitScript(()=>{
         const get=HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext=function(k,...args){return k.startsWith('webgl')?null:get.call(this,k,...args);};
       });
@@ -41,9 +41,51 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
       await p.waitForFunction(()=>onlineQA.scene.rendererName);
     }
     for(const p of pages)await p.waitForFunction(()=>onlineQA.scene.allies.length===1);
-    assert.equal(await pages[0].evaluate(()=>onlineQA.scene.rendererName),'WebGL');
-    assert.equal(await pages[1].evaluate(()=>onlineQA.scene.rendererName),'Canvas');
+    assert.equal(await pages[0].evaluate(()=>onlineQA.scene.rendererName),swap?'Canvas':'WebGL');
+    assert.equal(await pages[1].evaluate(()=>onlineQA.scene.rendererName),swap?'WebGL':'Canvas');
     assert.equal(await pages[0].evaluate(()=>onlineQA.scene.allies[0].name),'Ratih');
+    const desktop=pages[0];
+    const alignment=()=>desktop.evaluate(()=>{
+      const r=onlineQA.canvas.getBoundingClientRect(),g=onlineQA.scene;
+      return Array.from(document.querySelectorAll('.online-skill'),(button,i)=>{
+        const b=button.getBoundingClientRect(),slot=g.skillSlotRect(i,{});
+        return Math.abs(b.left-r.left-r.width*slot.x/480)+Math.abs(b.top-r.top-r.height*slot.y/270);
+      });
+    });
+    for(const [width,height] of [[1366,768],[1024,768],[900,450]]){
+      await desktop.setViewportSize({width,height});
+      await desktop.waitForFunction(()=>Math.abs(parseFloat(onlineQA.canvas.style.width)-Math.min(innerWidth,innerHeight*480/270))<1);
+      assert.ok((await alignment()).every(v=>v<1),'Online buttons must match painted slots');
+      if(process.env.QA_OUT)await desktop.screenshot({path:join(process.env.QA_OUT,'party-'+width+'.png')});
+    }
+    await desktop.waitForFunction(()=>onlineQA.scene.partyPlates.length===2);
+    assert.ok(await desktop.evaluate(()=>{
+      const [a,b]=onlineQA.scene.partyPlates;
+      return Math.abs(a.y-b.y)>=10 || Math.abs(a.x-b.x)>=(a.w+b.w)/2;
+    }),'Both nameplates remain readable at the entrance');
+    await desktop.keyboard.press('i');
+    await desktop.waitForFunction(()=>document.activeElement.classList.contains('online-member'));
+    await desktop.keyboard.press('Enter');
+    await desktop.waitForFunction(()=>onlineQA.scene.routeStop?.target.name==='Ratih');
+    await desktop.evaluate(()=>{
+      window.testPad={index:0,mapping:'standard',connected:true,axes:[0,0,0,0],buttons:[]};
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[testPad]});
+    });
+    const pressPad=async button=>{
+      await desktop.evaluate(id=>{testPad.buttons[id]={pressed:true};},button);
+      await desktop.waitForFunction(()=>onlineQA.input.pad.mask);
+      await desktop.evaluate(()=>{testPad.buttons=[];});
+      await desktop.waitForFunction(()=>!onlineQA.input.pad.mask);
+    };
+    await pressPad(14);
+    await desktop.waitForFunction(()=>onlineQA.scene.controls.party.open && document.activeElement.classList.contains('online-member'));
+    await pressPad(0);
+    await desktop.waitForFunction(()=>!onlineQA.scene.routeStop && !onlineQA.scene.controls.party.open);
+    await pressPad(14);
+    await pressPad(1);
+    await desktop.waitForFunction(()=>!onlineQA.scene.controls.party.open);
+    await desktop.evaluate(()=>{testPad.connected=false;});
+    assert.ok(await desktop.evaluate(()=>onlineQA.scene.own.warded),'Party selection consumed the new-player ward');
     const initial=await pages[1].evaluate(()=>({...onlineQA.scene.snapshot.players.find(p=>p.name==='Bayu')}));
     await pages[0].locator('.online-map').click();
     await pages[0].waitForFunction(()=>onlineQA.scene.showMap && onlineQA.scene.chartPlan);
@@ -75,9 +117,20 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     assert.equal(await touch.locator('.touch-controls button:visible').count(),9);
     assert.equal(await touch.locator('.online-actions button:visible,.online-party-vitals:visible,.online-map:visible').count(),0);
     assert.equal(await touch.locator('.touch-controls [data-action^="skill"]:disabled').count(),4);
+    assert.equal(await touch.locator('.touch-controls [data-action=skill2] .control-caption').innerText(),'Lv 4');
     await touch.locator('.game-tools [data-label="Peta"]').tap();
     await touch.waitForFunction(()=>onlineQA.scene.showMap && document.querySelector('.touch-controls').hidden);
     await touch.locator('.game-tools [data-label="Peta"]').tap();
+    await touch.locator('.game-tools [data-label="Tas"]').tap();
+    await touch.locator('.online-party[open]').waitFor();
+    const bayuRow=touch.locator('.online-member:enabled',{hasText:'Bayu'});
+    await bayuRow.tap();
+    await touch.waitForFunction(()=>onlineQA.scene.routeStop?.target.name==='Bayu' && !onlineQA.scene.controls.party.open);
+    await touch.locator('.game-tools [data-label="Tas"]').tap();
+    await touch.waitForFunction(()=>document.querySelector('.online-member[aria-pressed=true]'));
+    if(process.env.QA_OUT)await touch.screenshot({path:join(process.env.QA_OUT,'party-route.png')});
+    await bayuRow.tap();
+    await touch.waitForFunction(()=>!onlineQA.scene.routeStop && !onlineQA.scene.controls.party.open);
     await touch.locator('.game-tools [data-label="Tas"]').tap();
     await touch.locator('.online-party[open]').waitFor();
     await touch.locator('.game-tools [data-label="Tas"]').tap();
@@ -90,10 +143,42 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     await pages[0].keyboard.press('f');
     for(const p of pages)await p.waitForFunction(()=>onlineQA.scene.depth===2 && onlineQA.scene.own.warded);
     const ratih=room.players.find(p=>p.name==='Ratih');
-    ratih.hp=0;ratih.dead=true;ratih.anim='dead';
+    // Resolve a real one-hit finish in the room, including the killer ID.
+    const foe=room.enemies[0];
+    ratih.hp=1;ratih.warded=false;ratih.dashUntil=0;
+    Object.assign(foe,{x:ratih.x+.15,y:ratih.y,wind:room.tick+1,target:ratih.id});
+    const ledger=await touch.evaluate(()=>JSON.stringify(onlineQA.data.cakra));
     await pages[1].waitForFunction(()=>onlineQA.scene.player.dead && document.querySelector('.online-actions').hidden);
     assert.equal(await pages[1].evaluate(async()=>(await import('./src/online/profile.js')).readOnlineProfile().token),'');
+    const report=touch.locator('.game-panel[data-mode=death]');
+    await report.waitFor();
+    assert.match(await report.innerText(),/Gugur oleh/);
+    assert.match(await report.innerText(),/HARDCORE/i);
+    assert.equal(await touch.evaluate(()=>JSON.stringify(onlineQA.data.cakra)),ledger);
+    assert.equal(await touch.evaluate(()=>onlineQA.character),null);
+    if(process.env.QA_OUT)await touch.screenshot({path:join(process.env.QA_OUT,'online-fallen.png')});
+    await report.getByText('Tonton grup').tap();
+    await touch.waitForFunction(()=>onlineQA.scene.watching?.name==='Bayu' && !onlineQA.scene.deathSummary);
+    await touch.locator('.online-spectator').waitFor();
+    const seq=ratih.lastSeq;
+    await touch.keyboard.press('j');await touch.keyboard.press('z');
+    await touch.waitForFunction(()=>Math.hypot(onlineQA.scene.cam.x-onlineQA.scene.watching.x,onlineQA.scene.cam.y-onlineQA.scene.watching.y)<.15);
+    assert.equal(ratih.lastSeq,seq);
+    if(process.env.QA_OUT)await touch.screenshot({path:join(process.env.QA_OUT,'watch.png')});
+    const {createPlayer}=await import('../server/world.mjs');
+    const sekar=createPlayer(room,{cls:'dukun',name:'Sekar',gender:'female'});
+    await touch.locator('.online-spectator button:enabled').nth(1).tap();
+    await touch.waitForFunction(()=>onlineQA.scene.watching?.name==='Sekar');
+    await touch.keyboard.press('ArrowLeft');
+    await touch.waitForFunction(()=>onlineQA.scene.watching?.name==='Bayu');
+    await touch.keyboard.press('ArrowRight');
+    await touch.waitForFunction(()=>onlineQA.scene.watching?.name==='Sekar');
+    sekar.left=true;
+    await touch.waitForFunction(()=>onlineQA.scene.watching?.name==='Bayu');
+    assert.equal(ratih.lastSeq,seq);
     await pages[0].locator('.online-exit').click();
+    await report.waitFor();
+    assert.equal(await report.getByText('Tonton grup').count(),0);
     await pages[0].waitForFunction(()=>onlineQA.sceneName==='title');
     assert.equal(await pages[0].locator('.online-expedition').count(),0);
     await pages[0].evaluate(async()=>{
@@ -103,8 +188,10 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     });
     await pages[0].waitForFunction(()=>onlineQA.scene.depth===2&&onlineQA.scene.own.name==='Bayu');
     assert.equal(await pages[0].evaluate(()=>onlineQA.character),null);
-    await touch.locator('.game-tools [data-label=Kraton]').tap();
-    await touch.waitForFunction(()=>onlineQA.sceneName==='title');
+    await report.getByText('Gerbang Nusantara').tap();
+    await touch.waitForFunction(()=>onlineQA.sceneName==='onlineLobby');
+    assert.equal(await touch.evaluate(()=>onlineQA.scene.profile.token),'');
+    assert.equal(await touch.evaluate(()=>JSON.stringify(onlineQA.data.cakra)),ledger);
     await touch.evaluate(async()=>{
       const {makeCharacter}=await import('./src/classes.js');
       onlineQA.character=makeCharacter('pesilat','Ratri','female');

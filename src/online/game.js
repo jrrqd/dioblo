@@ -1,3 +1,6 @@
+import { fallenReport, watchPeer, showResult, canWatch } from './afterlife.js';
+import { beginMonsterWarning, advanceMonsterWarning } from './monster-warnings.js';
+import { updateChart } from '../floor-chart.js';
 import { advanceHeroPose, warmHero } from '../hero-motion.js';
 import { Game } from '../scenes/game.js';
 import { SKILLS } from '../skills.js';
@@ -6,7 +9,7 @@ import { generateFloor } from '../dungeon.js';
 import { Enemy } from '../entities/enemy.js';
 import { Pickup } from '../entities/pickup.js';
 import { loadEnvironment, loadProps } from '../painted.js';
-import { W, H } from '../config.js';
+import { drawPartyPlates } from './party-plates.js';
 import { placeTirta } from '../tirta.js';
 import { OnlineConnection } from './client.js';
 import { OnlineControls } from './controls.js';
@@ -76,6 +79,8 @@ export class OnlineGame extends Game {
     this.hidden=()=>{if(document.hidden)this.onVisibility();};
     document.addEventListener('visibilitychange',this.hidden);
     this.accept(initial);
+    // Resume a pending local strike without replaying old effects.
+    for(const event of initial.events||[])if(event.kind==='windup')beginMonsterWarning(this,event);
     this.connection=new OnlineConnection(session,s=>this.accept(s),s=>{
       if(this.closed)return;
       if(s==='expired')forgetOnlineSession(session.token);
@@ -127,12 +132,29 @@ export class OnlineGame extends Game {
       (a,e)=>position(a,e,snap));
     if(snap || s.loot!==previous.loot)syncList(s.loot,this.drops,this.pickups,revision,snap,
       o=>new Pickup(this,{...o,item:o.base?{base:o.base,rarity:o.rarity,affixes:[]}:null}),()=>{});
-    if(snap){this.cam.x=own.x;this.cam.y=own.y;}
+    if(snap){const focus=this.watching||own;this.cam.x=focus.x;this.cam.y=focus.y;}
     for(const event of s.events||[])if(event.id>this.lastEvent) {
       this.lastEvent=event.id;
       if(event.tick>=s.tick-20)this.effect(event);
     }
     this.controls.refresh(s,own);
+    if(own.dead && !this.fallen){
+      this.fallen=fallenReport(s,own);
+      this.onVisibility();
+      showResult(this);
+    }
+    if(this.watching){
+      if(canWatch(this.watching) && this.allies.includes(this.watching))
+        this.controls.showSpectator(this.watching);
+      else if(!watchPeer(this))showResult(this);
+    }
+    if(this.deathSummary){
+      const eligible=this.allies.some(canWatch) && !this.controls.expired;
+      if(this.deathSummary.spectate!==eligible){
+        this.deathSummary.spectate=eligible;
+        this.host.interface.signature='';
+      }
+    }
   }
   effect(e) {
     const actor=e.actor===this.session.id?this.player:this.peers.get(e.actor);
@@ -176,10 +198,14 @@ export class OnlineGame extends Game {
         if(cls!=='pesilat')this.audio.play(e.kind==='cast'?'magic':cls==='pemburu'?'bow':'swing');
         break;
       }
-      case 'dash':case 'summon':case 'windup':case 'spring':
+      case 'windup':
+        if(e.target===this.session.id)beginMonsterWarning(this,e);
+        else this.combatVfx.emit('gather',e.x,e.y,{color:'#e9986f',radius:1.05,life:.4});
+        break;
+      case 'dash':case 'summon':case 'spring':
         if(e.kind==='dash' && e.actor===this.session.id)this.dashReadyAt=e.tick+20;
-        this.combatVfx.emit(e.kind==='dash'?'wake':e.kind==='windup'?'gather':'rise',e.x,e.y,
-          {color:e.kind==='windup'?'#e9986f':color,radius:1.05,life:.4});break;
+        this.combatVfx.emit(e.kind==='dash'?'wake':'rise',e.x,e.y,
+          {color,radius:1.05,life:.4});break;
       case 'kill':case 'death':this.fx.blood(point.x,point.y-5,7);break;
       case 'level':case 'pickup':case 'potion':
         if(e.actor===this.session.id){
@@ -188,6 +214,8 @@ export class OnlineGame extends Game {
         }break;
     }
   }
+  watch(step){if(!watchPeer(this,step))showResult(this);}
+  results(){showResult(this);}
   act(action) {
     if(!this.player.dead&&!this.showMap&&!this.closed&&!document.hidden)this.connection?.command(action);
   }
@@ -198,12 +226,37 @@ export class OnlineGame extends Game {
   }
   update(input) {
     if(!this.connection||this.closed)return;
-    if(input.pressed('inventory'))this.controls.party.open=!this.controls.party.open;
+    if(this.deathSummary)return;
+    if(this.watching){
+      if(input.pressed('menu')){this.results();return;}
+      if(input.pressed('left'))this.watch(-1);
+      if(input.pressed('right'))this.watch(1);
+    }else{
+      this.updateCommands(input);
+    }
+    this.updateActors(input);
+  }
+  updateCommands(input){
+    if(input.pressed('inventory') && !this.showMap){
+      this.controls.party.open=!this.controls.party.open;
+      if(this.controls.party.open && !input.gamepadActive && !input.isTouch)
+        this.controls.roster.querySelector('button:enabled')?.focus({preventScroll:true});
+    }
     if(input.pressed('map')||(this.showMap&&input.pressed('menu')))this.toggleMap();
-    else if(input.pressed('menu')){this.leave();return;}
+    else if(input.pressed('menu')){
+      if(this.controls.party.open)this.controls.party.open=false;
+      else {this.leave();return;}
+    }
+    if(this.showMap){
+      const old=this.routeStop;
+      updateChart(this,input);
+      if(this.routeStop!==old)this.controls.map.setAttribute('aria-description',this.mapDirections());
+    }
     const mv=input.moveVector(),dx=mv.x+mv.y,dy=mv.y-mv.x,len=Math.hypot(dx,dy)||1;
     let ax=dx||dy?dx/len:this.player.faceX,ay=dx||dy?dy/len:this.player.faceY;
-    if(input.mouse.inside&&!input.isTouch&&!input.gamepadActive){
+    if(input.manualAim){
+      ax=input.manualAim.x;ay=input.manualAim.y;
+    }else if(input.mouse.inside&&!input.isTouch&&!input.gamepadActive){
       const to=this.cam.unproject(input.mouse.x,input.mouse.y);
       const mx=to.tx-this.player.x,my=to.ty-this.player.y,ml=Math.hypot(mx,my);
       if(ml>.15){ax=mx/ml;ay=my/ml;}
@@ -221,17 +274,23 @@ export class OnlineGame extends Game {
     if(input.pressed('potion')||input.pressed('belt1'))this.act({potion:'obat'});
     if(input.pressed('belt2'))this.act({potion:'bai'});
     for(let i=0;i<5;i++)if(input.pressed('skill'+(i+1)))this.act({skill:i});
+  }
+  updateActors(input){
     this.player.dashCd=Math.max(0,((this.dashReadyAt||0)-this.lastTick)/20);
-    if(this.host.interface.touchLayout)this.hud.update(this,1/60);
+    this.hud.update(this,1/60);
     this.floorT+=1/60;this.combatVfx.update(1/60);this.fx.update();
     // A local confirmed step reaches 90% in four frames. Remote figures
     // continue through their longer interpolation window between packets.
     const steady=this.app.data?.settings?.reducedMotion;
-    advance(this.player,.45,steady,input.mouse.inside&&!input.isTouch&&!input.gamepadActive);
+    advance(this.player,.45,steady,!!input.manualAim || input.mouse.inside&&!input.isTouch&&!input.gamepadActive);
     for(const a of this.allies)advance(a,.27,steady);
-    for(const e of this.enemies)advance(e);
+    for(const e of this.enemies){
+      advance(e);
+      if(e.cast?.online)advanceMonsterWarning(this,e,1/60);
+    }
     for(const p of this.pickups)p.t+=1/60;
-    this.cam.x+=(this.player.x-this.cam.x)*.28;this.cam.y+=(this.player.y-this.cam.y)*.28;
+    const focus=this.watching||this.player;
+    this.cam.x+=(focus.x-this.cam.x)*.28;this.cam.y+=(focus.y-this.cam.y)*.28;
   }
   canDescend(){
     const stairs=this.floor.stairs,p=this.own;
@@ -240,33 +299,18 @@ export class OnlineGame extends Game {
   }
   toggleMap(){
     this.controls.party.open=false;
+    this.host.input.cancelSticks?.();
     this.showMap=!this.showMap;this.controls.map.setAttribute('aria-pressed',String(this.showMap));
-    this.controls.actions.hidden=this.showMap||this.player.dead;
+    this.controls.actions.hidden=this.showMap||this.player.dead||!!this.controls.expired;
+    this.controls.root.classList.toggle('show-chart',this.showMap);
+    if(this.showMap)this.controls.map.setAttribute('aria-description',this.mapDirections());
+    else this.controls.map.removeAttribute('aria-description');
     this.onVisibility();
   }
   drawCombatOverlay(ctx) {
     if(this.showMap){this.drawBigMap(ctx);return;}
-    const scale=this.cam.canvasScale||1;
-    ctx.save();ctx.font='600 7px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='bottom';
-    const point=this._scratch || (this._scratch={});
-    for(let i=-1;i<this.allies.length;i++) {
-      const actor=i<0?this.player:this.allies[i];
-      const p=this.cam.project(actor.x,actor.y,point);
-      const x=W/2+(p.x-W/2)*scale,y=H/2+(p.y-H/2-32*this.cam.zoom)*scale;
-      if(x<0||x>W||y<2||y>H)continue;
-      const name=actor===this.player?this.own.name:actor.name;
-      if(actor.plateName!==name || actor.plateWidth===undefined){
-        actor.plateName=name;
-        actor.plateWidth=Math.max(16,ctx.measureText(name).width+6);
-      }
-      const w=actor.plateWidth;
-      ctx.fillStyle='#130e0ddd';ctx.fillRect(x-w/2,y-8,w,10);
-      ctx.fillStyle=actor===this.player?'#ffda91':'#b6e0cf';ctx.fillText(name,x,y);
-      ctx.fillStyle='#6c3930';ctx.fillRect(x-w/2,y+1,w,1);
-      ctx.fillStyle=actor.dead?'#777':'#92ab78';ctx.fillRect(x-w/2,y+1,w*actor.hp/(actor.maxHp||1),1);
-    }
-    ctx.restore();
-    if(this.host.interface.touchLayout)super.drawCombatOverlay(ctx);
+    drawPartyPlates(this,ctx);
+    if(!this.fallen)super.drawCombatOverlay(ctx);
   }
   leave(){if(!this.closed)this.host.goNow('title');}
   dispose(){if(this.closed)return;this.closed=true;document.removeEventListener('visibilitychange',this.hidden);this.controls.dispose();void this.connection?.close();}

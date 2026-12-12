@@ -52,7 +52,7 @@ ROH|SPIRIT
 Darah|Health
 Lewati|Skip
 Geser sisi kiri untuk bergerak.|Drag on the left to move.
-Tahan Serang untuk menyerang.|Hold Attack to strike.
+Tahan Serang atau geser sisi kanan untuk membidik.|Hold Attack or drag on the right to aim and fire.
 Ketuk Dash untuk menghindar.|Tap Dash to evade.
 Pelajari jurus di Kitab, lalu ketuk I-V.|Learn skills at Kitab, then tap I-V.
 Ambil loot, buka Tas, lalu Pasang.|Collect loot, open Bag, then Equip.

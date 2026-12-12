@@ -106,19 +106,71 @@ function spell(ctx,draw,row,col,female){
   if(up)draw();
 }
 
+// Keep the full 120-unit vertical projection and the original foot anchor.
+// Pack horizontal art bounds instead of spending a square per pose. At the
+// same pixel budget this lets the standing figure approach native resolution.
+// Reserve the arm pass even where a weapon extends beyond the source box.
+function layout(key,boxes,reference,budget){
+  const frames=[];
+  let widest=0,tallest=0;
+  for(let row=0;row<5;row++){
+    let span=0;
+    for(let col=0;col<5;col++){
+      const i=row*5+col,scale=reference[i]/80;
+      const [,,width,,hip]=boxes[i];
+      let left=hip,right=width-hip;
+      if(key.startsWith('cast-') && col>=1 && col<=3){
+        left=Math.max(left,27*scale);
+        right=Math.max(right,(row===0 || row===4?27:55)*scale);
+      }else if(key.startsWith('battle-pemburu')){
+        if(row!==2 && col>=1 && col<=3){
+          left=Math.max(left,32*scale);
+          right=Math.max(right,52*scale);
+        }else if(row===2 && col===2)right=Math.max(right,48*scale);
+      }else if(row!==2 && col===2){
+        left=Math.max(left,12*scale);
+        right=Math.max(right,(row===0 || row===4?12:49)*scale);
+      }
+      span+=left+right;
+      tallest=Math.max(tallest,size*scale);
+      frames.push({left,right,scale});
+    }
+    widest=Math.max(widest,span);
+  }
+  // Two pixels per side for rounding and a bilinear sampling gutter.
+  const ratio=Math.min(1,Math.sqrt(budget/((widest+20)*(tallest+2)*5)));
+  const rowHeight=Math.floor((tallest+2)*ratio);
+  const shrink=Math.min(1,(rowHeight-2)/tallest,(Math.floor(budget/(rowHeight*5))-20)/widest);
+  let width=0,x=0;
+  for(let i=0;i<frames.length;i++){
+    if(i%5===0)x=0;
+    const frame=frames[i],s=frame.scale*shrink;
+    const anchor=1+Math.ceil(frame.left*shrink);
+    const sw=anchor+1+Math.ceil(frame.right*shrink);
+    const y=Math.floor(i/5)*rowHeight+Math.ceil(foot*s);
+    // Integer origin keeps unrotated body pixels aligned in the atlas.
+    frames[i]={x:x+anchor,y,s,sourceX:x,sourceY:y-foot*s,sw,sh:size*s,
+      pivotX:anchor/sw,aspect:sw/(size*s)};
+    x+=sw;width=Math.max(width,x);
+  }
+  return {frames,width,height:rowHeight*5};
+}
+
 export function attackSheet(img,key,boxes,reference,remote){
   const casting=key.startsWith('cast-dukun');
   if((!casting && !key.startsWith('battle-')) || key.startsWith('battle-dukun') ||
      typeof document==='undefined' || !img.naturalWidth)return null;
   const canvas=document.createElement('canvas');
-  const cell=remote?80:216;
-  canvas.width=canvas.height=cell*5;
+  const {frames,width,height}=layout(key,boxes,reference,(remote?400:1080)**2);
+  canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext('2d');
   if(!ctx)return null;
   ctx.imageSmoothingQuality='high';
   for(let row=0;row<5;row++)for(let col=0;col<5;col++){
-    ctx.setTransform(cell/size,0,0,cell/size,cell*(col+.5),cell*(row+foot/size));
-    ctx.save();ctx.beginPath();ctx.rect(-60,-foot,size,size);ctx.clip();
+    const {x,y,s,sourceX,sourceY,sw,sh}=frames[row*5+col];
+    ctx.save();
+    ctx.beginPath();ctx.rect(sourceX,sourceY,sw,sh);ctx.clip();
+    ctx.setTransform(s,0,0,s,x,y);
     const draw=(column=col,direction=row)=>{
       const index=direction*5+column;
       const scale=80/reference[index];
@@ -131,5 +183,5 @@ export function attackSheet(img,key,boxes,reference,remote){
     else draw();
     ctx.restore();
   }
-  return {canvas,cell,pivot:foot/size,extent:size*32/80};
+  return {canvas,frames,pivot:foot/size,extent:size*32/80};
 }

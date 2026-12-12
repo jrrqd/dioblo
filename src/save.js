@@ -108,7 +108,7 @@ export function destroyCharacter() {
 export function recordRun(run) {
   return saveUpdate((d) => {
     d.cakra.unshift({
-      cls: run.cls,
+      cls: run.cls, gender:run.gender, level:run.level, dodges:run.dodges,
       name: run.name,
       deepest: run.deepest || 0,
       kills: run.kills || 0,

@@ -30,3 +30,16 @@ const input=new Input(document.getElementById('screen'));input.pressPointer(10,'
 // Death records history and erases the live character, preserving stash.
 app.data.stash=[item];app.persist();g.lastDamageSource='Pocong';g.die();assert.equal(app.character,null);assert.equal(load().character,null);assert.equal(load().stash.length,1);assert.equal(load().cakra[0].cause,'Pocong');
 console.log('Upgrade regression tests passed: full inventory, recovery, drop, choices, save, hold attack, pointer ownership, death.');
+const {offers,upgradePreview}=await import('../src/run-upgrades.js');
+for(const cls of ['pesilat','satria','pemburu','dukun']){
+  const ch=makeCharacter(cls,'Solo');
+  for(const offer of offers(ch)){
+    ch.runUpgrades=[];
+    for(let i=0;i<3;i++){
+      const {after,before}=upgradePreview(ch,offer,true);
+      assert.notEqual(after,before);
+      ch.runUpgrades.push(offer.id);
+      assert.equal(upgradePreview(ch,offer,true).before,after);
+    }
+  }
+}

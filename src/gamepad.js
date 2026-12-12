@@ -1,10 +1,11 @@
+import { aimVector } from './precision-aim.js';
 // W3C standard layout. Menus use the same actions as keyboard or pointer input.
 const COMBAT = [
   'attack', 'dash', 'interact', 'skill5', 'skill1', 'skill2', 'skill3', 'skill4',
   'menu', 'settings', null, null, 'potion', 'belt2', 'inventory', 'map',
 ];
 const DPAD = ['up','down','left','right'];
-const BUTTON = {confirm:1, back:2, interact:4, start:1<<9, inventory:1<<14, map:1<<15};
+const BUTTON = {confirm:1, back:2, interact:4, start:1<<9, inventory:1<<14};
 
 let policyBlocked = false;
 function standardController() {
@@ -46,6 +47,7 @@ export class Controller {
     // Keep the last sampled mask. A held confirm must never choose the first
     // item in a newly opened dialog or turn into an attack after it closes.
     this.held.clear();
+    this.aim=null;
     this.move.x=this.move.y=this.move.strength=0;
   }
 
@@ -98,7 +100,9 @@ export class Controller {
 
     const x=pad.axes[0]||0, y=pad.axes[1]||0;
     const length=Math.hypot(x,y);
-    if (taps || length>.22) {
+    const rx=pad.axes[2]||0,ry=pad.axes[3]||0;
+    const aiming=Math.hypot(rx,ry)>.28;
+    if (taps || length>.22 || aiming) {
       if (!this.active) {
         app.audio?.unlock?.();
         this.active=true;
@@ -112,13 +116,16 @@ export class Controller {
     const scene=app.scene, ui=app.interface;
     const dialog=ui?.panel && !ui.panel.hidden && ui.signature;
     const hubPanel=app.sceneName==='hub' && scene.panel;
+    const party=app.sceneName==='online' && scene.controls?.party.open;
     const mode=dialog ? 'dialog:'+ui.signature.split(':')[0] :
-      hubPanel ? 'station:'+hubPanel : scene.showMap ? 'map' : app.sceneName;
+      hubPanel ? 'station:'+hubPanel : scene.showMap ? 'map' : party?'party':app.sceneName;
     if (mode!==this.mode) {
       this.mode=mode;
       this.clearFocus();
       this.selected=0;
-      this.waitForNeutral=Boolean(dialog && !taps && direction(mask,x,y));
+      // D-pad right also opens the map. Ignore that held direction until
+      // release so a single press never selects an objective by accident.
+      this.waitForNeutral=Boolean((mode==='map' || mode==='party' || (dialog && !taps)) && direction(mask,x,y));
       this.reset();
     }
     this.rumble(pad,scene,app.data.settings);
@@ -138,8 +145,15 @@ export class Controller {
       this.station(scene,input,taps,step);
       return;
     }
+    if (mode==='party') {
+      // Browsing the roster must not consume a potion or drop the ward.
+      if(taps & (BUTTON.back|BUTTON.inventory))scene.controls.party.open=false;
+      else this.dialog(scene.controls.roster,taps,step,mode);
+      return;
+    }
     if (mode==='map') {
-      if (taps & (BUTTON.back|BUTTON.map|BUTTON.confirm)) input.justPressed.add('map');
+      if(step==='left'||step==='right')input.justPressed.add(step);
+      if (taps & (BUTTON.back|BUTTON.confirm)) input.justPressed.add('map');
       return;
     }
     if (navigating) {
@@ -168,7 +182,14 @@ export class Controller {
       if (taps & (BUTTON.confirm|BUTTON.interact)) input.justPressed.add('interact');
       return;
     }
+    if(mode==='online' && scene.watching){
+      if(taps & (BUTTON.start|BUTTON.back))input.justPressed.add('menu');
+      if(taps & (1<<14))input.justPressed.add('left');
+      if(taps & (1<<15))input.justPressed.add('right');
+      return;
+    }
     if(mode==='online' && (taps & (BUTTON.start|BUTTON.back)) && scene.player?.dead)input.justPressed.add('menu');
+    this.aim=aiming?aimVector(rx,ry):null;
     if (scene.char?.pendingUpgrade || scene.player?.dead || scene.showInv) return;
     if(mode==='online' && taps&BUTTON.start){input.justPressed.add('menu');return;}
     if (taps & BUTTON.start && ui.available) {
@@ -188,7 +209,7 @@ export class Controller {
   dialog(panel,taps,step,mode) {
     const guide=mode==='dialog:bestiary';
     const layoutChanged=guide && (this.guideW!==window.innerWidth || this.guideH!==window.innerHeight);
-    if (!this.focused?.isConnected || layoutChanged || (guide && this.controls?.some(el=>!el.isConnected || el.disabled || el.tabIndex<0))) {
+    if (mode==='party' || !this.focused?.isConnected || layoutChanged || (guide && this.controls?.some(el=>!el.isConnected || el.disabled || el.tabIndex<0))) {
       const selector='button:not(:disabled), select:not(:disabled), input[type=range]:not(:disabled)';
       this.controls=Array.from(panel.querySelectorAll(guide?selector+', summary':selector));
       if(guide) {

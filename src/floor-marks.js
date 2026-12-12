@@ -11,6 +11,33 @@ vec3 floorMarks(vec3 base) {
   return mix(base,mark.rgb,mark.a);
 }`;
 
+// Bound circular melee and targeted warnings only. Unfamiliar shapes,
+// lanes and compound boss patterns always use the full painter.
+function circleBounds(scene,scale) {
+  const cam=scene.cam;
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  for(const e of scene.enemies){
+    if(!showMark(e))continue;
+    const c=e.cast,atk=e.def?.attack;
+    if(c ? !c.online : !atk || atk.type==='ranged')return null;
+    const radius=c?c.radius:atk.range+.6;
+    // Include the countdown ring, stroke, cap and one texel of filtering.
+    const half=Math.max(.72,radius)*Math.SQRT2*10*cam.zoom;
+    const p=cam.project(c?.x??e.x,c?.y??e.y);
+    left=Math.min(left,p.x-half-8);right=Math.max(right,p.x+half+8);
+    top=Math.min(top,p.y-half*.5-8);bottom=Math.max(bottom,p.y+half*.5+8);
+  }
+  if(!Number.isFinite(left))return null;
+  return {left:Math.floor(left*scale),top:Math.floor(top*scale),
+    right:Math.ceil(right*scale),bottom:Math.ceil(bottom*scale)};
+}
+
+function painter(w,h) {
+  const canvas=document.createElement('canvas');
+  canvas.width=w;canvas.height=h;
+  return canvas.getContext('2d');
+}
+
 export class FloorMarks {
   constructor(gl,program){
     this.gl=gl;
@@ -36,23 +63,45 @@ export class FloorMarks {
     const resize=this.scale!==scale;
     if(resize){
       this.scale=scale;
-      const canvas=document.createElement('canvas');
-      canvas.width=W*scale;canvas.height=H*scale;
-      this.ctx=canvas.getContext('2d');
-      this.ctx.scale(scale,scale);
+      this.full=painter(W*scale,H*scale);
+      this.full.scale(scale,scale);
+      this.patch=painter(Math.ceil(W*scale/2),Math.ceil(H*scale/2));
+      this.patch.globalCompositeOperation='copy';
+      this.previous=null;
     }
-    this.ctx.clearRect(0,0,W,H);
-    scene.drawTelegraphs(this.ctx);
+    // Upload one quarter of the texture for small moving marks. The patch
+    // must contain BOTH frames so it also erases any previous position.
+    // Pixel-aligned offsets preserve the original projection and UVs.
+    const next=circleBounds(scene,scale),old=this.previous;
+    let ctx=this.full,x=0,y=0;
+    if(old && next){
+      const {width,height}=this.patch.canvas;
+      const left=Math.min(old.left,next.left),top=Math.min(old.top,next.top);
+      if(Math.max(old.right,next.right)-left<=width &&
+         Math.max(old.bottom,next.bottom)-top<=height){
+        ctx=this.patch;
+        x=Math.max(0,Math.min(left,this.full.canvas.width-width));
+        y=Math.max(0,Math.min(top,this.full.canvas.height-height));
+      }
+    }
+    this.previous=next;
+    // Preserve even subpixel winding/rotation by keeping the painter at
+    // the full canvas origin. Copy integer pixels without resampling.
+    this.full.clearRect(0,0,W,H);
+    scene.drawTelegraphs(this.full);
+    if(ctx===this.patch)ctx.drawImage(this.full.canvas,-x,-y);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D,this.texture);
-    if(resize)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,this.ctx.canvas);
-    else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,this.ctx.canvas);
+    if(resize)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,ctx.canvas);
+    else gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,gl.RGBA,gl.UNSIGNED_BYTE,ctx.canvas);
     gl.uniform2f(this.screen,1/gl.drawingBufferWidth,1/gl.drawingBufferHeight);
     gl.activeTexture(gl.TEXTURE0);
   }
 }
 
 export function showMark(e){
-  return !e.dead && (e.state==='wind' || e.cast?.boss &&
-    (e.state==='charge' || e.state==='attack' && e.animT<12));
+  if(e.dead)return false;
+  if(e.state==='wind')return true;
+  if(e.state==='charge')return !!(e.cast?.boss || (e.cast?.width && !e.cast.hit));
+  return !!e.cast?.boss && e.state==='attack' && e.animT<12;
 }

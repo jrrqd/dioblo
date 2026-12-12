@@ -2,6 +2,9 @@
 
 import { firstWallFraction } from '../collision.js';
 
+// Shared with the forecast drawn on the floor before a volley.
+export const PROJECTILE_RADIUS=.32, HERO_CONTACT=.35;
+
 // First contact with a circular hitbox, including shots that start inside.
 export function circleContact(x, y, dx, dy, target, radius) {
   const ox = x - target.x, oy = y - target.y;
@@ -38,7 +41,7 @@ export class Projectile {
     this.pierce = !!o.pierce;
     this.homing = !!o.homing;
     this.knockback = o.knockback || 0;
-    this.radius = o.radius || 0.32;
+    this.radius = o.radius || PROJECTILE_RADIUS;
     this.hitSet = new Set();
     this.poison=o.poison||0; this.sourceName=o.sourceName;
     this.pierceCount=o.pierceCount||0; this.bounces=o.bounces||0;
@@ -83,7 +86,7 @@ export class Projectile {
       } else {
         const p = this.game.player;
         if (p && !p.dead) {
-          const hit = circleContact(this.x,this.y,dx,dy,p,this.radius+.35);
+          const hit = circleContact(this.x,this.y,dx,dy,p,this.radius+HERO_CONTACT);
           if (hit < first && this.exposed(p,dx,dy,hit)) {
             first = hit;
             target = p;

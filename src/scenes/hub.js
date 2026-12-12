@@ -1,7 +1,9 @@
 import { advanceHeroPose, warmHero } from '../hero-motion.js';
 import { getLanguage } from '../i18n.js';
 import { templeRenderer } from '../temple-renderer.js';
-import { torchAtmosphere } from '../environment.js';
+import { brazierFire } from '../environment.js';
+import { drawBiomeDetails } from '../biome-details.js';
+import { kratonAir, drawKratonYard, drawKratonGate } from '../kraton-light.js';
 // DIOBLO — Loka Kadhaton · the Kraton hub.
 //
 // The prepare phase. Not a menu with buttons: a place. The player walks the
@@ -13,11 +15,11 @@ import { torchAtmosphere } from '../environment.js';
 // leave here is an item you will not lose, and every item you carry down is
 // a gamble.
 
-import { W, H, TILE_W, TILE_H, WALL_H, RARITY_COLOR, clamp, randInt } from '../config.js';
+import { W, H, RARITY_COLOR, clamp, randInt } from '../config.js';
 import { Camera } from '../iso.js';
 import { Fx } from '../fx.js';
 import { Lighting, torchColor } from '../lighting.js';
-import { drawFloor, drawWall, drawPropAt, drawSprite, drawShadow } from '../gfx.js';
+import { drawPropAt } from '../gfx.js';
 import { moveWithSlide } from '../collision.js';
 import { drawCell, drawFootShadow, FACES, ANIM_TICKS, FRAMES } from '../art.js';
 import { CLASSES } from '../classes.js';
@@ -33,7 +35,6 @@ import { text, textLines, textWidth, panel, button, bar, vignette, wrapText, eff
 
 const FLOOR = 1;
 const WALL = 2;
-const VOID = 0;
 
 // Station nameplates. Nine pixels is the smallest size where the words
 // still separate; at eight the letters of "Pintu Jelajah" touch.
@@ -55,9 +56,7 @@ const STATIONS = [
   { id: 'kitab', art: 'kitab', x: 6.5, y: 15.5, label: 'Kitab' },
   { id: 'pintujelajah', art: 'pintujelajah', x: 18.5, y: 15.5, label: 'Pintu Jelajah' },
   { id: 'gema', art: 'gema', x: 12.5, y: 10.5, label: 'Gema' },
-  // A station must sit clear of the south wall. The wall face is 26px tall
-  // and the tile diagonally behind a station at y=18.5 covered all but the
-  // head of the figure.
+  // Keep the seated figure clear of the south cornice and gatekeeper.
   { id: 'meditasi', art: 'meditasi', x: 15.5, y: 16.5, label: 'Meditasi' },
 ];
 
@@ -89,7 +88,12 @@ export function buildHub() {
     {x:gx-.58,y:gy+.58,radius:.23}, {x:gx+.58,y:gy-.58,radius:.23},
   ];
   const stations=STATIONS.map((s,idleRow)=>({...s,idleRow,frame:0,attention:0,look:1,engaged:false}));
-  return { w, h, tiles, pillars, torches, stairs, bodies, stations };
+  // The arch shares the guard's panel. Keep it out of the attendant list
+  // so it never creates a seventh body, a greeting or a second NPC label.
+  const guard=stations.find(s=>s.id==='pintujelajah');
+  const arch={x:gx,y:gy,id:guard.id,label:guard.label};
+  return { w, h, tiles, pillars, torches, stairs, bodies, stations, arch,
+    biome:{id:'kraton',tile:'kraton'},seed:0x4b524154,entrance:{x:12,y:12} };
 }
 
 export class Hub {
@@ -106,13 +110,12 @@ export class Hub {
     this.cam = new Camera();
     this._list = [];
     this._pool = [];
-    this._range = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
     this._scratch = { x: 0, y: 0 };
     this.fx = new Fx();
     this.lighting = new Lighting();
     this.t = 0;
 
-    const spawn = this.hubFloorAt(12, 12);
+    const spawn = this.hubFloorAt(this.hub.entrance.x,this.hub.entrance.y);
     this.px = spawn.x;
     this.py = spawn.y;
     this.cam.x = this.px;
@@ -238,7 +241,13 @@ export class Hub {
       const distance=Math.hypot(dx,mouse.y-p.y+stationHeight(s,this.cam)*(s.id==='meditasi'?.27:.43));
       if(distance<14 && distance<score){nearest=s;score=distance;}
     }
-    return nearest;
+    if(nearest)return nearest;
+    // The side piers and lit opening occupy the lower part of the
+    // transparent 51px sprite. A nearby NPC always wins an overlap.
+    const arch=this.hub.arch;
+    const p=this.cam.project(arch.x,arch.y);
+    const dx=Math.abs(mouse.x-p.x),dy=p.y-mouse.y;
+    return dy>=-1 && dy<=40 && dx<=21-dy*.2 ? arch : null;
   }
 
   updateGreetings(dt) {
@@ -261,7 +270,9 @@ export class Hub {
       const d = Math.hypot(s.x - this.px, s.y - this.py);
       if (d < bestD) { bestD = d; best = s; }
     }
-    return best;
+    if(best)return best;
+    const a=this.hub.arch;
+    return Math.hypot(this.px-a.x,this.py-a.y)<bestD ? a : null;
   }
 
   openPanel(id, rng) {
@@ -346,48 +357,22 @@ export class Hub {
     const gpu = templeRenderer();
     if (gpu?.render(ctx,this.hub,this.cam,hero,this.t,this,this.hub.stations)) {
       this.rendererName = 'WebGL';
-    } else this.drawWorld(ctx);
+    } else {
+      this.rendererName='Canvas';
+      this.drawWorld(ctx,hero);
+    }
     const near=this.nearestStation();
-    if(near && !this.panel)this.drawStationLabel(ctx,this.cam.project(near.x,near.y),near);
+    kratonAir(ctx,this,near);
+    if(near && near!==this.hub.arch && !this.panel)this.drawStationLabel(ctx,this.cam.project(near.x,near.y),near);
     this.drawHud(ctx);
     if (this.panel) this.drawPanel(ctx);
     else drawTouchStick(ctx,this.app.input);
   }
 
-  // The courtyard stands on a dark stone yard. Drawn at full brightness on
-  // purpose: the ambient light map multiplies the whole scene, so a "dark"
-  // ground colour here would come out as pure black and the courtyard would
-  // float in a void.
-  drawGroundPlane(ctx) {
-    ctx.fillStyle = '#4a4234';
-    ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(122,108,84,0.55)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    // The two isometric slopes, one tile apart, so the yard reads as ground
-    // rather than as a flat wash.
-    for (let i = -H; i <= W + H; i += TILE_W) {
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + H * 0.5, H);
-    }
-    for (let i = -H; i <= W + H; i += TILE_W) {
-      ctx.moveTo(i, H);
-      ctx.lineTo(i + H * 0.5, 0);
-    }
-    ctx.stroke();
-    // A few scattered flagstones to break up the grid.
-    ctx.fillStyle = 'rgba(104,92,70,0.5)';
-    for (let i = 0; i < 34; i++) {
-      const gx = ((i * 137) % W);
-      const gy = ((i * 71) % H);
-      ctx.fillRect(gx, gy, 7, 3);
-    }
-  }
-
-  drawWorld(ctx) {
-    this.drawGroundPlane(ctx);
+  drawWorld(ctx,hero) {
+    drawKratonYard(ctx,this);
+    drawBiomeDetails(ctx,this.hub,this.cam,this.t,this.app.data.settings,hero);
     const hub = this.hub;
-    const r = this.cam.visibleRange(hub.w, hub.h, this._range);
     // Pooled, for the same reason the dungeon list is: a fresh list of
     // objects every frame made the scavenger pause the game.
     const list = this._list;
@@ -397,42 +382,29 @@ export class Hub {
     const take = () => {
       let it = pool[n];
       if (!it) {
-        it = { d: 0, kind: '', x: 0, y: 0, t: 0, p: { x: 0, y: 0 }, s: null };
+        it = { d: 0, kind: '', x: 0, y: 0, p: { x: 0, y: 0 }, s: null };
         pool[n] = it;
       }
       n++;
       return it;
     };
-    for (let y = r.minY; y <= r.maxY; y++) {
-      for (let x = r.minX; x <= r.maxX; x++) {
-        const t = hub.tiles[y * hub.w + x];
-        if (t === VOID) continue;
-        // Cull what cannot be on screen. The visible range is a generous
-        // square, but the viewport is a diamond, so most of the tiles in it
-        // were being drawn entirely off-screen.
-        const p = this.cam.project(x + 0.5, y + 0.5, this._scratch);
-        if (p.x < -TILE_W / 2 || p.x > W + TILE_W / 2) continue;
-        if (p.y < -TILE_H / 2) continue;
-        if (p.y > (t === WALL ? H + TILE_H / 2 + WALL_H : H + TILE_H / 2)) continue;
-        const it = take();
-        it.d = x + y; it.kind = 'tile'; it.x = x; it.y = y; it.t = t;
-        it.p.x = p.x; it.p.y = p.y;
-        list.push(it);
-      }
-    }
     for (const s of this.hub.stations) {
       const it = take();
       it.d = s.x + s.y + 0.03; it.kind = 'npc'; it.s = s;
       this.cam.project(s.x, s.y, it.p);
       list.push(it);
     }
-    // The gate.
-    {
-      const it = take();
-      it.d = 42.5; it.kind = 'gate';
-      this.cam.project(hub.stairs.x+.5, hub.stairs.y+.5, it.p);
+    // Sort each torch with the actors so it never paints over a nearer face.
+    for(const torch of hub.torches){
+      const it=take();
+      it.d=torch.x+torch.y+1;it.kind='torch';it.x=torch.x;it.y=torch.y;
+      this.cam.project(torch.x+.5,torch.y+.5,it.p);
       list.push(it);
     }
+    const gate=take();
+    gate.d=hub.arch.x+hub.arch.y;gate.kind='gate';
+    this.cam.project(hub.arch.x,hub.arch.y,gate.p);
+    list.push(gate);
     {
       const it = take();
       it.d = this.px + this.py + 0.05; it.kind = 'player';
@@ -441,37 +413,33 @@ export class Hub {
 
     list.sort((a, b) => a.d - b.d);
 
-    for (const it of list) {
-      if (it.kind === 'tile' && it.t === FLOOR) drawFloor(ctx, 'reruntuhan_kuil', it.x, it.y, it.p.x, it.p.y);
-    }
-    for (const it of list) {
-      if (it.kind === 'tile' && it.t === WALL) drawWall(ctx, 'reruntuhan_kuil', it.x, it.y, it.p.x, it.p.y);
-      else if (it.kind === 'npc') this.drawNpc(ctx, it.p, it.s);
-      else if (it.kind === 'gate') this.drawGate(ctx, it.p);
-      else if (it.kind === 'player') this.drawPlayer(ctx);
-    }
-
-    // Lighting: torch posts around the courtyard.
-    this.lighting.begin('#3c342a');
-    const pp = this.cam.project(this.px, this.py);
-    this.lighting.add(pp.x, pp.y - 10, 96, 'rgba(255,190,120,0.5)', 1);
-    for (const {x:tx,y:ty} of hub.torches) {
-      const tp = this.cam.project(tx + 0.5, ty + 0.5);
-      drawPropAt(ctx, 'torch', tp.x, tp.y);
-      torchAtmosphere(ctx,tp.x,tp.y-12,this.t,tx,this.app.data.settings);
-      const c = torchColor(this.t * 7 + tx);
-      this.lighting.add(tp.x, tp.y - 12, 78, c + '0.85)', 1);
-      // The flame sits in the bowl of the post. It used to float 11px above
-      // it, which read as a stray orange square.
-      const fl = 0.75 + Math.sin(this.t * 9 + tx * 1.7) * 0.25;
-      const fh = Math.max(2, Math.round(4 * fl));
-      ctx.fillStyle = c + '1)';
-      ctx.fillRect(Math.round(tp.x) - 1, Math.round(tp.y) - 12, 3, fh);
-      ctx.fillStyle = '#fff2c4';
-      ctx.fillRect(Math.round(tp.x), Math.round(tp.y) - 11, 1, 2);
+    const pp=this.cam.project(this.px,this.py,this._scratch);
+    const settings=this.app.data.settings;
+    const time=settings.reducedMotion?0:this.t;
+    this.lighting.begin('#787f8e');
+    this.lighting.add(pp.x,pp.y-10,83,'rgba(255,199,136,0.50)',1);
+    for(const it of list){
+      const p=it.p;
+      if(it.kind==='npc'){
+        this.drawNpc(ctx,p,it.s);
+        this.lighting.add(p.x,p.y-13,32,'rgba(255,205,144,0.33)',1);
+      }else if(it.kind==='torch'){
+        const seed=it.x*2.371+it.y*5.183;
+        drawPropAt(ctx,'torch',p.x,p.y);
+        brazierFire(ctx,p.x,p.y-19,time,seed,settings);
+        this.lighting.add(p.x,p.y-21,78,torchColor(time*7+seed)+'0.85)',1);
+      }else if(it.kind==='gate'){
+        // Mirror the WebGL monument fade when approaching between the
+        // pillars. Keep the player readable until the depth order flips.
+        const overlap=Math.min((29-Math.abs(p.x-pp.x))/10,(58-p.y+pp.y)/14);
+        ctx.globalAlpha=1-.78*clamp(overlap,0,1);
+        drawKratonGate(ctx,p);
+        ctx.globalAlpha=1;
+        this.lighting.add(p.x,p.y-12,53,'rgba(255,196,107,0.72)',1);
+      }else if(it.kind==='player')this.drawPlayer(ctx);
     }
     this.lighting.apply(ctx);
-    vignette(ctx, 0.5);
+    vignette(ctx, 0.25);
     this.fx.drawParticles(ctx);
   }
 
@@ -489,19 +457,6 @@ export class Hub {
     ctx.fillStyle='#f3cb7a';
     ctx.fillRect(p.x-w/2-2,top+LABEL_H-.5,w+4,.5);
     text(ctx, label, p.x, top + 1.5, '#ffe0a1', { size: LABEL_SIZE, align: 'center' });
-  }
-
-  drawGate(ctx, p) {
-    ctx.fillStyle = '#1a1611';
-    ctx.fillRect(p.x - 12, p.y - 30, 24, 30);
-    ctx.fillStyle = '#4a3a22';
-    ctx.fillRect(p.x - 11, p.y - 29, 22, 28);
-    ctx.fillStyle = '#0a0810';
-    ctx.fillRect(p.x - 8, p.y - 26, 16, 25);
-    const c = torchColor(this.t * 5);
-    ctx.fillStyle = c + '0.6)';
-    ctx.fillRect(p.x - 6, p.y - 22, 12, 16);
-    text(ctx, 'JELAJAH', p.x, p.y - 38, '#b09248', { size: 8, align: 'center' });
   }
 
   drawPlayer(ctx) {

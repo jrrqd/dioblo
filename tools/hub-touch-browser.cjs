@@ -24,6 +24,16 @@ const assert=require('node:assert/strict');
     await page.waitForFunction(()=>appTest.scene.panel==='gema');
     await page.locator('.primbon-close').tap();
     await page.waitForFunction(()=>!appTest.scene.panel && appTest.input.hubWalk);
+    // Tapping the lit opening itself should work from across the yard.
+    const arch=await page.evaluate(()=>{
+      const g=appTest.scene,a=g.hub.arch;
+      return g.cam.project(a.x,a.y);
+    });
+    const door=point(arch.x,arch.y-14);
+    await page.touchscreen.tap(door.x,door.y);
+    await page.waitForFunction(()=>appTest.scene.panel==='pintujelajah');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!appTest.scene.panel && appTest.input.hubWalk);
     const kitab=await page.evaluate(()=>{
       const g=appTest.scene;
       const station=g.hub.stations.find(s=>s.id==='kitab');
@@ -38,7 +48,16 @@ const assert=require('node:assert/strict');
     assert.equal(await page.evaluate(()=>appTest.scene.panel),null);
     await page.touchscreen.tap(npc.x,npc.y);
     await page.waitForFunction(()=>appTest.scene.panel==='kitab');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!appTest.scene.panel && appTest.input.hubWalk);
+    await page.evaluate(()=>{
+      const g=appTest.scene,a=g.hub.arch;
+      g.px=g.cam.x=a.x-.5;g.py=g.cam.y=a.y-.5;
+    });
+    await page.waitForFunction(()=>appTest.scene.nearestStation()===appTest.scene.hub.arch);
+    await page.locator('.recover-loot').tap();
+    await page.waitForFunction(()=>appTest.scene.panel==='pintujelajah');
     assert.deepEqual(errors,[]);
-    console.log('Kraton touch passed: walk, release, nearby interaction, cancelled gesture and direct left-side NPC tap.');
+    console.log('Kraton touch passed: walk, release, nearby interaction, cancelled gesture, direct left-side NPC tap and both descent arch interactions.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

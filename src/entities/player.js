@@ -29,6 +29,7 @@ export class Player {
 
     this.attackCd = 0;
     this.attackBuffer = 0;
+    this.bufferedAim = null;
     this.dashBuffer = 0;
     this.perfectWindow = 0;
     this.combo = 0;
@@ -71,6 +72,7 @@ export class Player {
   // nearest enemy. The fallback is what makes the game playable on a keyboard
   // alone.
   aimDir(input) {
+    if(input.manualAim)return input.manualAim;
     const now = performance.now();
     if (!input.gamepadActive && input.mouse.inside && now - this.game.lastMouseMove < 1500) {
       const wp = this.game.cam.unproject(input.mouse.x, input.mouse.y);
@@ -93,7 +95,15 @@ export class Player {
     if(this.heroCast)advanceHeroCast(this,dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
     // A tap just before recovery still counts. Holding retains the usual repeat cadence.
-    this.attackBuffer = input.pressed('attack') ? .105 : Math.max(0, this.attackBuffer - dt);
+    if (input.pressed('attack')) {
+      this.attackBuffer = .105;
+      // Keep a quick flick through recovery. A live drag can still steer
+      // the next shot or cancel it before the windup starts.
+      this.bufferedAim = input.aimStick?.trigger || (input.manualAim ? {vector:input.manualAim} : null);
+    } else {
+      this.attackBuffer = this.bufferedAim?.cancelled ? 0 : Math.max(0, this.attackBuffer - dt);
+      if (!this.attackBuffer) this.bufferedAim = null;
+    }
     this.dashBuffer = input.pressed('dash') ? .095 : Math.max(0, this.dashBuffer - dt);
     this.perfectWindow = Math.max(0, this.perfectWindow - dt);
     this.comboT = Math.max(0, this.comboT - dt);
@@ -166,7 +176,8 @@ export class Player {
       this.attackCd = this.primary.cd / Math.max(0.3, this.stats.atkSpeed);
       this.anim = 'attack';
       this.animT = 0;
-      const aim = this.aimDir(input);
+      const aim = input.manualAim || this.bufferedAim?.vector || this.aimDir(input);
+      this.bufferedAim = null;
       this.faceX = aim.x; this.faceY = aim.y;
       this.swingFace=aim;
       this.game.audio.hero?.(this.char,'attack');
@@ -237,7 +248,9 @@ export class Player {
     this.skillCds[skillId] = cd;
     this.skillDurations[skillId] = cd;
     this.anim='cast'; this.animT=0;
-    this.game.useSkill(this, def, rank);
+    const manual=this.game.app?.input?.manualAim;
+    if(manual){this.faceX=manual.x;this.faceY=manual.y;}
+    this.game.useSkill(this, def, rank,manual);
     this.game.audio.hero?.(this.char,'cast');
     // Immediate skills have already emitted their effect. Marked Pesilat
     // skills expose their first pending pulse with its real remaining time.
@@ -246,9 +259,14 @@ export class Player {
     return true;
   }
 
+  skillCost(def) {
+    const thrift=this.char.cls==='dukun' ? Math.min(.6,upgradeValue(this.char,'thrift')) : 0;
+    return (def.mana || 0)*(1-this.stats.manaCost/100)*(1-thrift);
+  }
+
   skillTerms(def,rank) {
     const cd = def.cd * (1 - this.stats.cdr / 100) * (1 - (rank - 1) * 0.08);
-    const cost = (def.mana || 0) * (1 - this.stats.manaCost / 100) * Math.max(0.4, 1-upgradeValue(this.char,'thrift'));
+    const cost = this.skillCost(def);
     return {cd,cost};
   }
 
@@ -258,6 +276,7 @@ export class Player {
       if (this.perfectWindow > 0) {
         this.perfectWindow = 0;
         this.game.perfectDodgeT = .62;
+        this.char.perfectDodges=(this.char.perfectDodges||0)+1;
         this.game.combatVfx.emit('ring', this.x, this.y, {radius: 1.45, color: '#96faf3', life: .42});
         this.game.audio.play('perfect');
       }
@@ -270,6 +289,7 @@ export class Player {
     const mitigation = 100 / (100 + this.stats.armor);
     const taken = Math.max(1, Math.round(amount * mitigation * (1 - this.stats.resAll / 100)));
     this.game.lastDamageSource = sourceName;
+    this.game.lastHit=taken;
     this.hp -= taken;
     this.iframes = COMBAT.invulnAfterHit;
     this.hurtT = 18;

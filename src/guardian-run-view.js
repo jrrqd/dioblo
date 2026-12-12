@@ -1,4 +1,4 @@
-import { order,runTime,startRun } from './guardian-run.js';
+import { order,runTime,startRun,guardianRecords } from './guardian-run.js';
 import { getLanguage,t } from './i18n.js';
 import { fillPracticeHeroes,practiceHero } from './practice-heroes.js';
 import { CLASSES } from './classes.js';
@@ -13,10 +13,28 @@ function node(tag,cls,text) {
   return el;
 }
 
+// The sign remains legible without the green and red ink.
+function delta(ticks,en){
+  const amount=(Math.abs(ticks)/60).toFixed(2);
+  const sign=ticks===0?'±':ticks<0?'\u2212':'+';
+  const mark=node('span','run-delta',sign+(en?amount+'s':amount.replace('.',',')+' dtk'));
+  mark.dataset.pace=ticks===0?'even':ticks<0?'ahead':'behind';
+  return mark;
+}
+
+function resultTitle(last,en){
+  if(last.result==='lost')return en?'Defeated':'Gugur';
+  if(last.result!=='won')return en?'Stopped':'Berhenti';
+  if(last.improved)return en?'New personal best':'Rekor baru';
+  if(last.previous?.total===last.total)return en?'Personal best matched':'Rekor disamai';
+  return en?'All six defeated':'Enam penjaga ditaklukkan';
+}
+
 export function openRunView(book){
   const {ui,root}=book,{app}=ui;
   if(root.hidden||app.pending)return;
   const en=getLanguage()==='en',last=ui.runResult;
+  const clock=ticks=>runTime(ticks,2).replace('.',en?'.':',');
   const view=node('section','run-book');
   root.hidden=true;
   ui.panel.append(view);
@@ -33,14 +51,17 @@ export function openRunView(book){
   back.addEventListener('click',close);
   const head=node('header','run-head');
   const title=en?'Six Guardians':'Enam Penjaga';
-  const message=last?(last.result==='won'?(en?'All six defeated':'Enam penjaga ditaklukkan'):
-    last.result==='lost'?(en?'Defeated':'Gugur'):(en?'Stopped':'Berhenti')):title;
-  const score=last?message+' · '+last.splits.length+'/6 · '+runTime(last.total):message;
-  head.append(node('h2','',score),back);
-  const rules=node('p','run-rules',en?
+  const heading=node('h2','',title);
+  const compare=node('button','run-compare');
+  const previousLabel=en?'Previous best':'Rekor lama';
+  const {records}=guardianRecords(ui);
+  head.append(heading,compare,back);
+  const rules=node('p','run-rules');
+  rules.setAttribute('role','status');
+  const instructions=en?
     'One class, six duels. Health, spirit and potions refill after each win. One defeat ends the run. Campaign saves stay untouched.':
-    'Satu kelas, enam duel. Darah, Roh, dan obat pulih tiap kemenangan. Sekali gugur, tantangan berakhir. Progres kampanye tetap aman.');
-  const grid=node('ol','run-grid');
+    'Satu kelas, enam duel. Darah, Roh, dan obat pulih tiap kemenangan. Sekali gugur, tantangan berakhir. Progres kampanye tetap aman.';
+  const grid=node('ol','run-grid'),plates=[];
   const atlas=new Image();
   atlas.fetchPriority='high';
   atlas.src=new URL('../assets/ui/six-guardians.webp',import.meta.url).href;
@@ -64,10 +85,9 @@ export function openRunView(book){
       }
       row.classList.add('illustrated');
     });
-    const done=last && last.splits.length>i;
-    const stopped=last && last.splits.length===i;
-    const label=done?'\u2713 '+runTime(last.splits[i]):stopped?(last.result==='lost'?'× ':'· ')+runTime(last.roundTicks):String(i+1).padStart(2,'0');
-    row.append(backdrop,canvas,node('span',done?'split cleared':stopped?'split stopped':'split',label),node('strong','',MONSTERS[id].name));
+    const times=node('div','run-times');
+    plates.push(times);
+    row.append(backdrop,canvas,times,node('strong','',MONSTERS[id].name));
     grid.append(row);
   }
   const footer=node('footer','run-actions');
@@ -76,13 +96,57 @@ export function openRunView(book){
   fillPracticeHeroes(picker,ui);
   picker.value=book.classes.value;
   const record=node('span','run-best');
+  const play=node('button','run-play');
+  let comparing=false;
   const update=()=>{
-    const best=ui.runBest?.[practiceHero(picker.value).cls];
-    record.textContent=best?(en?'Session best ':'Rekor sesi ')+runTime(best):
-      last?t(CLASSES[last.cls].name)+' · '+runTime(last.total):(en?'Practice':'Latihan');
+    const cls=practiceHero(picker.value).cls;
+    const hero=t(CLASSES[cls].name);
+    const best=records[cls];
+    const attempt=last?.cls===cls?last:null;
+    const prior=attempt?.previous;
+    const result=comparing?null:attempt;
+    const route=comparing?prior:best;
+    compare.hidden=!prior;
+    compare.textContent=comparing?(en?'Your run':'Hasilmu'):previousLabel;
+    compare.setAttribute('aria-pressed',String(comparing));
+    play.textContent=attempt?(en?'Try again':'Ulangi'):(en?'Start run':'Mulai tantangan');
+    const label=best?.saved?(en?'Best time':'Rekor'):(en?'Session best':'Rekor sesi');
+    record.textContent=best?label+' · '+clock(best.total):(en?'Practice':'Latihan');
+    heading.textContent=result?resultTitle(result,en)+' · '+result.splits.length+'/'+order.length+' · '+clock(result.total):
+      comparing?previousLabel+' · '+clock(prior.total):title;
+    if(comparing){
+      rules.textContent=hero+' · '+(en?'Duel times from your previous best run.':'Waktu tiap duel pada rekor sebelumnya.');
+    }else if(result && prior && result.splits.length){
+      // Compare completed duels only. A defeat in the next duel does
+      // not turn the unfinished attempt into a faster full run.
+      const count=result.splits.length;
+      const before=prior.splits.slice(0,count).reduce((a,b)=>a+b,0);
+      const current=result.splits.reduce((a,b)=>a+b,0);
+      const through=count===order.length?'':(en?'Through ':'Hingga ')+MONSTERS[order[count-1]].name+' · ';
+      rules.replaceChildren(through||hero+' · ',delta(current-before,en),
+        (en?' vs previous best ':' dari rekor lama ')+clock(before));
+    }else if(result?.improved){
+      rules.textContent=hero+' · '+(en?'First clear. Your next run will show time differences for each duel.':
+        'Kemenangan pertama. Selisih waktu tiap duel akan tampil pada percobaan berikutnya.');
+    }else if(result){
+      rules.textContent=hero+' · '+(en?'Defeat all six guardians to set a time.':'Kalahkan keenam penjaga untuk mencatat waktu.');
+    }else rules.textContent=instructions;
+    for(const [i,times] of plates.entries()){
+      const badge=node('span','split');
+      times.replaceChildren(badge);
+      const done=result && i<result.splits.length;
+      const stopped=result && i===result.splits.length;
+      badge.className=done?'split cleared':stopped?'split stopped':'split';
+      if(done){
+        badge.textContent='\u2713 '+clock(result.splits[i]);
+        if(prior)times.append(delta(result.splits[i]-prior.splits[i],en));
+      }else if(stopped)badge.textContent=(result.result==='lost'?'× ':'· ')+clock(result.roundTicks);
+      else badge.textContent=String(i+1).padStart(2,'0')+(!result && route?' · '+clock(route.splits[i]):'');
+    }
   };
-  update();picker.addEventListener('change',update);
-  const play=node('button','run-play',last?(en?'Try again':'Ulangi'):(en?'Start run':'Mulai tantangan'));
+  update();
+  picker.addEventListener('change',()=>{comparing=false;update();});
+  compare.addEventListener('click',()=>{comparing=!comparing;update();});
   play.addEventListener('click',()=>{
     ui.practiceClass=picker.value;
     const {cls,gender}=practiceHero(picker.value);
@@ -93,8 +157,9 @@ export function openRunView(book){
   view.addEventListener('keydown',e=>{
     e.stopPropagation();
     if(e.key==='Escape'){e.preventDefault();close();}
-    if(e.key==='Tab' && (e.shiftKey&&e.target===back || !e.shiftKey&&e.target===play)){
-      e.preventDefault();(e.shiftKey?play:back).focus();
+    const first=compare.hidden?back:compare;
+    if(e.key==='Tab' && (e.shiftKey&&e.target===first || !e.shiftKey&&e.target===play)){
+      e.preventDefault();(e.shiftKey?play:first).focus();
     }
   });
   play.focus({preventScroll:true});

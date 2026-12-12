@@ -1,9 +1,12 @@
 // Small ground paintings share a single atlas. All variation comes from the
 // floor seed, independent of the gameplay RNG and the order chunks are seen.
 import { FLOOR, mulberry32 } from './dungeon.js';
+import { traceJourney, recentStep, DUST, WET, LEAF, RED } from './floor-journey.js';
+import { paintInlay, GATE, SPRING, VAULT, DESCENT } from './floor-inlays.js';
+import { torchPulse } from './fire.js';
 
-const WATER=0, MOSS=1, BLOOD=2, BONES=3, RIPPLE=4;
-const WIDTH=144, HEIGHT=80, COLUMNS=8, ROWS=5;
+const WATER=0, MOSS=1, BLOOD=2, BONES=3, RIPPLE=4, TRACK=5, INLAY=6;
+const WIDTH=144, HEIGHT=80, COLUMNS=8, ROWS=7;
 const TAU=2*Math.PI;
 const plans=new WeakMap();
 let atlas;
@@ -11,6 +14,7 @@ let atlas;
 // Water, growth, abandoned remains, wet colour and foliage colour.
 // Higher rates apply at masonry edges, where damp and debris collect.
 const regions={
+  kraton:[0,0,0,'#95c6cb','#b6c688'],
   reruntuhan_kuil:[.035,.12,.017,'#8cb6be','#b2be6b'],
   makam_jeruk_purut:[.045,.11,.036,'#a7a0dd','#adab80'],
   hutan_larangan:[.064,.32,.013,'#89bc9d','#bbda58'],
@@ -122,6 +126,35 @@ function remains(c,r,index){
   spot(c,-36,4,1.4,1.8,'#362421');
   for(let i=0;i<4;i++)stroke(c,-39+i*2,7,-39+i*2,9,1,'#594331');
 }
+// A quarter-cell per material. Bake the eight directions in the horizontal
+// plane, then squash into the camera's 2:1 projection. The light rim on wet
+// stones and droplets on blood prints stay below the actor shadow pass.
+const prints=[
+  ['#463226','#bd9760','#e0b778'],
+  ['#173b49','#3f8490','#c0eef3'],
+  ['#1c2c0e','#657435','#acbd61'],
+  ['#380817','#811420','#d94437'],
+];
+function paintSteps(c,col,r){
+  for(let kind=DUST;kind<=RED;kind++){
+    const [deep,mid,glint]=prints[kind];
+    c.save();
+    c.translate(kind%2?36:-36,kind<2?-20:20);
+    c.scale(1,.5);c.rotate(col*TAU/8);
+    spot(c,5,0,13,9,deep);
+    spot(c,-13,0,6,7,deep);
+    spot(c,6,0,10,7,mid);
+    spot(c,-13,0,5,5,mid);
+    stroke(c,4,-6,12,-5,2,glint);
+    for(let i=0;i<9;i++){
+      const a=r()*TAU,d=14+r()*13;
+      const x=Math.cos(a)*d,y=Math.sin(a)*d*.8;
+      if(kind===LEAF)spot(c,x,y,5,2,i%3?mid:glint,a+.5);
+      else spot(c,x,y,1+r()*2,1+r(),i%3?mid:glint,a);
+    }
+    c.restore();
+  }
+}
 function paintAtlas(){
   const sheet=document.createElement('canvas');
   sheet.width=WIDTH*COLUMNS;sheet.height=HEIGHT*ROWS;
@@ -139,6 +172,8 @@ function paintAtlas(){
     }
     if(row===MOSS)growth(c,r);
     if(row===BONES)remains(c,r,col);
+    if(row===TRACK)paintSteps(c,col,r);
+    if(row===INLAY)paintInlay(c,col,r);
     if(row===RIPPLE){
       for(let i=0;i<2;i++){
         const t=((col+i*4)%8)/8;
@@ -152,21 +187,55 @@ function paintAtlas(){
   return sheet;
 }
 
-function buildPlan(f){
+function buildPlan(f,game){
   const [wet,green,dead,water,moss]=regions[f.biome.id];
   const colors=[water,moss,'#ffffff','#ffffff',water].map(hex=>{
     const n=parseInt(hex.slice(1),16);
     return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];
   });
-  const chunks=new Map(),r=mulberry32(f.seed^0x3ab159);
+  const chunks=new Map(),surfaces=new Uint8Array(f.tiles.length),r=mulberry32(f.seed^0x3ab159);
   const court=f.rooms?.find(room=>room.court);
   const occupied=new Set((f.props||[]).map(p=>p.y*f.w+p.x));
-  function add(x,y,row,width){
+  function add(x,y,row,width,col){
     // Preserve the central ritual seal and its damage warnings.
     if(court && (x-court.cx)**2+(y-court.cy)**2 < (court.half*.9)**2)return;
+    if(row===WATER || row===MOSS || row===BLOOD)
+      surfaces[y*f.w+x]=row===WATER?WET:row===MOSS?LEAF:RED;
     const key=(y>>3)*f.w+(x>>3);
     if(!chunks.has(key))chunks.set(key,[]);
-    chunks.get(key).push({x:x+.5,y:y+.5,row,col:Math.floor(r()*8),width,color:colors[row]});
+    const d={x:x+.5,y:y+.5,row,col:col??Math.floor(r()*8),width,color:colors[row]||white};
+    chunks.get(key).push(d);
+    return d;
+  }
+  // The Kraton has an authored plan. No random remains or dungeon debris
+  // belong between attendants. Repeat the door and spring motifs at home.
+  if(f.biome.id==='kraton'){
+    add(f.entrance.x,f.entrance.y,INLAY,72,GATE);
+    add(f.stairs.x,f.stairs.y,INLAY,44,DESCENT);
+    for(const s of f.stations){
+      if(s.id==='meditasi')add(Math.floor(s.x),Math.floor(s.y),INLAY,42,SPRING);
+      if(s.id==='lumbung')add(Math.floor(s.x),Math.floor(s.y),INLAY,38,VAULT);
+    }
+    for(const [x,y] of f.pillars){
+      for(const side of [0,1]){
+        const mx=x+1+side,my=y+2-side;
+        if(f.tiles[my*f.w+mx]===FLOOR)add(mx,my,MOSS,14+r()*6);
+      }
+    }
+    for(const t of f.torches){
+      const x=t.x+1,y=t.y+1;
+      if(f.tiles[y*f.w+x]===FLOOR && Math.abs(f.stairs.x-x)+Math.abs(f.stairs.y-y)>2 && !f.stations.some(s=>(s.x-x-.5)**2+(s.y-y-.5)**2<2)){
+        add(x,y,WATER,23).flame=t.x*2.371+t.y*5.183;
+      }
+    }
+    return {chunks,surfaces};
+  }
+  if(f.layout!=='practice'){
+    add(f.entrance.x,f.entrance.y,INLAY,66,GATE);
+    if(!court)add(f.stairs.x,f.stairs.y,INLAY,61,DESCENT);
+    const vault=f.items?.find(it=>it.chest);
+    if(vault)add(vault.x,vault.y,INLAY,49,VAULT);
+    if(game?.tirta)add(Math.floor(game.tirta.x),Math.floor(game.tirta.y),INLAY,57,SPRING);
   }
   for(let y=1;y<f.h-1;y++)for(let x=1;x<f.w-1;x++){
     const k=y*f.w+x;
@@ -180,27 +249,53 @@ function buildPlan(f){
     else if(roll<mossLimit+dead)add(x,y,r()<.42?BONES:BLOOD,23+r()*11);
   }
   for(const p of f.props||[])if(p.kind==='bones' && f.tiles[p.y*f.w+p.x]===FLOOR)add(p.x,p.y,BONES,31);
-  return chunks;
+  // On damp floors, collect runoff in front of a few real braziers.
+  // Advancing two tiles along both axes keeps reflections vertically aligned
+  // with their flame in the fixed isometric camera.
+  let count=0;
+  if(wet>=.035 && f.layout!=='practice')for(const t of f.torches||[]){
+    const x=t.x+2,y=t.y+2,k=y*f.w+x;
+    if(x>=f.w || y>=f.h || f.tiles[k]!==FLOOR || f.tiles[k-f.w-1]!==FLOOR ||
+       occupied.has(k) || surfaces[k] || (court && Math.abs(x-court.cx)<=court.half &&
+       Math.abs(y-court.cy)<=court.half))continue;
+    if(f.rooms?.some(room=>(room.cx-x)**2+(room.cy-y)**2<5))continue;
+    const pool=add(x,y,WATER,31);
+    if(pool)pool.flame=t.x*2.371+t.y*5.183;
+    if(++count===6)break;
+  }
+  return {chunks,surfaces};
 }
 
-const corners=[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]];
 // Invert the 2:1 projection, putting the quad flat on the floor below
-// character shadows. One draw per atlas using the renderer's alpha pass.
-function groundQuad(vertices,detail,row,col){
-  const {x,y,width,color}=detail;
-  for(const [u,v] of corners){
-    const across=(u-.5)*width/20,along=(v-.5)*width*HEIGHT/WIDTH/10;
-    vertices.push(x+along+across,.012,y+along-across,(col*WIDTH+1+u*(WIDTH-2))/atlas.width,
-      (row*HEIGHT+1+v*(HEIGHT-2))/atlas.height,1,color[0],color[1],color[2],-6.25);
-  }
+// character shadows. Compute the extents once, then emit both triangles in
+// the renderer's ten-float layout without creating per-corner arrays.
+function groundQuad(vertices,detail,row,col,width=detail.width,color=detail.color,opacity=1,size=1){
+  const {x,y}=detail;
+  const across=width/40,along=width*HEIGHT/WIDTH/20;
+  const u0=(col*WIDTH+1)/atlas.width,u1=((col+size)*WIDTH-1)/atlas.width;
+  const v0=(row*HEIGHT+1)/atlas.height,v1=((row+size)*HEIGHT-1)/atlas.height;
+  const r=color[0],g=color[1],b=color[2];
+  vertices.push(
+    x-along-across,.012,y-along+across,u0,v0,opacity,r,g,b,-6.25,
+    x-along+across,.012,y-along-across,u1,v0,opacity,r,g,b,-6.25,
+    x+along+across,.012,y+along-across,u1,v1,opacity,r,g,b,-6.25,
+    x-along-across,.012,y-along+across,u0,v0,opacity,r,g,b,-6.25,
+    x+along+across,.012,y+along-across,u1,v1,opacity,r,g,b,-6.25,
+    x+along-across,.012,y+along+across,u0,v1,opacity,r,g,b,-6.25
+  );
 }
+const stepLifespan=[1.1,4,1.8,6], white=[1,1,1];
+const projected={};
 function renderDetails(ctx,batches,f,cam,time,settings,hero){
   if(!regions[f.biome?.id] || !f.entrance || !f.stairs)return;
   atlas ||= paintAtlas();
-  if(!plans.has(f))plans.set(f,buildPlan(f));
-  const chunks=plans.get(f);
+  if(!plans.has(f))plans.set(f,buildPlan(f,hero?.game));
+  const {chunks,surfaces}=plans.get(f);
   const radius=Math.ceil(29/cam.zoom)+3;
   const animate=!settings.lowQuality && !settings.reducedMotion;
+  const journey=traceJourney(f,hero,time,surfaces,animate);
+  const scale=ctx?cam.canvasScale||1:1;
+  const halfX=240/scale,halfY=135/scale;
   const frame=Math.floor(time*8);
   let vertices=batches?.get(atlas);
   if(ctx){ctx.save();ctx.imageSmoothingEnabled=true;}
@@ -211,25 +306,57 @@ function renderDetails(ctx,batches,f,cam,time,settings,hero){
       for(const d of chunk){
         const dx=d.x-cam.x,dy=d.y-cam.y;
         const sx=240+(dx-dy)*10*cam.zoom+cam.shakeX,sy=135+(dx+dy)*5*cam.zoom+cam.shakeY;
-        if(sx< -36 || sx>516 || sy< -22 || sy>292)continue;
+        const w=d.width*cam.zoom,h=w*HEIGHT/WIDTH;
+        if(Math.abs(sx-240)>halfX+w*.5 || Math.abs(sy-135)>halfY+h*.5)continue;
         // A drop breaks the surface for one second, then the water settles.
         // A footfall disturbs nearby water even between ambient drips.
-        if(animate && d.row===WATER && hero?.anim==='walk' &&
-           (hero.x-d.x)**2+(hero.y-d.y)**2<.65 &&
-           (d.lastStep===undefined || frame-d.lastStep>=8))d.lastStep=frame;
-        const age=frame-d.lastStep;
-        const phase=age>=0 && age<8?age:(frame+d.col*7)%29;
-        const ripple=animate && d.row===WATER && phase<8;
+        let phase=8;
+        if(animate && d.row===WATER){
+          if(hero?.anim==='walk' && (hero.x-d.x)**2+(hero.y-d.y)**2<.65 &&
+             (d.lastStep===undefined || frame-d.lastStep>=8))d.lastStep=frame;
+          const age=frame-d.lastStep;
+          phase=age>=0 && age<8?age:(frame+d.col*7)%29;
+        }
+        const ripple=phase<8;
+        const opacity=d.row===INLAY ? (d.col===SPRING && hero?.game?.tirtaSpent ? .26 : .76) : 1;
         if(ctx){
-          const w=d.width*cam.zoom,h=w*HEIGHT/WIDTH;
+          if(opacity<1)ctx.globalAlpha=opacity;
           ctx.drawImage(atlas,d.col*WIDTH,d.row*HEIGHT,WIDTH,HEIGHT,sx-w/2,sy-h/2,w,h);
+          if(opacity<1)ctx.globalAlpha=1;
           if(ripple)ctx.drawImage(atlas,phase*WIDTH,RIPPLE*HEIGHT,WIDTH,HEIGHT,sx-w/2,sy-h/2,w,h);
         }else{
           if(!vertices){vertices=[];batches.set(atlas,vertices);}
-          groundQuad(vertices,d,d.row,d.col);
+          groundQuad(vertices,d,d.row,d.col,d.width,d.color,opacity);
           if(ripple)groundQuad(vertices,d,RIPPLE,phase);
         }
+        if(d.flame!==undefined && !settings.lowQuality){
+          const col=4+((d.col+(animate?frame:0))%4);
+          const alpha=animate ? .62*torchPulse(time,d.flame) : .62;
+          if(ctx){
+            ctx.globalAlpha=alpha;
+            ctx.drawImage(atlas,col*WIDTH,INLAY*HEIGHT,WIDTH,HEIGHT,sx-w/2,sy-h/2,w,h);
+            ctx.globalAlpha=1;
+          }else groundQuad(vertices,d,INLAY,col,d.width,white,alpha);
+        }
       }
+    }
+  }
+  if(animate)for(let n=Math.min(10,journey.count)-1;n>=0;n--){
+    const s=recentStep(journey,n);
+    const age=(time-s.at)/stepLifespan[s.material];
+    if(!s.strength || age<0 || age>=1)continue;
+    const p=cam.project(s.x,s.y,projected);
+    if(Math.abs(p.x-240)>halfX+8 || Math.abs(p.y-135)>halfY+5)continue;
+    const alpha=s.strength*(1-age*age)*(1-n*.08);
+    const col=s.dir+(s.material%2)*.5,row=TRACK+(s.material<2?0:.5);
+    const width=s.material===LEAF?9:7.2;
+    if(ctx){
+      const w=width*cam.zoom,h=w*HEIGHT/WIDTH;
+      ctx.globalAlpha=alpha;
+      ctx.drawImage(atlas,col*WIDTH,row*HEIGHT,WIDTH/2,HEIGHT/2,p.x-w/2,p.y-h/2,w,h);
+    }else{
+      if(!vertices){vertices=[];batches.set(atlas,vertices);}
+      groundQuad(vertices,s,row,col,width,white,alpha,.5);
     }
   }
   if(ctx)ctx.restore();

@@ -2,6 +2,7 @@
 // warning all read the same points, even if the hero moves during the tell.
 import { prepareBossCast } from './boss-fight.js';
 import { releaseBossCast, bossCharge } from './boss-patterns.js';
+import { drawCreatureWarning, warningRay } from './creature-warning.js';
 import { drawBossWarning } from './boss-warning.js';
 import { rand, W, clamp } from './config.js';
 import { clearLane } from './creature-tactics.js';
@@ -13,15 +14,15 @@ const styles = {
   dive:    { color:'#f59cd2', width:.53, travel:1.6 },
   blink:   { color:'#c1e5ff', radius:1.18 },
   pounce:  { color:'#ffbe75', radius:1.05 },
-  twins:   { color:'#a2e0ff', spread:.14, count:2 },
-  fan:     { color:'#ff894d', spread:.32, count:3 },
+  ranged:  { color:'#b07bd6', spread:0, count:1, speed:5.2, life:2.2, element:'poison' },
+  twins:   { color:'#a2e0ff', spread:.14, count:2, speed:5.7, element:'spirit' },
+  fan:     { color:'#ff894d', spread:.32, count:3, speed:5, element:'fire' },
   echo:    { color:'#9ce6ff', radius:4.25, inner:1.43 },
   flare:   { color:'#ff8148', radius:1.44 },
   siphon:  { color:'#ff7597', radius:1.05 },
   wither:  { color:'#bc98ff', radius:1.32 },
 };
 
-const TAU=Math.PI*2;
 export function prepareCast(e,distance,target=e.game.player,special=e.isBoss?null:creatureSpecial(e,distance)) {
   const kind=e.def.attack.type;
   const cast=e.isBoss ? prepareBossCast(e,distance) :
@@ -43,6 +44,7 @@ function prepareCreatureCast(e,distance,kind,p,special) {
   if(c.width) {
     // Sweep a body-sized corridor before drawing a charge lane. Avoid
     // corner cutting or sliding sideways through an unmarked patch.
+    c.width=Math.max(c.width,g.player.radius+e.radius+1e-5);
     const reach=distance+c.travel;
     c.length=0;
     for(let i=1;i<=Math.ceil(reach*10);i++){
@@ -52,15 +54,10 @@ function prepareCreatureCast(e,distance,kind,p,special) {
     }
     c.at=0;
   } else if(c.count) {
+    c.life??=(e.def.attack.range+1)/c.speed;
     for(let i=0;i<c.count;i++) {
       const angle=Math.atan2(c.dy,c.dx)+(i-(c.count-1)*.5)*c.spread;
-      const dx=Math.cos(angle),dy=Math.sin(angle);
-      let reach=0;
-      for(let s=.2;s<=e.def.attack.range+1;s+=.2) {
-        if(!g.floorSolid(Math.floor(e.x+dx*s),Math.floor(e.y+dy*s)))break;
-        reach=s;
-      }
-      c.rays.push({dx,dy,reach});
+      c.rays.push(warningRay(g.floor,c.x,c.y,angle,c.speed*c.life));
     }
   } else if(c.origin || kind==='echo') {
     mark(e.x,e.y);
@@ -144,13 +141,12 @@ export function releaseCast(e) {
   }
   g.audio.play(c.origin || c.kind==='pounce' || c.kind==='stone' ? 'swing':'magic');
   if(c.count) {
-    const speed=c.kind==='twins'?5.7:5;
     for(let i=0;i<c.rays.length;i++) {
       const ray=c.rays[i];
       const Shot=c.kind==='twins' && i===1 ? EchoShot : Projectile;
       g.projectiles.push(new Shot(g,{
-        x:e.x,y:e.y,dx:ray.dx,dy:ray.dy,speed,life:(e.def.attack.range+1)/speed,
-        owner:'enemy',sourceName:e.def.name,color:c.color,kind:c.kind==='fan'?'fire':'spirit',
+        x:e.x,y:e.y,dx:ray.dx,dy:ray.dy,speed:c.speed,life:c.life,
+        owner:'enemy',sourceName:e.def.name,color:c.color,kind:c.element,
         dmg:rand(e.dmgMin,e.dmgMax),
       }));
     }
@@ -184,50 +180,7 @@ export function releaseCast(e) {
   if(hit)strike(e,c);
 }
 
-// Keep target markers in floor space. Squeezing the vertical axis by half
-// lets circles, lanes and arrowheads share the same isometric transform.
 export function drawCast(ctx,cam,e,progress,scratch) {
   if(e.cast.boss)return drawBossWarning(ctx,cam,e,progress,scratch);
-  const c=e.cast,origin=cam.project(c.x,c.y,scratch);
-  const scale=cam.zoom*Math.SQRT2*10;
-  ctx.save();
-  ctx.translate(origin.x,origin.y);
-  ctx.scale(1,.5);
-  ctx.rotate(Math.PI/4);
-  ctx.strokeStyle=c.color;
-  ctx.fillStyle=c.color;
-  ctx.lineWidth=1.3;
-  if(c.width) {
-    ctx.rotate(Math.atan2(c.dy,c.dx));
-    const width=c.width*scale,length=c.length*scale;
-    ctx.globalAlpha=.13;
-    ctx.fillRect(0,-width,length,width*2);
-    ctx.globalAlpha=.92;
-    ctx.strokeRect(0,-width,length,width*2);
-    for(let i=0;i<3;i++) {
-      const x=length*(progress+i)/3;
-      ctx.beginPath();ctx.moveTo(x-3,-width*.6);ctx.lineTo(x,0);ctx.lineTo(x-3,width*.6);ctx.stroke();
-    }
-  } else if(c.count) {
-    for(const ray of c.rays) {
-      const x=ray.dx*ray.reach*scale,y=ray.dy*ray.reach*scale;
-      ctx.globalAlpha=.45;
-      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(x,y);ctx.stroke();
-      ctx.globalAlpha=.95;
-      ctx.beginPath();ctx.moveTo(x*progress,y*progress);ctx.lineTo(x*(progress-.1),y*(progress-.1));ctx.stroke();
-    }
-  } else for(const m of c.marks) {
-    const x=(m.x-c.x)*scale,y=(m.y-c.y)*scale,r=c.radius*scale;
-    ctx.beginPath();ctx.arc(x,y,r,0,TAU);
-    if(c.inner){ctx.moveTo(x+c.inner*scale,y);ctx.arc(x,y,c.inner*scale,0,TAU,true);}
-    ctx.globalAlpha=.11+.11*progress;ctx.fill();
-    ctx.globalAlpha=.92;ctx.lineWidth=1.2;ctx.stroke();
-    ctx.beginPath();ctx.arc(x,y,r,-Math.PI*.75,-Math.PI*.75+TAU*progress);
-    ctx.lineWidth=2.9;ctx.stroke();
-    if(!c.inner) {
-      const arm=r*(.28+.53*(1-progress));
-      ctx.beginPath();ctx.moveTo(x-arm,y);ctx.lineTo(x+arm,y);ctx.moveTo(x,y-arm);ctx.lineTo(x,y+arm);ctx.stroke();
-    }
-  }
-  ctx.restore();
+  drawCreatureWarning(ctx,cam,e,progress,scratch);
 }

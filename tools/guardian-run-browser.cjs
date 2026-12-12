@@ -98,7 +98,71 @@ const dir=process.env.QA_OUT;
  await page.locator('.run-play').waitFor();
  assert.equal(await page.locator('.run-actions select').inputValue(),'pemburu');
  assert.equal(await page.evaluate(()=>JSON.stringify(localStorage)),baseline);
- console.log('Six Guardians 16 layouts, touch launch, exit and campaign storage',JSON.stringify(errors));
+ // Drive the actual result boundary with fixed duel lengths. Full six-fight
+ // wins are separately exercised with live inputs by boss-playtest.mjs.
+ const finish=(lang,splits,result='won')=>page.evaluate(async({lang,splits,result})=>{
+   const {app}=await import('./src/main.js');
+   const {setLanguage}=await import('./src/i18n.js');
+   const {finishRound}=await import('./src/guardian-run.js');
+   const ui=app.interface;
+   const run={cls:'pemburu',gender:'female',splits:splits.slice(0,-1),returnTo:'title'};
+   run.total=run.splits.reduce((a,b)=>a+b,0);
+   finishRound({interface:ui,go(){}},{run,roundTicks:splits.at(-1)},result);
+   setLanguage(lang);
+   ui.practiceClass='pemburu-female';ui.signature='';app.draw();
+ },{lang,splits,result});
+ await finish('en',[600,660,720,810,900,1050]);
+ assert.equal(await page.locator('.run-best').innerText(),'Best time · 1:19.00');
+ assert.equal(await page.locator('.run-compare:visible').count(),0);
+ await page.reload();
+ const picker=page.locator('.run-actions select');
+ await picker.selectOption('pemburu');
+ assert.equal(await page.locator('.run-best').innerText(),'Rekor · 1:19,00');
+ assert.equal(await page.locator('.run-portrait .split').first().innerText(),'01 · 0:10,00');
+ const faster=[540,690,720,809,900,1050];
+ await finish('id',faster);
+ assert.match(await page.locator('.run-head h2').innerText(),/Rekor baru/);
+ assert.equal(await page.locator('.run-rules .run-delta').innerText(),'−0,52 dtk');
+ assert.equal(await page.locator('.run-portrait .run-delta').nth(3).innerText(),'−0,02 dtk');
+ await page.locator('.run-compare').tap();
+ assert.equal(await page.locator('.run-portrait .split').first().innerText(),'01 · 0:10,00');
+ await page.locator('.run-compare').tap();
+ assert.equal(await page.locator('.run-portrait .run-delta').count(),6);
+ for(const [lang,width,height] of [['id',568,320],['id',844,390],['en',568,320],['en',1366,768]]){
+   await page.setViewportSize({width,height});
+   if(lang==='en' && width===568)await finish(lang,[600,660,720,810,900,1050]);
+   await page.waitForFunction(()=>document.querySelectorAll('.run-portrait.illustrated').length===6);
+   const fits=await page.evaluate(()=>{
+     const panel=document.querySelector('.game-panel'),bounds=panel.getBoundingClientRect();
+     return [...document.querySelectorAll('.run-compare,.run-head h2,.run-back,.run-play,.run-actions select,.run-rules,.run-best,.run-portrait .split,.run-portrait .run-delta')].every(el=>{
+       const r=el.getBoundingClientRect(),row=el.closest('.run-portrait');
+       return r.left>=bounds.left && r.right<=bounds.right && r.top>=bounds.top && r.bottom<=bounds.bottom &&
+         el.scrollWidth<=el.clientWidth+1 && (!row||r.bottom<=row.querySelector('strong').getBoundingClientRect().bottom-18);
+     });
+   });
+   assert.ok(fits,lang+' result layout '+width);
+   if(dir)await page.screenshot({path:dir+'/splits-'+lang+'-'+width+'.jpg'});
+ }
+ assert.equal(await page.locator('.run-rules .run-delta').innerText(),'+0.52s');
+ await page.locator('.run-play').focus();
+ await page.keyboard.press('Tab');await page.keyboard.press('Enter');
+ assert.equal(await page.locator('.run-compare').innerText(),'Your run');
+ await page.keyboard.press('Enter');
+ await picker.selectOption('dukun');
+ assert.equal(await page.locator('.run-best').innerText(),'Practice');
+ assert.equal(await page.locator('.run-compare:visible').count(),0);
+ await picker.selectOption('pemburu');
+ assert.equal(await page.locator('.run-portrait .run-delta').count(),6);
+ await finish('en',[500,700,130],'lost');
+ assert.equal(await page.locator('.run-portrait .run-delta').count(),2);
+ assert.match(await page.locator('.run-rules').innerText(),/Through Sundel Bolong/);
+ await page.keyboard.press('Escape');
+ assert.equal(await page.locator('.run-book').count(),0);
+ assert.equal(await page.evaluate(async()=>{
+   const {GUARDIAN_KEY}=await import('./src/guardian-run.js');
+   return JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k])=>k!==GUARDIAN_KEY)));
+ }),baseline);
+ console.log('Six Guardians 16 layouts, touch launch, exit, record reload, keyboard and tap comparison, campaign storage',JSON.stringify(errors));
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

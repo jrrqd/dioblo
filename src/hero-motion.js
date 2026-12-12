@@ -89,7 +89,14 @@ function heroPage(key,retry=false,remote=false){
             page.scaleY=tile.height/img.height;
             page.img=tile;
           }
+        }else if(!remote && typeof createImageBitmap==='function'){
+          // Decoded <img> objects can be discarded and decoded again by
+          // Canvas and WebGL on a first dash/cast. Keep one immutable source
+          // in its place. Straight alpha matches the GL sprite shader.
+          try { page.img=await createImageBitmap(img,{premultiplyAlpha:'none'}); }
+          catch { /* Older browsers still have the decoded image. */ }
         }
+        img.onload=img.onerror=null;
         page.ready=true;
         resolve(true);
       } catch { fail(); }
@@ -246,9 +253,10 @@ export function heroFrame(id,state,frame,face,a) {
     }else if(set==='evade' && col===3)lean=-side*1.2;
   }
   if(page.attack){
-    const {canvas,cell,pivot,extent}=page.attack;
-    return {sheet:canvas,sourceX:col*cell,sourceY:row*cell,sw:cell,sh:cell,dw:extent*body,dh:extent*body,
-      pivot,pivotX:.5,bob,lean,mirror,motion:true,key:key+':'+index,index};
+    const {canvas,frames,pivot,extent}=page.attack;
+    const cell=frames[index],dh=extent*body;
+    return {sheet:canvas,sourceX:cell.sourceX,sourceY:cell.sourceY,sw:cell.sw,sh:cell.sh,
+      dw:dh*cell.aspect,dh,pivot,pivotX:cell.pivotX,bob,lean,mirror,motion:true,key:key+':'+index,index};
   }
   const sx=page.scaleX||1,sy=page.scaleY||1;
   return {sheet:page.img,sourceX:sourceX*sx,sourceY:sourceY*sy,sw:sw*sx,sh:sh*sy,dw:sw*scale,dh:height,pivot:1,

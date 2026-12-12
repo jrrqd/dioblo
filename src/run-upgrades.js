@@ -19,10 +19,17 @@ export const UPGRADES = {
 };
 export const COMMON = { id: 'vigor', name: 'Daya Hidup', desc: 'Pulihkan 25% HP maksimum setiap naik lantai.', value: 0.25 };
 export function offers(ch) { return [...UPGRADES[ch.cls], COMMON]; }
-export function stacks(ch, id) { return (ch.runUpgrades || []).filter(x => x === id).length; }
+export function stacks(ch, id) {
+  let count=0;
+  if(ch.runUpgrades)for(const upgrade of ch.runUpgrades)if(upgrade===id)count++;
+  return count;
+}
 export function upgradeValue(ch, id) {
-  const def = [...UPGRADES[ch.cls], COMMON].find(x => x.id === id);
-  return stacks(ch, id) * (def?.value || 0);
+  const count=stacks(ch,id);
+  if(!count)return 0;
+  if(id===COMMON.id)return count*COMMON.value;
+  for(const def of UPGRADES[ch.cls])if(def.id===id)return count*def.value;
+  return 0;
 }
 export function grantUpgrade(game, id) {
   const ch = game.char;
@@ -31,4 +38,27 @@ export function grantUpgrade(game, id) {
   ch.pendingUpgrade = false;
   game.app.persist();
   return true;
+}
+
+// Compare the resulting totals, including earlier picks in this run.
+// A percentage here is relative to the hero's equipment-adjusted base.
+export const BASE_POISON_SECONDS=2.5;
+export function upgradePreview(ch,offer,en){
+  const current=upgradeValue(ch,offer.id);
+  const format=value=>{
+    switch(offer.id){
+      case 'venom':return (BASE_POISON_SECONDS+value).toFixed(1).replace('.',en?'.':',')+' s';
+      case 'pierce':
+      case 'bounce':return '+'+value;
+      case 'vigor':return Math.round(value*100)+'% HP';
+      case 'thrift':return Math.round(Math.max(.4,1-value)*100)+'%';
+      default:return Math.round((1+value)*100)+'%';
+    }
+  };
+  const names={
+    venom:['Durasi racun','Poison duration'],pierce:['Tembus','Pierce'],bounce:['Pantulan','Bounces'],
+    vigor:['Pemulihan','Healing'],thrift:['Biaya Roh','Spirit cost'],wide:['Jangkauan','Reach'],
+    finisher:['Pukulan akhir','Finisher'],
+  };
+  return {label:names[offer.id][en?1:0],before:format(current),after:format(current+offer.value)};
 }
