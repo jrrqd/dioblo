@@ -27,7 +27,7 @@
     "test:expedition": "node tools/floor-journey-test.mjs && node tools/projectile-path-test.mjs && node tools/reward-progression-test.mjs && node tools/scenery-route-test.mjs && node tools/actor-collision-test.mjs && node tools/hub-contact-test.mjs && node tools/release-surfaces-test.mjs && node tools/terrain-journey-test.mjs && node tools/expedition-routes-test.mjs && node tools/expedition-controls-test.mjs",
     "serve:online": "node tools/serve-online.mjs",
     "test:online": "node server/test.mjs && node server/wire-test.mjs && node server/wire-wait-test.mjs && node server/quiet-test.mjs && node tools/online-transport-test.mjs",
-    "test:party": "node tools/online-play-browser.cjs && node tools/online-pointer-browser.cjs",
+    "test:party": "node tools/online-render-perf.cjs && node tools/online-play-browser.cjs && node tools/online-pointer-browser.cjs",
     "test:endurance": "node tools/party-endurance.cjs"
   }
 }

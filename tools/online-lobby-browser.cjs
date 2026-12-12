@@ -26,9 +26,25 @@ const base=process.env.BASE_URL||'http://127.0.0.1:19873/';
     await page.getByRole('button',{name:'Choose hero'}).tap();
     await scene('classSelect');
     await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(()=>testApp.scene.sel===1);
     const canvas=await page.locator('#screen').boundingBox();
     const tap=async(x,y)=>page.touchscreen.tap(canvas.x+x*canvas.width/480,canvas.y+y*canvas.height/270);
-    await tap(430,18); await tap(60,239);
+    // Two distinct taps in one simulation frame. Starting iOS name entry
+    // must see the previous change, even before a render has occurred.
+    await tap(430,18);
+    await page.waitForFunction(()=>testApp.scene.gender==='female');
+    await tap(335,18);
+    await page.waitForFunction(()=>testApp.scene.gender==='male');
+    const picked=await page.evaluate(()=>{
+      const canvas=testApp.canvas,rect=canvas.getBoundingClientRect();
+      for(const [x,y] of [[430,18],[60,239]]){
+        const init={pointerType:'touch',button:0,pointerId:42,bubbles:true,
+          clientX:rect.left+x*rect.width/480,clientY:rect.top+y*rect.height/270};
+        for(const type of ['pointerdown','pointerup'])canvas.dispatchEvent(new PointerEvent(type,init));
+      }
+      return testApp.scene.gender;
+    });
+    assert.equal(picked,'female');
     const input=page.locator('input[aria-label="Name"]');
     await input.fill('Sari Uji');await input.press('Enter');
     await tap(409,239);
@@ -45,15 +61,18 @@ const base=process.env.BASE_URL||'http://127.0.0.1:19873/';
       return [app.scene.session.id,app.scene.own.name,app.scene.own.cls,app.scene.own.gender,app.input.gameplay];
     });
     assert.deepEqual(first.slice(1),['Sari Uji','pemburu','female',true]);
-    await page.getByRole('button',{name:'Leave room'}).tap();
+    await page.getByRole('button',{name:'Leave',exact:true}).tap();
     await scene('title');
-    await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');
+    await page.waitForFunction(()=>testApp.scene.t>0);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(()=>testApp.scene.buttons[testApp.scene.sel].id==='online');
+    await page.keyboard.press('Enter');
     await scene('onlineLobby');
     await page.getByRole('button',{name:'Resume online'}).press('Enter');
     await scene('online');
     const second=await page.evaluate(async()=>(await import('./src/main.js')).app.scene.session.id);
     assert.equal(first[0],second);
-    await page.getByRole('button',{name:'Leave room'}).tap();await scene('title');
+    await page.getByRole('button',{name:'Leave',exact:true}).tap();await scene('title');
     assert.equal(await page.evaluate(()=>localStorage.getItem('dioblo.save.v1')),previous);
     // Feed a standard pad through Input.update so title and lobby use the
     // production mapping and held A cannot activate the next screen twice.

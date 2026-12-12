@@ -126,11 +126,18 @@ export class ClassSelect {
     ];
     // Open the keyboard synchronously with the gesture on iOS.
     this.onPointer=e=>{
-      if(this.confirming || this.app.pending)return;
+      if(this.confirming || this.app.pending || e.button!==0)return;
       const rect=app.canvas.getBoundingClientRect();
       const p={inside:true,x:(e.clientX-rect.left)*480/rect.width,y:(e.clientY-rect.top)*270/rect.height};
-      if(contains(p,FIELD)){this.row=2;this.footer=0;this.editName();}
-      else this.editor?.blur();
+      // The editor takes focus on pointerdown. Commit the previous
+      // portrait choice before another tap can replace the frame's click.
+      if(contains(p,FIELD)){
+        app.input.clicked=false;
+        this.row=2;this.footer=0;this.editName();
+      }else{
+        this.editor?.blur();
+        if(this.pickPortrait(p))app.input.clicked=false;
+      }
     };
     app.canvas.addEventListener('pointerdown',this.onPointer);
     this.artRevision=0;
@@ -207,6 +214,16 @@ export class ClassSelect {
     if(this.plate){this.plate.width=this.plate.height=1;this.plate=null;}
   }
 
+  pickPortrait(point) {
+    const card=CARDS.findIndex(c=>contains(point,c));
+    const gender=GENDERS.find(b=>contains(point,b));
+    if(card<0 && !gender)return false;
+    this.row=1;
+    if(gender)this.select(this.sel,gender.id);
+    else this.select(card);
+    return true;
+  }
+
   select(index,gender=this.gender) {
     if(index===this.sel && gender===this.gender)return;
     this.setSelection(ORDER[index],gender);
@@ -241,10 +258,7 @@ export class ClassSelect {
     }
     if(key('menu')){this.back();return;}
     if(input.clicked) {
-      const card=CARDS.findIndex(c=>contains(input.mouse,c));
-      const gender=GENDERS.find(b=>contains(input.mouse,b));
-      if(card>=0){this.row=1;this.select(card);}
-      if(gender){this.row=1;this.select(this.sel,gender.id);}
+      this.pickPortrait(input.mouse);
       return;
     }
     if(key('beginRun')){this.beginRun();return;}
