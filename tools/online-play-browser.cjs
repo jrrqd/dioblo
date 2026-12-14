@@ -143,6 +143,10 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     await pages[0].keyboard.press('f');
     for(const p of pages)await p.waitForFunction(()=>onlineQA.scene.depth===2 && onlineQA.scene.own.warded);
     const ratih=room.players.find(p=>p.name==='Ratih');
+    // Damage taken on floor 1 carries across descent. The entrance ward
+    // must preserve the actual value through the other player's eruption.
+    assert.ok(bayu.warded && bayu.hp>0);
+    const protectedHealth=bayu.hp;
     // Both clients must regenerate the server's vents after party descent.
     for(const page of pages)assert.deepEqual(await page.evaluate(()=>
       onlineQA.scene.hazards.map(({x,y,type,offset})=>({x,y,type,offset}))),room.hazards);
@@ -157,7 +161,9 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     for(const page of pages)await page.waitForFunction(({id,type})=>
       onlineQA.scene.snapshot.events.some(e=>e.kind==='hurt' && e.actor===type && e.target===id),
       {id:ratih.id,type:vent.type});
-    assert.equal(bayu.hp,bayu.maxHp);
+    assert.ok(bayu.warded);
+    assert.equal(bayu.hp,protectedHealth);
+    assert.ok(!room.events.some(e=>e.kind==='hurt' && e.actor===vent.type && e.target===bayu.id && e.tick>=room.tick-WARNING));
     // Release an attack against a partition between two open, empty tiles.
     const f=room.floor;
     const [id,wall]=[...f.breakables].find(([id,p])=>p.kind==='wall' &&
