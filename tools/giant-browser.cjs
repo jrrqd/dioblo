@@ -10,6 +10,14 @@ const assert=require('node:assert/strict');
     const name=gpu?'WebGL':'Canvas';
     const page=await browser.newPage({viewport:gpu?{width:1200,height:675}:{width:844,height:390},isMobile:!gpu,hasTouch:!gpu});
     const errors=[];
+    const slow=process.env.SLOW_GIANT==='1';
+    let release;
+    if(slow){
+      const gate=new Promise(resolve=>{release=resolve;});
+      await page.route(/\/kumbookarno(?:-impact|-stride)?\.webp/,async route=>{
+        await gate;await route.continue();
+      });
+    }
     page.on('pageerror',e=>errors.push(e.message));
     page.on('response',r=>{if(r.status()>=400 && r.url().includes('/assets/'))errors.push(r.url());});
     if(!gpu)await page.addInitScript(()=>{
@@ -42,7 +50,10 @@ const assert=require('node:assert/strict');
       return g.kumRoom;
     });
     assert.ok(room);
-    await page.waitForFunction(()=>art.giantPose(giant,game.floorT)?.sheet.naturalWidth);
+    await page.waitForFunction(slow=>{
+      const sheet=art.giantPose(giant,game.floorT)?.sheet;
+      return sheet?.complete && (slow?sheet.naturalWidth===256:sheet.naturalWidth>256);
+    },slow);
     assert.equal(await page.evaluate(()=>game.rendererName),name);
     const capture=async(label,n)=>{
       const result=await page.evaluate(n=>step(n),n);
@@ -62,6 +73,12 @@ const assert=require('node:assert/strict');
     assert.equal(wind,'wind');assert.equal(kind,'roll');
     const [charge]=await capture('rolling',46);
     assert.equal(charge,'charge');
+    if(slow){
+      assert.equal(await page.evaluate(()=>art.giantPose(giant,game.floorT).sheet.naturalWidth),256);
+      release();
+      await page.waitForFunction(()=>art.giantPose(giant,game.floorT)?.sheet.naturalWidth>256);
+      console.log(name,'preview roll and full sheet handoff passed');
+    }
     const [stagger]=await capture('stagger',24);
     assert.equal(stagger,'attack');
     await page.evaluate(()=>{giant.hp=giant.maxHp*.4;qa.data.settings.reducedMotion=true;qa.data.settings.lowQuality=true;});
