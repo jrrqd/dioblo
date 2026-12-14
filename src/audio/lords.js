@@ -62,8 +62,18 @@ export const lords = {
   }
 };
 
+// Ambush music shares the conductor, outside the six practice guardians.
+export const encounters={...lords,
+  kumbookarno:{
+    tempo:116,lead:'rebab',reply:'kettle',bend:.53,signal:'gong',
+    roots:[-4,-4,-1,-3,-4,-2,-1,-4],
+    melody:['0..0..3.','1.0.....','3..3..5.','1..0.1..','0..0..3.','1.0.3...','5.3..1..','0.......'],
+    drums:['B..B.bB.','B.bB..bb'],answer:[0,1,3,0,3,5,1,0]
+  }
+};
+
 export function battleScore(id,phase,step,strike,note) {
-  const part=lords[id], bar=Math.floor(step/8)%8, beat=step%8;
+  const part=encounters[id], bar=Math.floor(step/8)%8, beat=step%8;
   const root=part.roots[bar], phrase=part.melody[bar], degree=phrase[beat];
   const span=30/(part.tempo+6*(phase-1));
   const alternating=Math.floor(step/64)%2;

@@ -1,5 +1,6 @@
 // The room seed fixes the vents. The simulation clock fixes the strike, even
 // after restoring a room or joining an expedition in progress.
+import {kumPlan,insideKum} from './kumbookarno.js';
 import {isFloorAt} from './dungeon.js';
 
 export const PERIOD=120, WARNING=40, RADIUS=1.35; // ticks at 20 Hz
@@ -31,7 +32,10 @@ export function placeHazards(f){
     if(best)sites.push(best);
     if(sites.length>=(f.depth===1?1:3))break;
   }
-  return sites;
+  // Do not stack an eruption with a compulsory roll dodge. Filter only
+  // after selection so all other vents retain their positions and phases.
+  const lair=kumPlan(f);
+  return lair ? sites.filter(h=>!insideKum(lair,h)) : sites;
 }
 
 export function insideHazard(h,p){

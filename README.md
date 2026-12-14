@@ -4,6 +4,14 @@ An isometric dark-fantasy action RPG set beneath a Javanese Kraton. Choose a Sat
 
 [Play on RADR](https://radr.nxtdev.xyz/gameradr/dioblo/) · [Choose a character](https://radr.nxtdev.xyz/gameradr/dioblo/?scene=classSelect) · [About the game](docs/ABOUT.md)
 
+## Kumbookarno and hero skill trees · 14 December 2026
+
+From floor 3, an ordinary room may turn into a [sealed arena](docs/KUMBOOKARNO.md). When Kumbookarno crouches, dodge across his rolling path. When he raises both fists, get outside the circle. Strike during his recovery to deal 25% more damage. In multiplayer, allies can enter to help.
+
+Open **Pohon Jurus / Skill tree** with the HUD, **T** or **L3**. Each class has [three paths and six points](docs/SKILL-TREE.md). Finish a branch to call its class spirit. Online characters earn their points through play.
+
+The [Android project](android/README.md) packages the committed web build for landscape play. The campaign runs from local assets. Online hardcore requires the matching RADR service.
+
 ## Kraton trails · 12 December 2026
 
 Move and aim independently on touch screens and controllers. Open the map to hunt a marked enemy, find a healing spring or track a teammate. After a defeat, practise against the creature that ended your campaign or watch the survivors in an online room. [Controls, screenshots and performance checks](docs/KRATON-TRAILS.md)

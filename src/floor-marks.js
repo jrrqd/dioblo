@@ -108,6 +108,6 @@ export class FloorMarks {
 export function showMark(e){
   if(e.dead)return false;
   if(e.state==='wind')return true;
-  if(e.state==='charge')return !!(e.cast?.boss || (e.cast?.width && !e.cast.hit));
+  if(e.state==='charge')return e.type==='kumbookarno'||!!(e.cast?.boss || (e.cast?.width && !e.cast.hit));
   return !!e.cast?.boss && e.state==='attack' && e.animT<12;
 }

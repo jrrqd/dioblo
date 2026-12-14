@@ -1,3 +1,7 @@
+import { frameGiant, giantEffects, giantWarning } from '../kum-stage.js';
+import { paintGiant } from '../kum-art.js';
+import { KUM, kumPlan, kumSpawn, wakeKum, insideKum, kumWall } from '../kumbookarno.js';
+import { getLanguage } from '../i18n.js';
 import {drawBank} from '../forest-edge.js';
 import {resetEnvironment,breakScenery,advanceEnvironment} from '../environment-feedback.js';
 import {sweepScenery} from '../fractures.js';
@@ -77,6 +81,11 @@ export class Game {
     this.depth = payload.depth || this.char.floor || 1;
     this.seed = (payload.seed !== undefined ? payload.seed : (Date.now() >>> 0)) >>> 0;
 
+    const lock=!payload.online && !app.practiceId && this.char.kumLock;
+    if(lock && Number.isInteger(lock.depth) && lock.depth>=3 && Number.isInteger(lock.seed)){
+      this.depth=lock.depth;
+      this.seed=lock.seed;
+    }
     this.floor = generateFloor(this.depth, this.seed);
     this.cam = new Camera();
     this.fx = new Fx();
@@ -147,6 +156,8 @@ export class Game {
     this.hud.activeElite = null;
     this.discovery=null;
     this.bossCue=null;
+    this.kumRoom=null;
+    this.kumPlan=kumPlan(f);
     this.goldGain=null;
     this.canvasCourt=null;
     this.hazards=placeHazards(f);
@@ -168,7 +179,7 @@ export class Game {
     this.cam.bounds = {minX:0, maxX:f.w-1, minY:0, maxY:f.h-1};
 
     for (const m of f.monsters) {
-      if (!isFloorAt(f, m.x, m.y)) continue;
+      if (!isFloorAt(f, m.x, m.y) || this.kumPlan && !kumWall(this.kumPlan,m.x,m.y)) continue;
       this.enemies.push(new Enemy(this, m));
     }
     this.hunt=floorHunt(this);
@@ -190,6 +201,35 @@ export class Game {
     }
     this.floorT = 0;
     this.pelita = 0;
+    const lock=this.char.kumLock;
+    if(lock){
+      if(insideKum(this.kumPlan,lock,1) && isFloorAt(f,Math.floor(lock.x),Math.floor(lock.y))){
+        this.player.x=lock.x;this.player.y=lock.y;
+        this.kumRoom=this.kumPlan;
+        this.settleEntity(this.player);
+        this.cam.x=this.player.x;this.cam.y=this.player.y;
+        this.awakenGiant(lock);
+      }else delete this.char.kumLock;
+    }
+  }
+
+  awakenGiant(lock=null) {
+    const room=this.kumPlan,p=this.player;
+    if(!room || p.dead || !lock && !insideKum(room,p,1))return;
+    const spawn=kumSpawn(this.floor,room,[p],[...this.sceneryBodies(),...this.enemies,p,...this.allies]);
+    if(!spawn){this.kumRoom=null;return;}
+    const e=new Enemy(this,{type:KUM,x:spawn.x-.5,y:spawn.y-.5});
+    wakeKum(e,this.depth);
+    if(lock && Number.isFinite(lock.hp))e.hp=clamp(lock.hp,1,e.maxHp);
+    this.enemies.push(e);
+    this.kumRoom=room;
+    // Seal out projectiles that originated on the other side of the door.
+    for(const shot of this.projectiles)if(shot.owner==='enemy' && !insideKum(room,shot))shot.dead=true;
+    this.kumPlan=null;
+    // Resume from the trigger position with a fresh windup and checkpointed
+    // HP. Do not regenerate a different floor to escape an active seal.
+    this.char.kumLock=lock || {depth:this.depth,seed:this.seed,x:p.x,y:p.y,hp:e.hp};
+    if(!lock)this.app.persist();
   }
 
   // ── helpers ──────────────────────────────────────────────────────────────
@@ -226,7 +266,7 @@ export class Game {
   collisionBodies(ent, x=ent.x, y=ent.y) {
     const nearby = this._nearbyBodies || (this._nearbyBodies = []);
     nearby.length = 0;
-    const margin = (ent.radius ?? MOVE_R) + .4 + Math.hypot(x-ent.x,y-ent.y);
+    const margin = (ent.radius ?? MOVE_R) + (this.kumRoom ? .6 : .4) + Math.hypot(x-ent.x,y-ent.y);
     const left = Math.min(ent.x,x)-margin, right = Math.max(ent.x,x)+margin;
     const top = Math.min(ent.y,y)-margin, bottom = Math.max(ent.y,y)+margin;
     const add = body => {
@@ -242,12 +282,13 @@ export class Game {
 
   canStand(x, y, ent) {
     const radius = ent?.radius ?? MOVE_R;
-    return !blockedAt((tx,ty)=>this.solidTile(tx,ty), x,y,radius) &&
+    return !blockedAt((tx,ty)=>this.solidTile(tx,ty) ||
+      (this.kumRoom && (!ent || ent===this.player || ent.type===KUM) && kumWall(this.kumRoom,tx,ty)), x,y,radius) &&
       !bodyBlocked(ent ? this.collisionBodies(ent,x,y) : this.sceneryBodies(), ent,x,y,radius);
   }
 
   settleEntity(ent) {
-    return pushOut((x,y)=>this.solidTile(x,y), ent,ent.radius ?? MOVE_R,
+    return pushOut((x,y)=>this.solidTile(x,y) || (this.kumRoom && ent===this.player && kumWall(this.kumRoom,x,y)), ent,ent.radius ?? MOVE_R,
       [...this.sceneryBodies(), ...this.enemies, ...this.allies.filter(a=>a.radius), this.player]);
   }
 
@@ -258,7 +299,8 @@ export class Game {
   }
 
   moveEntity(ent, dx, dy, slide=true) {
-    return moveWithSlide((x,y)=>this.solidTile(x,y), ent,dx,dy,ent.radius ?? MOVE_R,
+    const lock=this.kumRoom && (ent===this.player || ent.type===KUM);
+    return moveWithSlide((x,y)=>this.solidTile(x,y) || (lock && kumWall(this.kumRoom,x,y)), ent,dx,dy,ent.radius ?? MOVE_R,
       this.collisionBodies(ent, ent.x+dx,ent.y+dy), slide);
   }
 
@@ -780,7 +822,7 @@ export class Game {
   }
 
   nextFloor() {
-    if (this.pendingFloor) return;
+    if (this.pendingFloor || this.kumRoom) return;
     this.pendingFloor = true;
     const completed = this.depth;
     if (completed >= 2 && (completed-2)%3 === 0 && this.char.runUpgrades.length < 3 && !(this.char.upgradeFloors||[]).includes(completed)) {
@@ -836,6 +878,10 @@ export class Game {
     if (input.pressed('inventory')) this.showInv = !this.showInv;
     if (input.pressed('menu')) {
       if(this.showMap){this.showMap=false;return;}
+      if(this.kumRoom){
+        this.say(getLanguage()==='en'?'Defeat Kumbookarno to break the seal':'Kalahkan Kumbookarno untuk membuka segel','#ffb072');
+        return;
+      }
       this.app.go('hub');
       return;
     }
@@ -873,6 +919,7 @@ export class Game {
     }
     if (input.pressed('belt2')) this.drink('bai');
     this.player.update(input, dt);
+    if(this.kumPlan && !this.app.pending)this.awakenGiant();
     // A strike occupies a single simulation frame, even during a long burst.
     const frame=Math.round(this.floorT*60);
     if(frame%3===0)for(const h of this.hazards){
@@ -888,6 +935,11 @@ export class Game {
     for (const e of this.enemies) {
       if (!e.dead && e.poisonT>0) { e.poisonT-=dt; e.poisonTick=(e.poisonTick||0)+dt; if(e.poisonTick>=0.5){ e.poisonTick-=0.5; e.damage(e.poisonDps*0.5,{kind:'poison'}); } }
       if (Math.abs(e.x - p.x) > ACTIVE_RANGE || Math.abs(e.y - p.y) > ACTIVE_RANGE) continue;
+      if(this.kumRoom && !e.dead && e.type!==KUM && !insideKum(this.kumRoom,e)){
+        // An outside pursuer cannot follow or fire through a sealed gate.
+        e.state=e.anim='idle';e.wind=0;e.cast=null;e.leapHeight=0;
+        continue;
+      }
       e.update(dt);
     }
     for (const pr of this.projectiles) if(!pr.dead) pr.update(dt);
@@ -1026,7 +1078,7 @@ export class Game {
   // Context action for keyboard, controller and touch. Ordinary floors and
   // defeated lords retain automatic descent. Practice cannot enter a floor.
   canDescend() {
-    return !this.practice && !this.pendingFloor && !this.player.dead && !this.showMap &&
+    return !this.kumRoom && !this.practice && !this.pendingFloor && !this.player.dead && !this.showMap &&
       !this.showInv && !this.char.pendingUpgrade && this.nearStairs(1.1) && this.engagedLord();
   }
 
@@ -1037,8 +1089,10 @@ export class Game {
     const gpu = templeRenderer();
     this.cam.zoom = gpu && !gpu.gl.isContextLost() ? 1.65 : 1;
     this.cam.canvasScale=1;
+    frameGiant(this);
     if (gpu?.render(ctx, f, this.cam, this.player, this.floorT, this)) {
       this.rendererName = 'WebGL';
+      giantEffects(ctx,this);
       drawBiomeAir(ctx,this);
       this.fx.drawParticles(ctx);
       this.combatVfx.draw(ctx,this.cam,this.app.data.settings,true);
@@ -1054,6 +1108,7 @@ export class Game {
       ctx.save();
       ctx.translate(W*.5,H*.5);ctx.scale(scale,scale);ctx.translate(-W*.5,-H*.5);
       this.drawCanvas(ctx,f);
+      giantEffects(ctx,this);
       drawBiomeAir(ctx,this);
       this.combatVfx.draw(ctx,this.cam,this.app.data.settings,false);
       drawHeroCastArt(ctx,this);
@@ -1284,7 +1339,8 @@ export class Game {
           drawTirta(ctx,it.p.x,it.p.y,this.tirtaSpent);
           break;
         case 'enemy':
-          it.e.draw(ctx, this.cam);
+          if(it.e.type==='kumbookarno')paintGiant(ctx,it.e,this.cam,this.floorT);
+          else it.e.draw(ctx, this.cam);
           break;
         case 'ally': {
           const a = it.a;
@@ -1476,6 +1532,10 @@ export class Game {
       if(!showMark(e))continue;
       const atk=e.def.attack;
       const progress=clamp(1-e.wind/(e.cast?.windup ?? atk.windup),0,1);
+      if(e.type==='kumbookarno'){
+        giantWarning(ctx,this,e,progress);
+        continue;
+      }
       if(e.cast) {
         drawCast(ctx,this.cam,e,progress,this._scratch);
         continue;

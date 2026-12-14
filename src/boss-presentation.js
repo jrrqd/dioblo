@@ -1,3 +1,4 @@
+import { KUM, KUM_DEF, kumDanger } from './kumbookarno.js';
 import { getFontScale } from './ui.js';
 import { getLanguage } from './i18n.js';
 import { RECOVERY_BONUS } from './boss-moves.js';
@@ -6,6 +7,7 @@ import { MONSTERS } from './data/monsters.js';
 
 // Epithets belong to the fictional encounters, not the folklore descriptions.
 const titles = {
+  [KUM]: ['Ruang tersegel · Tumbangkan sang raksasa','Room sealed · Slay the giant','#ffac66'],
   buto_ijo: ['Penagih Janji','Keeper of the Debt','#d5e896'],
   rangda: ['Topeng Senja','Mask of Dusk','#ffb99b'],
   sundel_bolong: ['Ratapan Tanpa Akhir','The Endless Lament','#c7dedf'],
@@ -57,7 +59,7 @@ export function bossMessage(g, boss, en=getLanguage()==='en') {
   const won=g.practiceResult==='won' && boss?.isBoss;
   if (won || (cue?.kind==='victory' && age>=0 && age<2.6)) {
     const id=won?boss.type:cue.id;
-    return {kind:'victory',id,name:MONSTERS[id].name,age:won?0:age};
+    return {kind:'victory',id,name:(id===KUM?KUM_DEF:MONSTERS[id]).name,age:won?0:age};
   }
   if (!boss?.isBoss || boss.dead || g.practiceResult==='lost') return null;
   const id=boss.type;
@@ -71,7 +73,7 @@ export function bossMessage(g, boss, en=getLanguage()==='en') {
   if ((charging || boss.state==='wind') && cast?.hint && !cast.cancelled) {
     const progress=charging ? cast.at/Math.max(.01,cast.length) :
       1-boss.wind/Math.max(.01,cast.windup ?? boss.def.attack.windup);
-    const inPath=!!(cast.zones && g.player && !cast.hit && dangerAt(cast,g.player.x,g.player.y));
+    const inPath=id===KUM ? !!g.player && kumDanger(cast,g.player.x,g.player.y) : !!(cast.zones && g.player && !cast.hit && dangerAt(cast,g.player.x,g.player.y));
     return {...base,kind:charging?'charge':'wind',title:en?cast.nameEn:cast.name,
       hint:en?cast.hintEn:cast.hint,progress:Math.max(0,Math.min(1,progress)),
       finisher:!!cast.finisher,
@@ -106,7 +108,7 @@ export function drawBoss(ctx,g,boss,trail) {
     for(const side of [-1,1]) {
       ctx.save();ctx.scale(1,side);wings(ctx,19,105,96,GOLD);ctx.restore();
     }
-    text(ctx,practice?(en?'PRACTICE WON':'LATIHAN BERHASIL'):(en?'VICTORY':'KEMENANGAN'),0,-8.5,152,7.2,GOLD);
+    text(ctx,msg.id===KUM?(en?'SEAL BROKEN':'SEGEL TERBUKA'):practice?(en?'PRACTICE WON':'LATIHAN BERHASIL'):(en?'VICTORY':'KEMENANGAN'),0,-8.5,152,7.2,GOLD);
     text(ctx,msg.name,0,5.5,180,13.4,'#fff1d5',true);
     ctx.restore();
     return true;

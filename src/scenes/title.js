@@ -51,7 +51,7 @@ export class Title {
     this.app.audio.play('click');
     switch(b.id) {
       case 'gema': void this.app.assetsLoaded; this.panel='gema'; break;
-      case 'mulai': this.app.go(this.app.character?'hub':'classSelect'); break;
+      case 'mulai': this.app.go(this.app.character?.kumLock?'game':this.app.character?'hub':'classSelect'); break;
       case 'online': this.app.go('onlineLobby'); break;
       case 'kelas': this.app.go('classSelect'); break;
       case 'kredit': this.app.go('credits'); break;

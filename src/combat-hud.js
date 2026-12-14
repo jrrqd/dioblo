@@ -218,6 +218,11 @@ export class CombatHud {
     for(const enemy of g.enemies) {
       if(enemy.dead || !(enemy.isChampion || enemy.isBoss))continue;
       const distance=(enemy.x-g.player.x)**2+(enemy.y-g.player.y)**2;
+      if(enemy.type==='kumbookarno'){
+        const r=g.kumRoom,p=g.watching||g.player;
+        if(r && p.x>=r.x && p.y>=r.y && p.x<r.x+r.w && p.y<r.y+r.h){best=enemy;break;}
+        continue;
+      }
       if(distance>120 || (enemy.state==='idle' && enemy.hp===enemy.maxHp))continue;
       const score=(enemy.isBoss?200:0)+(this.activeElite===enemy?16:0)-distance;
       if(score>bestScore){best=enemy;bestScore=score;}

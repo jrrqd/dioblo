@@ -1,3 +1,7 @@
+import {KUM,KUM_DEF,kumPlan,kumSpawn,insideKum,kumWall,wakeKum,tickKum,kumStrike} from '../src/kumbookarno.js';
+import {RECOVERY_BONUS} from '../src/boss-moves.js';
+import {learnNode,mastery} from '../src/skill-tree.js';
+import {castMastery,dashMastery} from '../src/skill-tree-combat.js';
 // The browser sends input. Position, cooldowns, damage, drops and descent are
 // resolved by this fixed-step simulation, using the same seeded dungeon as solo.
 import {randomBytes,randomInt} from 'node:crypto';
@@ -28,6 +32,9 @@ export function roomWorld(id, seed=freshSeed()){
 }
 export function installFloor(r,populate){
   r.floor=generateFloor(r.depth,r.seed);
+  const giant=!populate && r.enemies.find(e=>e.type===KUM);
+  r.kumPlan=giant ? null : kumPlan(r.floor);
+  r.kumRoom=giant && !giant.dead ? kumPlan(r.floor) : null;
   r.hazards=placeHazards(r.floor);
   prepareScenery(r.floor);
   r.broken=[];
@@ -44,6 +51,8 @@ export function installFloor(r,populate){
       hp,maxHp:hp,faceX:0,faceY:1,dead:false,anim:'idle',cd:0,wind:0,root:0,slow:0,
       boss:!!def.boss,champion:!!m.champion};
   });
+  // Keep the original eN indices for home positions after a party wipe.
+  if(r.kumPlan)r.enemies=r.enemies.filter(e=>!insideKum(r.kumPlan,e));
   r.loot=r.floor.items.map(i=>({id:freshId(),kind:'item',x:i.x+.5,y:i.y+.5,value:r.depth,name:'Pusaka',item:generateDrop(r.depth)})).filter(l=>l.item);
 }
 function shatter(r,id){
@@ -88,7 +97,7 @@ export function createPlayer(r,{cls,gender,name},now=Date.now()){
 export function resume(r,p,now){
   if((p.away || now-p.lastSeen>GRACE_MS) && !p.dead){
     if(p.sheet.floor!==r.depth){spawnAtEntrance(r,p);p.sheet.floor=r.depth;p.sheet.deepest=Math.max(p.sheet.deepest,r.depth);}
-    else pushOut(r.solid,p,p.radius,[...r.scenery,...r.players.filter(q=>!q.away),...r.enemies]);
+    else pushOut(solidFor(r,p),p,p.radius,[...r.scenery,...r.players.filter(q=>!q.away),...r.enemies]);
   }
   p.lastSeen=now;p.away=false;r.lastActive=now;
 }
@@ -101,6 +110,7 @@ export function applyInput(p,m,now){
   if(p.dx || p.dy)p.warded=false;
   const aim=Math.hypot(m.aimX,m.aimY);
   if(aim>.01){p.faceX=m.aimX/aim;p.faceY=m.aimY/aim;}
+  if(m.learn!==undefined)learnNode(p.sheet,m.learn);
   if(m.attack)p.actions.attack={x:p.faceX,y:p.faceY};
   if(m.dash)p.actions.dash=true;
   if(m.interact)p.actions.interact=true;
@@ -140,8 +150,13 @@ function contactBins(r){
   r.players.forEach(add);r.enemies.forEach(add);
   return index;
 }
-function move(r,a,dx,dy){
-  const index=r.contactIndex,margin=Math.hypot(dx,dy)+1;
+function solidFor(r,a){
+  const room=r.kumRoom;
+  if(!room || !(a.type===KUM || a.sheet && insideKum(room,a,a.radius)))return r.solid;
+  return (x,y)=>r.solid(x,y)||kumWall(room,x,y);
+}
+function move(r,a,dx,dy,slide=true){
+  const index=r.contactIndex,margin=Math.hypot(dx,dy)+(r.kumRoom?1.2:1);
   const startX=Math.floor(a.x/CELL),startY=Math.floor(a.y/CELL);
   const minX=Math.max(0,Math.floor((a.x-margin)/CELL));
   const maxX=Math.min(index.cols-1,Math.floor((a.x+margin)/CELL));
@@ -157,7 +172,7 @@ function move(r,a,dx,dy){
         Math.abs(body.y-a.y)<margin)nearby.push(body);
     }
   }
-  moveWithSlide(r.solid,a,dx,dy,a.radius,nearby);
+  moveWithSlide(solidFor(r,a),a,dx,dy,a.radius,nearby,slide);
   relocate(index,a,startY*index.cols+startX);
 }
 function relocate(index,body,old){
@@ -169,7 +184,11 @@ function relocate(index,body,old){
   if(!to.length)index.occupied.push(to);
   to.push(body);
 }
-function clear(r,a,b){return firstWallFraction(r.floor,a.x,a.y,b.x,b.y)===Infinity;}
+function clear(r,a,b){
+  if(b.type===KUM && !insideKum(r.kumRoom,a,a.radius))return false;
+  if(r.kumRoom && a.type && b.sheet && insideKum(r.kumRoom,a)!==insideKum(r.kumRoom,b))return false;
+  return firstWallFraction(r.floor,a.x,a.y,b.x,b.y)===Infinity;
+}
 function gain(r,p,xp){
   p.sheet.xp+=xp;
   while(p.sheet.xp>=xpForLevel(p.sheet.level)){
@@ -182,12 +201,16 @@ function gain(r,p,xp){
 }
 function hurtEnemy(r,e,p,amount){
   if(e.dead)return;
-  const def=MONSTERS[e.type];
+  const giant=e.type===KUM;
+  if(giant && !insideKum(r.kumRoom,p,p.radius))return;
+  const def=giant ? KUM_DEF : MONSTERS[e.type];
+  if(giant && e.recovery>0)amount*=1+RECOVERY_BONUS;
   const dmg=Math.max(1,Math.round(amount*100/(100+def.armor)));
   e.hp=Math.max(0,e.hp-dmg);
   event(r,'hit',e,{actor:p.id,target:e.id,value:dmg});
   if(e.hp>0)return;
   e.dead=true;e.anim='dead';
+  if(giant){r.kumRoom=null;e.state='dead';e.cast=null;e.wind=e.recovery=0;}
   event(r,'kill',e,{actor:p.id,target:e.id});
   p.sheet.kills++;if(e.boss)p.sheet.bosses++;
   for(const peer of r.players)if(!peer.dead && !peer.away && !peer.warded && distance(peer,e)<13)
@@ -235,6 +258,11 @@ function cast(r,p,slot){
   if(!s||p.sheet.level<(s.unlockAt??unlock[slot])||p.mana<s.mana||(p.skillsAt[id]||0)>r.tick)return;
   p.skillsAt[id]=r.tick+Math.ceil(s.cd*HZ);p.mana-=s.mana;p.actionUntil=r.tick+6;p.anim='cast';
   event(r,'cast',p,{actor:p.id,skill:id,faceX:p.faceX,faceY:p.faceY});
+  releaseSpell(r,p,id,s);
+  const echo=castMastery(p.sheet,p,r.floor,r.enemies,(e,power)=>hurtEnemy(r,e,p,power),r.kumRoom);
+  if(echo)event(r,'mastery',p,{actor:p.id,...echo});
+}
+function releaseSpell(r,p,id,s){
   const foe=targets(r,p,8,.05)[0];
   switch(id){
     case 'tahan_diri':case 'cermin_batin':p.guard=r.tick+Math.ceil(s.dur*HZ);return;
@@ -259,9 +287,9 @@ function cast(r,p,slot){
   for(const e of victims.slice(0,id==='biji_ular'||id==='gema_telapak'?1:8)){
     if(s.snare||s.root)e.root=r.tick+HZ*(s.snare||s.root);
     if(s.slow)e.slow=r.tick+HZ*3;
-    if(s.pull){const d=distance(e,p)||1;move(r,e,(p.x-e.x)/d*.8,(p.y-e.y)/d*.8);}
+    if(s.pull && e.type!==KUM){const d=distance(e,p)||1;move(r,e,(p.x-e.x)/d*.8,(p.y-e.y)/d*.8);}
     hurtEnemy(r,e,p,damage(p)*(id==='gong_langit'?3:1.65));
-    if(!e.dead && s.knockback)move(r,e,p.faceX*1.5,p.faceY*1.5);
+    if(!e.dead && e.type!==KUM && s.knockback)move(r,e,p.faceX*1.5,p.faceY*1.5);
   }
 }
 function heroTurn(r,p,now){
@@ -288,7 +316,7 @@ function heroTurn(r,p,now){
   if(actions.dash && p.dashCd<=r.tick){
     p.dashCd=r.tick+20;p.dashUntil=r.tick+4;
     const moving=fresh && (p.dx || p.dy);
-    move(r,p,(moving?p.dx:p.faceX)*1.35,(moving?p.dy:p.faceY)*1.35);event(r,'dash',p,{actor:p.id});
+    move(r,p,(moving?p.dx:p.faceX)*1.35,(moving?p.dy:p.faceY)*1.35);event(r,'dash',p,{actor:p.id,step:dashMastery(p.sheet,p.skillsAt,r.tick,HZ)});
   }
   if(fresh && (p.dx||p.dy)){
     move(r,p,p.dx*p.stats.moveSpeed*3.4/HZ,p.dy*p.stats.moveSpeed*3.4/HZ);
@@ -348,7 +376,7 @@ function heroTurn(r,p,now){
     !r.enemies.some(e=>e.boss&&!e.dead);
 }
 function disperseCamper(r,e,heroes){
-  if(e.dead || (e.x-r.floor.entrance.x-.5)**2+(e.y-r.floor.entrance.y-.5)**2>16)return;
+  if(e.dead || e.type===KUM || (e.x-r.floor.entrance.x-.5)**2+(e.y-r.floor.entrance.y-.5)**2>16)return;
   const home=r.floor.monsters?.[Number(e.id.slice(1))];
   if(!home)return;
   const dest={x:home.x+.5,y:home.y+.5};
@@ -376,10 +404,41 @@ function strikeVents(r,active){
   }
 }
 
+function awakenGiant(r,active){
+  const room=r.kumPlan;
+  if(!room || !active.some(p=>!p.warded && insideKum(room,p,1)))return;
+  const party=active.filter(p=>!p.warded && insideKum(room,p,p.radius));
+  const spawn=kumSpawn(r.floor,room,party,[...r.scenery,...r.enemies,...active]);
+  if(!spawn)return;
+  const e={id:KUM,type:KUM,...spawn,boss:true,champion:false,dead:false};
+  wakeKum(e,r.depth,party.length);
+  r.enemies.push(e);
+  r.kumRoom=room;r.kumPlan=null;
+  contactBins(r);
+}
+function giantTurn(r,e,heroes){
+  const previous=e.state;
+  tickKum(e,1/HZ,r.floor,r.kumRoom,heroes,r.scenery,
+    (dx,dy,slide)=>move(r,e,dx,dy,slide),
+    (h,c)=>{
+      if(h.dashUntil>r.tick)return;
+      const raw=kumStrike(r.depth,h.maxHp,c)*100/(100+h.stats.armor)*(1-h.stats.resAll/100);
+      hurtHero(r,h,e.id,Math.max(1,Math.round(raw)));
+    },
+    (x,y,radius)=>{
+      for(const id of sweepScenery(r.floor,{x,y},radius))shatter(r,id);
+    });
+  if(previous!=='wind' && e.state==='wind'){
+    for(const h of heroes)if(!h.dead && insideKum(r.kumRoom,h,h.radius))
+      event(r,'giantTell',e,{actor:e.id,target:h.id});
+  }
+}
 function enemyTurn(r,e,heroes){
+  if(e.type===KUM)return giantTurn(r,e,heroes);
   const def=MONSTERS[e.type];
   let p,nearestSq=100;
   for(const h of heroes){
+    if(r.kumRoom && insideKum(r.kumRoom,e)!==insideKum(r.kumRoom,h))continue;
     const d=(e.x-h.x)**2+(e.y-h.y)**2;
     if(!h.dead && d<nearestSq){p=h;nearestSq=d;}
   }
@@ -453,7 +512,10 @@ export function step(r,now=Date.now()){
   let descend=false;
   const startingLoot=r.loot,startingLootCount=r.loot.length;
   for(const p of active)if(heroTurn(r,p,now))descend=true;
-  if(descend){
+  // Resolve simultaneous entry and descent as one transaction. A runner
+  // already waiting at the stairs cannot pull a sealed party to safety.
+  if(r.kumPlan)awakenGiant(r,active);
+  if(descend && !r.kumRoom){
     r.depth++;r.seed=freshSeed();installFloor(r,true);
     for(const p of r.players)if(!p.dead){spawnAtEntrance(r,p);p.sheet.floor=r.depth;p.sheet.deepest=r.depth;p.dx=p.dy=0;}
     event(r,'floor',active[0],{value:r.depth});return;
@@ -467,10 +529,20 @@ export function step(r,now=Date.now()){
   if(active.some(p=>(p.dx||p.dy) && now-p.lastInput<400))return;
   const danger=r.enemies.some(e=>!e.dead && (e.wind || e.anim!=='idle' ||
     fighters.some(p=>!p.dead && (e.x-p.x)**2+(e.y-p.y)**2<100)));
-  if(!danger)r.quiet={
+  if(!danger && !(r.kumRoom && fighters.some(p=>insideKum(r.kumRoom,p,p.radius))))r.quiet={
     floor:r.floor,enemies:r.enemies,enemyCount:r.enemies.length,loot:r.loot,lootCount:r.loot.length,
     heroes:active.map(hero=>({hero,x:hero.x,y:hero.y,warded:hero.warded})),
   };
+}
+function enemyRow(e){
+  const {id,type,x,y,hp,maxHp,dead,anim,faceX,faceY,boss,champion}=e;
+  const row={id,type,x,y,hp,maxHp,dead,anim,faceX,faceY,boss,champion};
+  // A transport baseline must not retain a reference to the mutable cast.
+  if(type===KUM){
+    row.phase=e.phase;row.state=e.state;row.recovery=e.recovery;row.wind=e.wind;
+    row.cast=e.cast ? {...e.cast} : null;
+  }
+  return row;
 }
 export function snapshot(r,now=Date.now(),viewer){
   const visible=r.players.filter(p=>!p.away && !p.dead);
@@ -479,22 +551,26 @@ export function snapshot(r,now=Date.now(),viewer){
   if(viewer && !visible.includes(viewer))visible.push(viewer);
   return {room:r.id,depth:r.depth,seed:r.seed,tick:r.tick,stairs:r.floor.stairs,events:r.events,broken:r.broken.slice(),
     players:visible.map(p=>({id:p.id,name:p.name,cls:p.cls,gender:p.gender,x:p.x,y:p.y,faceX:p.faceX,faceY:p.faceY,
-      hp:p.hp,maxHp:p.maxHp,mana:Math.floor(p.mana),maxMana:p.maxMana,level:p.sheet.level,xp:p.sheet.xp,
+      hp:p.hp,maxHp:p.maxHp,mana:Math.floor(p.mana),maxMana:p.maxMana,level:p.sheet.level,xp:p.sheet.xp,mastery:mastery(p.sheet),
       xpNext:xpForLevel(p.sheet.level),gold:p.sheet.gold,dead:p.dead,warded:!!p.warded,online:!p.left && now-p.lastSeen<ONLINE_MS,away:p.away,springUsed:p.springDepth===r.depth,
       anim:p.anim,kills:p.sheet.kills,lastSeq:p.lastSeq,potions:p.sheet.potions,
       equipped:Object.fromEntries(Object.entries(p.sheet.equipped).filter(([,v])=>v).map(([s,v])=>[s,itemName(v)])),
       skills:CLASSES[p.cls].skills.map((id,i)=>({id,unlockAt:SKILLS[id].unlockAt??unlock[i],readyAt:p.skillsAt[id]||0,mana:SKILLS[id].mana}))})),
-    enemies:r.enemies.map(({id,type,x,y,hp,maxHp,dead,anim,faceX,faceY,boss,champion})=>({id,type,x,y,hp,maxHp,dead,anim,faceX,faceY,boss,champion})),
+    enemies:r.enemies.map(enemyRow),
     loot:r.loot.map(({id,kind,x,y,value,name,item})=>({id,kind,x,y,value,name:item?itemName(item):name,base:item?.base,rarity:item?.rarity}))};
 }
 export function packRoom(r){
   const {id,seed,depth,tick,serial,events,enemies,loot,lastActive}=r;
   const persistent=({stats,actions,...p})=>p;
-  return {id,seed,depth,tick,serial,events,enemies,loot,lastActive,broken:r.broken.slice(),players:r.players.map(persistent),parked:r.parked.map(persistent)};
+  return {id,seed,depth,tick,serial,events,enemies,loot,lastActive,ambushPending:!!r.kumPlan,broken:r.broken.slice(),players:r.players.map(persistent),parked:r.parked.map(persistent)};
 }
 export function restoreRoom(data){
   const r={...data,parked:data.parked||[]};
   installFloor(r,false);
+  // Earlier saves populated every chamber. Do not spring a new boss on a
+  // returning hero in the middle of an existing pack. The next floor rolls
+  // normally. An already active boss restores its lock from the enemy row.
+  if(!data.ambushPending)r.kumPlan=null;
   for(const id of data.broken||[])shatter(r,id);
   for(const p of [...r.players,...r.parked]){refreshed(p);p.actions={};p.dx=p.dy=0;}
   return r;

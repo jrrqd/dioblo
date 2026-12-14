@@ -758,3 +758,154 @@ html, body { touch-action:auto; }
   .cakra-page {gap:7px;padding:8px}
   .game-panel[data-mode=death] .cakra-actions button {font-size:12px}
 }
+
+/* The hero's three paths, engraved on the same bronze as the Kraton HUD. */
+.tree-seal {
+  display:block;flex:none;aspect-ratio:1;width:46px;border-radius:50%;
+  background:#15120e var(--skill-image) var(--icon-x) var(--icon-y) / var(--skill-size) no-repeat;
+  box-shadow:0 2px 5px #050403,0 0 0 1px #87603a;
+}
+.game-interface .tree-trigger {
+  display:flex;position:absolute;left:var(--hud-left);top:calc(var(--hud-top) + clamp(62px,5.25vw,76px));
+  align-items:center;gap:7px;padding:3px 10px 3px 4px;min-height:44px;line-height:1;
+  border:1px solid #87643e;border-radius:3px;text-shadow:0 2px #0b0704;
+  color:#f9dda8;background:linear-gradient(155deg,#352719de,#0d1114ed),url('./assets/ui/kraton-bronze.webp') center/225px;
+  font:600 13px Georgia,serif;box-shadow:inset 0 0 0 2px #0f1110,0 2px 6px #050302a8;
+}
+.tree-trigger .tree-seal {width:32px}
+.tree-trigger b {color:#b69566;font:600 11px Georgia,serif}
+.tree-trigger.has-points {border-color:#ebbd69;box-shadow:inset 0 0 10px #db813344,0 0 8px #b4602499}
+.tree-trigger.has-points b {color:#ffe48c;text-shadow:0 0 6px #ff833b;font-size:15px}
+.tree-trigger[data-place=hub] {top:calc(12dvh + var(--hud-top))}
+.tree-trigger[data-place=party] {top:calc(var(--hud-top) + clamp(66px,5.8vw,89px))}
+.tree-trigger[data-place=combat]:not([hidden]) ~ .tutorial-hint {margin-top:48px}
+.game-interface:has(.game-panel[data-mode=tree]) {z-index:7}
+.game-interface .game-panel[data-mode=tree] {
+  --tree-gap:clamp(12px,2vw,24px);--tier:clamp(56px,8.8vmin,76px);
+  display:grid;grid-template-columns:minmax(0,1fr) 32%;grid-template-rows:auto minmax(0,1fr) auto;
+  width:min(1020px,95vw);height:min(570px,90dvh);max-height:95dvh;
+  gap:var(--tree-gap);padding:var(--tree-gap);border:1px solid #c39659;
+  background:linear-gradient(110deg,#0c1214ef,#101113cf 55%,#120e0bec),url('./assets/ui/kraton-bronze.webp') center/395px;
+  box-shadow:0 0 0 100vmax #010606a8,inset 0 0 0 4px #120f0c,inset 0 0 0 5px #695232,inset 0 0 40px #000;
+}
+.tree-header,.tree-footer {grid-column:1/-1;display:flex;align-items:center;gap:14px}
+.tree-header {padding:0 0 10px;border-bottom:1px solid #806039}
+.game-interface .game-panel[data-mode=tree] .tree-header h2 {font:normal clamp(24px,3vw,36px)/1.1 Georgia,serif;letter-spacing:0;margin:0;white-space:nowrap}
+.tree-hero {max-width:28%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:#e0c7a1;font:18px Georgia,serif}
+.tree-purse {margin-left:auto;text-align:right;color:#ffdf96;font:600 19px Georgia,serif;white-space:nowrap}
+.tree-purse small {display:block;font:13px system-ui,sans-serif;color:#d0b999}
+.tree-lanes {display:grid;grid-template-rows:repeat(3,1fr);min-height:0;position:relative}
+.tree-lanes::before {
+  position:absolute;content:'';left:4%;top:16.66%;bottom:16.66%;width:8%;
+  border:solid #b98f54;border-width:1px 0 1px 2px;border-radius:40% 0 0 40%;
+}
+.tree-lanes::after {
+  position:absolute;content:'';left:0;top:50%;width:9%;aspect-ratio:1;
+  transform:translateY(-50%);background:url('./assets/ui/kayon-crest.webp') center/300% 100% no-repeat;
+  filter:drop-shadow(0 0 5px #d1904438);
+}
+.tree-path {
+  display:grid;align-items:center;grid-template-columns:38% repeat(3,1fr);padding-left:11%;
+}
+.tree-label {display:flex;align-items:center;position:relative;gap:11px;font:19px/1.12 Georgia,serif;color:#f3dfbe}
+.tree-path:nth-child(2) .tree-label:before {content:'';position:absolute;left:-13%;width:13%;height:1px;background:#b98f54}
+.tree-label .tree-seal {width:clamp(38px,6.8vmin,58px)}
+.tree-label span:last-child {max-width:55%}
+.tree-link {display:grid;place-items:center;position:relative}
+.tree-link:before {
+  content:'';position:absolute;left:-50%;right:50%;height:3px;
+  background:linear-gradient(#150f07,#87623a,#23170c);
+}
+.tree-link:nth-child(2):before {left:-8%}
+.tree-link.known:before {background:var(--aura);height:1px;box-shadow:0 0 6px var(--aura)}
+.game-panel[data-mode=tree] .tree-node {
+  z-index:1;border-radius:50%;padding:0;position:relative;width:var(--tier);height:var(--tier);
+  font:normal clamp(18px,3vmin,26px) Georgia,serif;color:#c3af92;border:1px solid #755a3b;
+  background:radial-gradient(ellipse,#0b0e0d99,#1b141054),url('./assets/ui/kraton-bronze.webp') 0 0/165px,#15120f;
+  text-shadow:0 1px 3px #030100;
+  box-shadow:inset 0 0 0 3px #0c0d0b,inset 0 0 0 4px #6d593d,0 2px 4px #000;
+}
+.game-panel[data-mode=tree] .tree-node[data-state=ready] {
+  color:#ffecbb;border-color:#ffcd6d;box-shadow:inset 0 0 0 3px #251808,inset 0 0 0 4px #e7b675,0 0 10px #ffba523d;
+}
+.game-panel[data-mode=tree] .tree-node[data-state=known] {
+  color:#fff9d5;border-color:var(--aura);
+  background:radial-gradient(#140d0b,transparent 110%),url('./assets/ui/kraton-bronze.webp') 0 0/165px,var(--aura);
+  background-blend-mode:normal,luminosity,normal;
+  box-shadow:inset 0 0 0 3px #110a08,inset 0 0 0 4px #ffe6ba,0 0 9px var(--aura);
+}
+.tree-link:last-child .tree-node {border-style:double;border-width:3px}
+.tree-node:after,.tree-node:before {
+  content:'';position:absolute;height:6px;width:6px;left:50%;transform:translate(-50%,-50%) rotate(45deg);
+  background:#514533;border:1px solid #ac8553;top:0;
+}
+.tree-node:after {top:100%}
+.tree-node:not([data-state=locked]):before,.tree-node:not([data-state=locked]):after {background:#ffe7a0}
+.game-panel[data-mode=tree] .tree-node[aria-pressed=true] {outline:1px solid var(--aura);outline-offset:5px;color:var(--aura)}
+.game-panel[data-mode=tree] .tree-node:focus-visible {outline:2px solid #fff1c2;outline-offset:4px}
+.tree-detail {
+  display:flex;position:relative;isolation:isolate;overflow:hidden;flex-direction:column;justify-content:flex-end;
+  padding:16px;border:1px solid #967549;box-shadow:inset 0 0 0 2px #0c0907;background:#080a0b;
+}
+.tree-portrait {position:absolute;inset:0;z-index:-1;background-size:200% auto;background-repeat:no-repeat}
+.tree-portrait::after {content:'';position:absolute;inset:0;background:linear-gradient(#0709080d,#090a0b44 29%,#090a0bef 62%,#060708 90%)}
+.tree-portrait.mastered {opacity:1;background-color:#141210;background-blend-mode:multiply}
+.tree-spirit {
+  position:absolute;left:50%;top:1%;height:min(67%,29vw,282px);aspect-ratio:1;
+  transform:translateX(-50%);background:url('./assets/painted/mastery-spirits.webp') 0 0 / 200% 200% no-repeat;
+}
+.tree-info {text-shadow:0 1px 4px #000,0 2px 6px #000}
+.game-panel .tree-info h3 {font:normal clamp(18px,2vw,24px)/1.1 Georgia,serif;color:var(--aura)}
+.game-panel .tree-info p {font:15px/1.4 system-ui,sans-serif;color:#f8edd8;margin:9px 0 14px}
+.game-panel[data-mode=tree] .tree-buy {
+  color:#ffefc6;border-color:#edbf7a;font-weight:bold;
+  background:linear-gradient(#9d4c24c9,#451707e3),url('./assets/ui/kraton-bronze.webp') center/320px;
+  box-shadow:inset 0 0 0 2px #31170c,inset 0 0 0 3px #cc935c;
+}
+.game-panel[data-mode=tree] .tree-buy:disabled {opacity:1;color:#e9d2a5;background:#181613;box-shadow:none;border-color:#705337}
+.tree-footer {border-top:1px solid #806039;padding-top:10px;color:#d7c3a1;font:15px/1.25 Georgia,serif}
+.tree-footer strong {color:#ffc094;margin-left:auto;text-align:right}
+@media (max-height:490px),(max-width:760px){
+  .tree-trigger[data-place=combat] {top:calc(var(--hud-top) + 51px)}
+  .game-interface .tree-trigger {gap:4px;font-size:12px;padding-right:7px}
+  .tree-trigger .tree-seal {width:27px}
+}
+@media (max-width:730px){
+  .game-tools.duel-tools ~ .tree-trigger[data-place=combat] {top:calc(var(--hud-top) + 94px)}
+}
+@media (max-width:650px){
+  .tree-trigger[data-place=combat] {top:calc(var(--hud-top) + 94px)}
+}
+@media (max-height:530px),(max-width:850px){
+  .game-interface .game-panel[data-mode=tree] {
+    --tree-gap:9px;--tier:clamp(44px,13dvh,58px);
+    width:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-width:900px;height:calc(100dvh - 12px);max-height:500px;padding:11px 14px;
+  }
+  .tree-header,.tree-footer {gap:9px}
+  .tree-header {padding-bottom:5px}
+  .tree-header .tree-seal {width:35px}
+  .game-interface .game-panel[data-mode=tree] .tree-header h2 {font-size:22px}
+  .tree-hero,.tree-purse {font-size:15px}
+  .tree-purse small {font-size:11px}
+  .tree-label {gap:6px;font-size:15px}
+  .tree-label .tree-seal {width:36px}
+  .game-panel[data-mode=tree] .tree-node {font-size:18px}
+  .tree-detail {padding:10px}
+  .game-panel .tree-info h3 {font-size:18px}
+  .game-panel .tree-info p {font-size:13px;line-height:1.3;margin:4px 0 8px}
+  .tree-footer {font-size:13px;padding-top:6px}
+  .game-panel[data-mode=tree] button:not(.tree-node) {font-size:14px;padding:5px 10px}
+}
+@media (max-width:700px),(max-height:340px){
+  .game-interface .game-panel[data-mode=tree] {--tree-gap:5px;--tier:44px;padding:9px 12px;grid-template-columns:minmax(0,1fr) 36%}
+  .tree-hero,.tree-lanes:before,.tree-lanes:after,.tree-path:nth-child(2) .tree-label:before {display:none}
+  .tree-path {padding-left:0;grid-template-columns:37% repeat(3,1fr)}
+  .tree-label {font-size:13px}
+  .tree-label .tree-seal {width:31px}
+  .tree-label span:last-child {max-width:64%}
+  .game-panel .tree-info p,.tree-footer {font-size:12px}
+  .game-panel .tree-info h3 {font-size:16px}
+  .tree-portrait {opacity:.52}
+  .tree-spirit {height:52%}
+}

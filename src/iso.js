@@ -27,6 +27,10 @@ export class Camera {
     this.bounds = null;  // { minX, maxX, minY, maxY } in tile units
   }
 
+  // Shared by projection, GL and inverse pointer aiming during giant fights.
+  get shakeY(){return this.joltY+(this.giantLift||0);}
+  set shakeY(value){this.joltY=value;}
+
   // Screen position of a world tile centre.
   //
   // `out` avoids allocating. The draw path projects hundreds of points per

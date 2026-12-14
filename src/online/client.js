@@ -6,7 +6,8 @@ const pendingLeaves=new Map();
 async function request(route,{token,body,query,signal,keepalive}={}) {
   const url=new URL(route,base);
   if(query)url.search=new URLSearchParams(query);
-  const headers={Accept:'application/json'};
+  // Shared rooms may still contain an older tab after a client update.
+  const headers={Accept:'application/json','X-Dioblo-Giant':'1'};
   if(token)headers.Authorization='Bearer '+token;
   if(body)headers['Content-Type']='application/json';
   const response=await fetch(url,{method:body?'POST':'GET',headers,

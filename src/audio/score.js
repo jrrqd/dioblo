@@ -1,4 +1,4 @@
-import { battleScore, lords } from './lords.js';
+import { battleScore, encounters } from './lords.js';
 // "Abu Kadhaton" — four 8-bar strains. Numbers are scale degrees and a dot
 // lets the previous strike ring. The second half of each strain answers the first.
 const score = {
@@ -70,7 +70,7 @@ export function arrange(track, step, heat, strike, region, guardian, phase=1) {
   const weight = track==='lord' ? 1 : heat;
   const note = (name, d, gain, pan=0, delay=0) => strike(name, pitch(d)/roots[name], gain, pan, delay);
 
-  if (lords[guardian]) return battleScore(guardian,phase,step,strike,note);
+  if (encounters[guardian]) return battleScore(guardian,phase,step,strike,note);
 
   if (beat===0) {
     if (bar%4===0) note('gong',root-5,.50);

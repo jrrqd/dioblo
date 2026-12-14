@@ -137,6 +137,12 @@ export class Controller {
     const step=dir && !this.waitForNeutral && (changed || --this.repeat<=0) ? dir : '';
     if (step) this.repeat=changed?22:8;
 
+    if (mode==='dialog:tree') {
+      if(taps & (BUTTON.back | (1<<10)))ui.tree.close();
+      else if(step)ui.tree.move(step);
+      else if(taps & BUTTON.confirm)ui.tree.confirm();
+      return;
+    }
     if (dialog) {
       this.dialog(ui.panel,taps,step,mode);
       return;
@@ -178,6 +184,9 @@ export class Controller {
     this.move.strength=strength;
     this.move.x=length ? x/length*strength : 0;
     this.move.y=length ? y/length*strength : 0;
+    if((taps & (1<<10)) && ui?.tree && !ui.tree.button.hidden){
+      ui.tree.open();return;
+    }
     if (mode==='hub') {
       if (taps & (BUTTON.confirm|BUTTON.interact)) input.justPressed.add('interact');
       return;

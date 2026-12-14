@@ -3,6 +3,7 @@
 import { paintRelic } from './reward-art.js';
 
 const themes={
+  kumbookarno:['#ff8138',10,-2.4],
   buto_ijo:['#d5ea76',4,1.1],
   sundel_bolong:['#ffa3c6',5,-1.65],
   rangda:['#ff695b',8,1.9],

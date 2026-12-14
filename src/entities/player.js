@@ -1,3 +1,6 @@
+import {kumAim} from '../kum-art.js';
+import {castMastery,dashMastery} from '../skill-tree-combat.js';
+import {showMastery,showStep} from '../skill-tree-vfx.js';
 import { advanceHeroPose, advanceHeroCast, beginHeroCast, releaseHeroCast } from '../hero-motion.js';
 import { startBeat, updateSilat, guardHit, resetSilat, visibleSilatTarget } from '../pesilat.js';
 import { upgradeValue } from '../run-upgrades.js';
@@ -75,7 +78,8 @@ export class Player {
     if(input.manualAim)return input.manualAim;
     const now = performance.now();
     if (!input.gamepadActive && input.mouse.inside && now - this.game.lastMouseMove < 1500) {
-      const wp = this.game.cam.unproject(input.mouse.x, input.mouse.y);
+      const giant=kumAim(this.game,input.mouse.x,input.mouse.y);
+      const wp = giant ? {tx:giant.x,ty:giant.y} : this.game.cam.unproject(input.mouse.x, input.mouse.y);
       const dx = wp.tx - this.x, dy = wp.ty - this.y;
       const len = Math.hypot(dx, dy);
       if (len > 0.3) return { x: dx / len, y: dy / len };
@@ -153,6 +157,8 @@ export class Player {
       this.dashCd = MOVE.dashCooldown;
       this.dashT = MOVE.dashFrames;
       this.game.combatVfx?.emit('wake',this.x,this.y,{angle:Math.atan2(this.faceY,this.faceX),radius:this.stats.moveSpeed * MOVE.dashSpeed * MOVE.dashFrames / 60,color:'#8bddd6',life:.36});
+      const step=dashMastery(this.char,this.skillCds);
+      if(step)showStep(this.game,this,this.char.cls,step);
       this.dashX = this.faceX;
       this.dashY = this.faceY;
       this.iframes = Math.max(this.iframes, MOVE.dashFrames * 0.6);
@@ -251,6 +257,11 @@ export class Player {
     const manual=this.game.app?.input?.manualAim;
     if(manual){this.faceX=manual.x;this.faceY=manual.y;}
     this.game.useSkill(this, def, rank,manual);
+    if(this.char.mastery){
+      const echo=castMastery(this.char,this,this.game.floor,this.game.enemies,
+        (e,power,kind)=>this.game.damageEnemy(e,power,{kind,silat:true}),this.game.kumRoom);
+      if(echo)showMastery(this.game,echo,true);
+    }
     this.game.audio.hero?.(this.char,'cast');
     // Immediate skills have already emitted their effect. Marked Pesilat
     // skills expose their first pending pulse with its real remaining time.

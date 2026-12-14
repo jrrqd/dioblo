@@ -12,10 +12,12 @@ function icon(file,index,n){
   const col=index%n,row=Math.floor(index/n);
   return {file,index,n,col,row,url:new URL('../assets/painted/rewards/'+file+'.webp',import.meta.url).href};
 }
+const giantTrophy=icon('kumbookarno',0,1);
 const tokens=Array.from({length:16},(_,i)=>icon('relics',i,4));
 const equipment=new Map(gear.map((base,i)=>[base,icon('gear',i,5)]));
 equipment.set('cincin_ro',icon('cincin-ro',0,1));
 export function rewardIcon(item){
+  if(item?.relicOf==='kumbookarno')return giantTrophy;
   const patron=patrons.indexOf(item?.relicOf);
   if(patron>=0)return tokens[patron];
   return equipment.get(item?.base) || (item?.base==='obat'?tokens[6]:item?.base==='bai'?tokens[7]:null);

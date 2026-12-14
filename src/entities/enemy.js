@@ -4,6 +4,7 @@
 // data/monsters.js. Champions are the same creature with modifiers layered
 // on top, which is how Diablo 1 made its uniques memorable.
 
+import { KUM, KUM_DEF, tickKum, kumStrike } from '../kumbookarno.js';
 import { clamp, rand, randInt } from '../config.js';
 import { MONSTERS, CHAMPION_MODS, CHAMPION_TITLES, CHAMPION_POOL } from '../data/monsters.js';
 import { prepareCast, advanceCharge, advancePounce } from '../encounter.js';
@@ -26,7 +27,7 @@ export class Enemy {
     this.game = game;
     this.type = spawn.type;
     this._p = { x: 0, y: 0 };
-    this.def = MONSTERS[spawn.type];
+    this.def = spawn.type===KUM ? KUM_DEF : MONSTERS[spawn.type];
     this.radius = this.isBoss ? .38 : .27;
     this.x = spawn.x + 0.5;
     this.y = spawn.y + 0.5;
@@ -101,7 +102,8 @@ export class Enemy {
     const dealt = this.effectiveDmg(amount, opts.kind);
     this.hp -= dealt;
     this.hurtT = 10;
-    if (opts.knockback && this.state !== 'charge') {
+    if(this.type===KUM && this.game.char.kumLock)this.game.char.kumLock.hp=this.hp;
+    if (opts.knockback && this.state !== 'charge' && this.type!==KUM) {
       // Displacing a caster breaks its commitment to the old origin.
       if (this.state === 'wind' && (this.cast || !this.isBoss)) {
         this.state = 'chase';
@@ -120,7 +122,11 @@ export class Enemy {
     this.dead = true;
     this.deadT = 0;
     this.leapHeight = 0;
-    if (this.isBoss) bossCue(this,'victory');
+    if(this.type===KUM){
+      this.cast=null;
+      this.game.kumRoom=null;
+      delete this.game.char.kumLock;
+    }else if (this.isBoss) bossCue(this,'victory');
     this.game.onEnemyDeath(this);
   }
 
@@ -132,6 +138,15 @@ export class Enemy {
 
     const hero = this.game.player;
     if (!hero || hero.dead) { this.anim = 'idle'; return; }
+    if(this.type===KUM){
+      const g=this.game;
+      tickKum(this,dt,g.floor,g.kumRoom,[hero],g.sceneryBodies(),
+        (dx,dy,slide)=>g.moveEntity(this,dx,dy,slide),
+        (h,c)=>h.hurt(kumStrike(g.depth,h.stats.maxHp,c),this.x,this.y,this.def.name),
+        (x,y,r)=>g.breakArea({x,y},r));
+      this.animT+=dt*60;
+      return;
+    }
     const p = this.isBoss ? hero : creatureTarget(this);
 
     const dx = p.x - this.x, dy = p.y - this.y;

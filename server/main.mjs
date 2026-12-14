@@ -1,5 +1,5 @@
 import http from 'node:http';
-import {wireSnapshot,discardWireHistory,sparseFrame,quietFrame} from './wire.mjs';
+import {wireSnapshot,discardWireHistory,sparseFrame,quietFrame,legacyGiantFrame} from './wire.mjs';
 import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {existsSync,mkdirSync,openSync,closeSync,fsyncSync,readFileSync,renameSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
@@ -39,10 +39,11 @@ function input(body){
     if(body[k]!==undefined && typeof body[k]!=='boolean')reject(400,'Invalid action');
     m[k]=body[k]===true;
   }
+  if(body.learn!=null && (!Number.isInteger(body.learn)||body.learn<0||body.learn>8))reject(400,'Invalid tree node');
   if(body.skill!=null && (!Number.isInteger(body.skill)||body.skill<0||body.skill>4))reject(400,'Invalid skill');
   if(body.potion!=null && !['obat','bai'].includes(body.potion))reject(400,'Invalid potion');
   if(body.depth!==undefined && (!Number.isSafeInteger(body.depth)||body.depth<1))reject(400,'Invalid floor');
-  m.depth=body.depth;m.skill=body.skill;m.potion=body.potion;
+  m.depth=body.depth;m.learn=body.learn;m.skill=body.skill;m.potion=body.potion;
   return m;
 }
 function wireAck(params,query=false){
@@ -126,11 +127,11 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
     if(++updates%HZ===0)cleanup(t);
     for(const r of rooms.values()){
       if(!r.players.length)continue;
-      const before=r.tick,oldDepth=r.depth,dead=r.players.filter(p=>p.dead).length,wards=r.players.filter(p=>p.warded).length;
+      const before=r.tick,oldDepth=r.depth,seal=r.kumRoom,dead=r.players.filter(p=>p.dead).length,wards=r.players.filter(p=>p.warded).length;
       step(r,t);
       notifyRoom(r,t);
       if(r.tick!==before)changed=true;
-      if(r.depth!==oldDepth || r.players.filter(p=>p.dead).length>dead || r.players.filter(p=>p.warded).length!==wards)save();
+      if(seal!==r.kumRoom || r.depth!==oldDepth || r.players.filter(p=>p.dead).length>dead || r.players.filter(p=>p.warded).length!==wards)save();
     }
     if(t-lastSave>=3000)save();
   }
@@ -154,7 +155,12 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
     return {token,id:p.id,room:r.id,snapshot:snapshot(r,t,p)};
   }
   const server=http.createServer({maxHeaderSize:8192,requestTimeout:8000,headersTimeout:5000},async(req,res)=>{
+    let legacy=false;
     function reply(status,data){
+      if(legacy && status===200){
+        if(data.snapshot)data={...data,snapshot:legacyGiantFrame(data.snapshot)};
+        else if(data.tick!==undefined)data=legacyGiantFrame(data);
+      }
       const body=JSON.stringify(data);
       res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
         'Content-Length':Buffer.byteLength(body),
@@ -163,6 +169,10 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
     }
     try{
       const url=new URL(req.url,'http://localhost'),endpoint=url.pathname;
+      // Match browser fetch metadata only. Tools consuming the JSON API
+      // directly and all current clients receive the native monster type.
+      legacy=req.headers['x-dioblo-giant']!=='1' &&
+        (req.headers['sec-fetch-site']!==undefined || req.headers['sec-fetch-dest']==='empty');
       const remote=req.socket.remoteAddress||'local';
       const ip=trustProxy && ['127.0.0.1','::1','::ffff:127.0.0.1'].includes(remote)?
         String(req.headers['x-real-ip']||remote).slice(0,64):remote;
@@ -256,10 +266,10 @@ export function createService({dataDir,now=Date.now,autoTick=true,trustProxy=fal
       };
       activate(r,p,t);
       if(m.depth!==undefined && m.depth!==r.depth){p.lastSeq=Math.max(p.lastSeq,m.seq);changed=true;return reply(200,result());}
-      const ward=p.warded;
+      const ward=p.warded,build=p.sheet.mastery;
       const fresh=m.seq>p.lastSeq;
       applyInput(p,m,t);changed=true;
-      if(ward && !p.warded)save();
+      if((ward && !p.warded) || build!==p.sheet.mastery)save();
       if(autoTick && fresh && ack && body.afterStep===1){
         await waitRoom(r,p.id+'-input',res,null,65);
         if(res.destroyed)return;

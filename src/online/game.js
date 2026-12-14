@@ -1,3 +1,6 @@
+import { KUM, kumPlan } from '../kumbookarno.js';
+import {kumAim} from '../kum-art.js';
+import {showMastery,showStep} from '../skill-tree-vfx.js';
 import { fallenReport, watchPeer, showResult, canWatch } from './afterlife.js';
 import { beginMonsterWarning, advanceMonsterWarning } from './monster-warnings.js';
 import { updateChart } from '../floor-chart.js';
@@ -97,6 +100,7 @@ export class OnlineGame extends Game {
     // Geometry is deterministic. Populations, inventory, death and XP are
     // resolved by the server; never spawn or simulate solo actors here.
     this.cam.bounds={minX:0,minY:0,maxX:this.floor.w-1,maxY:this.floor.h-1};
+    this.kumRoom=null;this.kumPlan=kumPlan(this.floor);
     this.hazards=placeHazards(this.floor);
     resetEnvironment(this);
     this.tirta=placeTirta(this.floor);this._springFloor=this.floor;
@@ -124,6 +128,7 @@ export class OnlineGame extends Game {
     this.player.mana=own.mana;this.player.stats.maxHp=own.maxHp;this.player.stats.maxMana=own.maxMana;
     this.char.level=own.level;this.char.gold=own.gold;this.char.xp=own.xp;
     this.char.potions=own.potions;
+    this.char.mastery=own.mastery||0;
     for(const skill of own.skills){
       this.char.skills[skill.id]=own.level>=skill.unlockAt?1:0;
       this.player.skillCds[skill.id]=Math.max(0,(skill.readyAt-s.tick)/20);
@@ -136,7 +141,14 @@ export class OnlineGame extends Game {
     },(a,p)=>{a.name=p.name;position(a,p,snap);},p=>p.id===own.id||p.away);
     if(snap || s.enemies!==previous.enemies)syncList(s.enemies,this.mobs,this.enemies,revision,snap,
       e=>new Enemy(this,{type:e.type,x:e.x,y:e.y,lord:e.boss,champion:e.champion}),
-      (a,e)=>position(a,e,snap));
+      (a,e)=>{
+        position(a,e,snap);
+        if(e.type===KUM){
+          this.kumRoom=e.dead ? null : (this.kumRoom || this.kumPlan);
+          this.kumPlan=null;
+          a.state=e.state;a.phase=e.phase;a.wind=e.wind;a.cast=e.cast;a.recovery=e.recovery;
+        }
+      });
     if(snap || s.loot!==previous.loot)syncList(s.loot,this.drops,this.pickups,revision,snap,
       o=>new Pickup(this,{...o,item:o.base?{base:o.base,rarity:o.rarity,affixes:[]}:null}),()=>{});
     if(snap){const focus=this.watching||own;this.cam.x=focus.x;this.cam.y=focus.y;}
@@ -209,7 +221,9 @@ export class OnlineGame extends Game {
         if(e.target===this.session.id)beginMonsterWarning(this,e);
         else this.combatVfx.emit('gather',e.x,e.y,{color:'#e9986f',radius:1.05,life:.4});
         break;
+      case 'mastery':showMastery(this,e,e.actor===this.session.id);break;
       case 'dash':case 'summon':case 'spring':
+        if(e.kind==='dash' && e.step && cls)showStep(this,e,cls,e.step);
         if(e.kind==='dash' && e.actor===this.session.id)this.dashReadyAt=e.tick+20;
         this.combatVfx.emit(e.kind==='dash'?'wake':'rise',e.x,e.y,
           {color,radius:1.05,life:.4});break;
@@ -239,7 +253,7 @@ export class OnlineGame extends Game {
       if(input.pressed('left'))this.watch(-1);
       if(input.pressed('right'))this.watch(1);
     }else{
-      this.updateCommands(input);
+      if(!this.host.interface?.treeOpen)this.updateCommands(input);
     }
     this.updateActors(input);
   }
@@ -264,7 +278,8 @@ export class OnlineGame extends Game {
     if(input.manualAim){
       ax=input.manualAim.x;ay=input.manualAim.y;
     }else if(input.mouse.inside&&!input.isTouch&&!input.gamepadActive){
-      const to=this.cam.unproject(input.mouse.x,input.mouse.y);
+      const giant=kumAim(this,input.mouse.x,input.mouse.y);
+      const to=giant ? {tx:giant.x,ty:giant.y} : this.cam.unproject(input.mouse.x,input.mouse.y);
       const mx=to.tx-this.player.x,my=to.ty-this.player.y,ml=Math.hypot(mx,my);
       if(ml>.15){ax=mx/ml;ay=my/ml;}
     }
@@ -296,7 +311,7 @@ export class OnlineGame extends Game {
     advance(this.player,.45,steady,!!input.manualAim || input.mouse.inside&&!input.isTouch&&!input.gamepadActive);
     for(const a of this.allies)advance(a,.27,steady);
     for(const e of this.enemies){
-      advance(e);
+      advance(e,e.type===KUM && e.state==='charge' ? .66 : .27);
       if(e.cast?.online)advanceMonsterWarning(this,e,1/60);
     }
     for(const p of this.pickups)p.t+=1/60;

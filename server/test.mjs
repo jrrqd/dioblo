@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {createService} from './main.mjs';
-import {createPlayer,roomWorld,applyInput,step,snapshot,packRoom,restoreRoom,GRACE_MS} from './world.mjs';
+import {createPlayer,roomWorld,installFloor,applyInput,step,snapshot,packRoom,restoreRoom,GRACE_MS} from './world.mjs';
 import {FLOOR,WALL} from '../src/dungeon.js';
 import {xpForLevel} from '../src/items.js';
 
@@ -16,8 +16,8 @@ async function start(){
   await new Promise((resolve,reject)=>{service.server.once('error',reject);service.server.listen(0,'127.0.0.1',resolve);});
   base='http://127.0.0.1:'+service.server.address().port+'/api/multi/';
 }
-async function api(endpoint,body,token){
-  const options={method:body?'POST':'GET',headers:{}};
+async function api(endpoint,body,token,headers={}){
+  const options={method:body?'POST':'GET',headers:{...headers}};
   if(body){options.headers['content-type']='application/json';options.body=JSON.stringify(body);}
   if(token)options.headers.authorization='Bearer '+token;
   const res=await fetch(base+endpoint,options);
@@ -207,6 +207,47 @@ try{
   assert.equal(guard.warded,false);
   assert.ok(Math.abs(guard.x-dasher.x-guard.radius-dasher.radius)<1e-5,
     'same-tick attack-only ward release blocks a dash across a bin boundary');
+  {
+    // A stale game tab must remain playable while its party upgrades.
+    // Run old and new HTTP requests against the very same cached frame.
+    const lair=roomWorld('lair',2);
+    lair.depth=4;installFloor(lair,true);
+    service.rooms.set(lair.id,lair);
+    const visitor=(await api('join',{name:'Ratri',room:lair.id,cls:'satria'})).data;
+    const sealed=lair.players[0];
+    sealed.x=17.5;sealed.y=33.5;sealed.warded=false;
+    const oldTab={'sec-fetch-site':'same-origin'};
+    const newTab={...oldTab,'x-dioblo-giant':'1'};
+    const path='state?room=lair&wire=1&lean=1';
+    const initial=(await api(path,null,visitor.token,oldTab)).data;
+    for(let i=0;i<33;i++){now+=50;service.advance();}
+    const delta=path+'&sinceCursor='+initial.cursor+'&sinceDepth=4&sinceTick='+initial.tick;
+    const legacy=(await api(delta,null,visitor.token,oldTab)).data;
+    const native=(await api(delta,null,visitor.token,newTab)).data;
+    const raw=(await api(path,null,visitor.token)).data;
+    const giantType=s=>s.enemies.find(e=>e.id==='kumbookarno')?.type;
+    assert.equal(giantType(legacy),'buto_ijo');
+    assert.ok(legacy.events.some(e=>e.kind==='windup' && e.actor==='kumbookarno'));
+    assert.equal(giantType(native),'kumbookarno');
+    assert.equal(giantType(raw),'kumbookarno');
+    assert.equal(giantType((await api('join',{token:visitor.token},null,oldTab)).data.snapshot),'buto_ijo');
+    const sync=(await api('input',{room:lair.id,seq:1,sync:true,wire:1},visitor.token,oldTab)).data;
+    assert.equal(giantType(sync.snapshot),'buto_ijo');
+    assert.equal(giantType(lair),'kumbookarno');
+    now+=GRACE_MS+50;
+    for(let i=0;i<20;i++)service.advance();
+    assert.equal(lair.parked[0].id,visitor.id);
+    await service.close();await start();
+    const back=(await api('join',{token:visitor.token},null,newTab)).data;
+    assert.equal(giantType(back.snapshot),'kumbookarno');
+    const savedRoom=service.rooms.get('lair');
+    assert.ok(savedRoom.kumRoom);
+    const command=await api('input',{room:'lair',seq:2,dash:true,dx:-1},visitor.token,newTab);
+    assert.equal(command.status,200);
+    service.advance();
+    assert.ok(Math.abs(savedRoom.players[0].x-16.3)<1e-5,'seal persists after grace, parking and process restart');
+    console.log('Passed old and new giant clients, fallback tells, shared wire cache, parked hero return and restored seal.');
+  }
   console.log('Passed coalesced HTTP sync, immutable same-tick cursors, stale fallback and live collision-bin updates.');
   console.log('Passed shared attacks, wall cover, skill unlocks and cooldowns, XP, loot ownership, spring, party descent, offline combat grace and persistent permadeath.');
 }finally{

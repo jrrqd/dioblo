@@ -1,3 +1,4 @@
+import {KUM,KUM_DEF} from '../kumbookarno.js';
 import {HAZARDS} from '../hazards.js';
 import { MONSTERS } from '../data/monsters.js';
 
@@ -12,7 +13,7 @@ export function fallenReport(frame,hero) {
   return {online:true,name:hero.name,cls:hero.cls,gender:hero.gender,level:hero.level,
     deepest:frame.depth,kills:hero.kills,gold:hero.gold,room:frame.room,
     learned:hero.skills.filter(s=>hero.level>=s.unlockAt).length,
-    cause:MONSTERS[enemy?.type]?.name ?? HAZARDS[hit?.actor]?.name,lastHit:hit?.value};
+    cause:enemy?.type===KUM ? KUM_DEF.name : MONSTERS[enemy?.type]?.name ?? HAZARDS[hit?.actor]?.name,lastHit:hit?.value};
 }
 
 export function canWatch(a){

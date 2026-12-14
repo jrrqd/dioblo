@@ -7,6 +7,7 @@ import { getFontScale } from './ui.js';
 import { W } from './config.js';
 
 const relics = {
+  kumbookarno:     ['jimat',  {hpFlat:24,dmgPct:12,armor:10}],
   buto_ijo:        ['jimat',  {hpFlat:24, armor:12, lifeOnKill:3}],
   sundel_bolong:   ['cincin', {hpFlat:18, critChance:7, lifeOnHit:2}],
   rangda:          ['cincin', {manaFlat:24, dmgPct:14, cdr:12}],

@@ -1,6 +1,19 @@
 // Full snapshots stay available to older clients. New clients acknowledge an
 // immutable frame and receive only changes relative to that exact frame.
 import {snapshot,ONLINE_MS} from './world.mjs';
+import {KUM} from '../src/kumbookarno.js';
+
+// Old tabs know Buto Ijo's sprite and circular warning. Their next page
+// load restores the true silhouette and roll lane. Keep the network IDs,
+// authoritative simulation and shared history untouched.
+export function legacyGiantFrame(frame){
+  const copy={...frame};
+  if(frame.enemies?.some(e=>e.type===KUM))
+    copy.enemies=frame.enemies.map(e=>e.type===KUM ? {...e,type:'buto_ijo'} : e);
+  if(frame.events?.some(e=>e.kind==='giantTell'))
+    copy.events=frame.events.map(e=>e.kind==='giantTell' ? {...e,kind:'windup'} : e);
+  return copy;
+}
 
 const worlds=new WeakMap();
 const HISTORY=24;

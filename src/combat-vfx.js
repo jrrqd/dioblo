@@ -1,3 +1,4 @@
+import {drawMastery} from './skill-tree-vfx.js';
 // Transient world events have no gameplay side effects.
 import { prepareSilat, drawSilat } from './pesilat-vfx.js';
 import { W, H } from './config.js';
@@ -295,6 +296,7 @@ export class CombatVfx {
     if(this.events.length>=EVENT_CAP)this.events.shift();
     const event={kind,skill:options.skill,x,y,radius,color,angle,arc,to:to?{x:to.x,y:to.y}:null,
       life,t:0,seed:kind==='pesilat'?0:Math.random()*10};
+    if(kind==='mastery')event.mastery=options.mastery;
     if(kind==='pesilat') prepareSilat(event,options,this.audio);
     this.events.push(event);
   }
@@ -342,6 +344,9 @@ export class CombatVfx {
       const p=cam.project(e.x,e.y,this.origin);
       if((!e.to || e.kind==='pesilat')&&(p.x< -150||p.x>W+150||p.y< -100||p.y>H+100))continue;
       switch(e.kind) {
+        case 'mastery':
+          drawMastery(ctx,cam,e,p,u,fade,simple,reducedMotion);
+          break;
         case 'pesilat':
           drawSilat(ctx,cam,e,p,u,simple,reducedMotion);
           break;

@@ -1,3 +1,4 @@
+import {SkillTreeView} from './skill-tree-view.js';
 import { showCakra } from './cakra-report.js';
 import { rhythmValue, rhythmText } from './pesilat-hud.js';
 import { cardIcon } from './reward-art.js';
@@ -33,7 +34,7 @@ export class Interface {
     this.coarse = window.matchMedia('(pointer: coarse)');
     this.root = node('div', undefined, 'game-interface'); document.body.appendChild(this.root);
     const useNativeKey=e=>{
-      if((e.key==='Enter' || e.key===' ') && e.target.closest('.game-tools,.touch-controls,.exit-practice,.recover-loot,.duel-descend'))e.stopPropagation();
+      if((e.key==='Enter' || e.key===' ') && e.target.closest('.game-tools,.tree-trigger,.touch-controls,.exit-practice,.recover-loot,.duel-descend'))e.stopPropagation();
     };
     this.root.addEventListener('keydown',useNativeKey);
     this.root.addEventListener('keyup',useNativeKey);
@@ -56,6 +57,7 @@ export class Interface {
     this.exitPractice.hidden=true;
     this.root.appendChild(this.exitPractice);
     this.panel = node('section', undefined, 'game-panel'); this.panel.hidden=true; this.panel.setAttribute('role', 'dialog'); this.panel.setAttribute('aria-modal', 'true'); this.root.appendChild(this.panel);
+    this.tree=new SkillTreeView(this);
     this.panel.tabIndex = -1;
     this.panel.addEventListener('keydown',e=>this.dialogKey(e));
     this.panel.addEventListener('keyup',e=>e.stopPropagation());
@@ -131,6 +133,23 @@ export class Interface {
     // The grimoire owns its keyboard index, study controls and Escape route.
     if (mode==='bestiary') return;
     e.stopPropagation();
+    if(mode==='tree' && (e.key==='Escape' || e.code==='KeyT') && !e.repeat){
+      this.tree.close();e.preventDefault();return;
+    }
+    if(mode==='tree' && e.key.startsWith('Arrow')){
+      e.preventDefault();
+      this.tree.move(e.key.slice(5).toLowerCase());
+      return;
+    }
+    if(mode==='tree' && e.key==='Enter' && e.target.classList.contains('tree-node')){
+      e.preventDefault();
+      if(!e.repeat){
+        const id=Number(e.target.dataset.focusKey.slice(5));
+        if(this.tree.selected===id)this.tree.confirm();
+        else this.tree.selected=id;
+      }
+      return;
+    }
     if ((e.key==='Escape' || (mode==='inventory' && ['KeyI','KeyM'].includes(e.code))) && !e.repeat) {
       if (mode==='settings') this.closeSettings();
       if (mode==='death' && this.app.sceneName==='online') this.app.scene.leave();
@@ -152,7 +171,8 @@ export class Interface {
     this.app.input.reset();
   }
   get touchLayout() { return this.app.input.isTouch || !!this.coarse?.matches; }
-  get blocking() { return !!this.settingsOpen; }
+  get treeOpen(){return !!this.tree?.scene;}
+  get blocking() { return !!this.settingsOpen || (this.treeOpen && this.app.sceneName!=='online'); }
   update() {
     if (!this.available) return;
     const a = this.app, g = a.scene, game = a.sceneName === 'game';
@@ -163,7 +183,9 @@ export class Interface {
     const practice=game && !!g.practice;
     const dead = (game && !practice || a.sceneName==='online') && !!g.deathSummary;
     const bestiary = (a.sceneName === 'hub' || a.sceneName === 'title') && g.panel === 'gema';
-    const mode = this.settingsOpen ? 'settings' : bestiary ? 'bestiary' : dead ? 'death' : game && g.char.pendingUpgrade ? 'upgrade' : game && g.showInv ? 'inventory' : '';
+    const blocked = this.settingsOpen ? 'settings' : bestiary ? 'bestiary' : dead ? 'death' : game && g.char.pendingUpgrade ? 'upgrade' : game && g.showInv ? 'inventory' : '';
+    this.tree.update(g,blocked);
+    const mode=this.treeOpen?'tree':blocked;
     if(combat)this.prepareEmblems();
     const previousMode=this.panel.dataset.mode;
     if (mode && !previousMode) this.dialogOpener=document.activeElement;
@@ -256,7 +278,7 @@ export class Interface {
         el.querySelector('.nav-label').textContent=caption;el.title=caption;el.setAttribute('aria-label',caption);
       }
     }
-    const sig = mode ? [mode,this.language,
+    const sig = mode==='tree'?this.tree.signature():mode ? [mode,this.language,
       ...(g.char?.inv || []).map(x=>x.uid),g.char?.pendingUpgrade].join(':') : 'play';
     if (sig !== this.signature) {
       const currentFocus=document.activeElement;
@@ -266,6 +288,7 @@ export class Interface {
       this.panel.dataset.mode=mode;
       this.archive = null; this.panel.removeAttribute('aria-label');
       this.signature = sig; if(mode) a.input.reset(); this.panel.replaceChildren();
+      if (mode === 'tree') this.tree.draw(this.panel);
       if (mode === 'inventory') this.inventory(g);
       if (mode === 'death') showCakra(this,g.deathSummary);
       if (mode === 'upgrade') this.upgrade(g);
@@ -274,7 +297,7 @@ export class Interface {
       if (mode && mode!=='bestiary') {
         const fields=[...this.panel.querySelectorAll('button:enabled,select:enabled,input:enabled')];
         const focus=focusKey && fields.find(el=>el.dataset.focusKey===focusKey);
-        const initial=mode==='settings'?'language':this.gearView;
+        const initial=mode==='tree'?'tree-'+this.tree.selected:mode==='settings'?'language':this.gearView;
         const next=focus || fields.find(el=>el.dataset.focusKey===initial) || fields[0];
         (next || this.panel).focus({preventScroll:true});
         const list=this.panel.querySelector(scrollSelector);

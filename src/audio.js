@@ -3,7 +3,7 @@ import { playEnvironment } from './audio/environment.js';
 import { playHero } from './audio/hero-voices.js';
 import { RATE, instruments, parts, renderInstrument } from './audio/ensemble.js';
 import { habitats, creatures } from './audio/wilds.js';
-import { lords, warnings } from './audio/lords.js';
+import { lords, warnings, encounters } from './audio/lords.js';
 import { playSilat, silatCues } from './audio/pesilat.js';
 import { arrange } from './audio/score.js';
 
@@ -348,7 +348,7 @@ export class Audio {
   }
 
   boss(id,phase=1) {
-    if (id && !Object.hasOwn(lords,id)) return;
+    if (id && !Object.hasOwn(encounters,id)) return;
     phase=id ? Math.min(3,Math.max(1,Math.floor(phase)||1)) : 1;
     if (this.guardian===id && this.phase===phase) return;
     const previous=this.guardian, entering=id!==previous;
@@ -374,12 +374,12 @@ export class Audio {
       }
       return;
     }
-    const part=lords[id];
+    const part=encounters[id];
     const bus=this.busFor('cueBus',this.sfxGain);
     this.sample('bedug',.72,.52,0,now,bus);
     this.sample(part.signal,part.bend,.225,-.28,now+.091,bus);
     if (phase>1) {
-      this.sample(id,.78,.17,.11,now+.035,bus);
+      this.sample(id==='kumbookarno'?'choir':id,.78,.17,.11,now+.035,bus);
       this.sample(part.signal,part.bend*1.51,.14,.32,now+.25,bus);
       if (phase===3) this.sample('gong',.66,.32,0,now+.17,bus);
     }
@@ -507,6 +507,31 @@ export class Audio {
     };
 
     switch(name) {
+      case 'giantRoar':
+        this.sample('choir',.48,.22,0,now);
+        tone(105,39,.94,.24,0,'triangle',.06);
+        tone(161,63,.87,.14,.07,'triangle',.08);
+        air(330,1210,.78,.63,.02,.14);
+        air(950,170,.61,.54,.28);
+        break;
+      case 'giantWind':
+        for(let i=0;i<3;i++)this.sample('bamboo',.61+i*.27,.24,0,now+i*.18);
+        air(300,2800,.72,.46,0,.26);
+        break;
+      case 'giantLift':
+        tone(68,208,.86,.17,0,'triangle',.15);
+        this.sample('gong',1.38,.18,0,now);
+        break;
+      case 'giantRoll':
+        air(2600,170,.43,.7);
+        for(let i=0;i<4;i++)tone(122,41,.13,.21,i*.073,'triangle');
+        break;
+      case 'giantImpact':
+        this.sample('bedug',.68,.48,0,now);
+        tone(136,34,.55,.32);
+        air(3900,320,.29,.58);
+        air(750,160,.53,.47,.04);
+        break;
       case 'hit':
       case 'crit': {
         const heavy = name==='crit';

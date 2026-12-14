@@ -1,3 +1,4 @@
+import { giantPose } from './kum-art.js';
 import { batchBiomeDetails } from './biome-details.js';
 import { tirtaArt } from './tirta.js';
 import { batchReward } from './reward-art.js';
@@ -139,7 +140,8 @@ void main() {
                     min(texture2D(atlas,face.xy+dy).a,texture2D(atlas,face.xy-dy).a));
     float edge=1.-smoothstep(.25,.93,cover);
     vec3 silk=vec3(1.,.83,.47);
-    gl_FragColor=vec4(mix(ink.rgb*1.12+vec3(.12,.078,.028),silk,edge),.49+.46*edge);
+    float protection=face.z;
+    gl_FragColor=vec4(mix(ink.rgb*1.12+vec3(.12,.078,.028),silk,edge),mix(.49,.95,protection)+(.46-.41*protection)*edge);
     return;
   }
   if(emission < -5.5) {
@@ -482,12 +484,13 @@ class TempleRenderer {
     const state = a.dead ? 'dead' : a.hurtT>0 ? 'hurt' : a.state==='wind' ? 'attack' : a.anim || 'idle';
     const frame = a.state==='wind' ? 0 : a.dead ? Math.min(7,Math.floor((a.deadT||0)/5)) : a.frame || 0;
     const face = {x:a.faceX ?? 1,y:a.faceY ?? 0};
-    const pose = paintedFrame(id,state,frame,face.x<0,face,null,a);
+    const giant=id==='kumbookarno';
+    const pose = giant ? giantPose(a,time) : paintedFrame(id,state,frame,face.x<0,face,null,a);
     if (!pose) { actor(mesh,a,id,time,hero); return; }
     const altitude=a.leapHeight||0;
-    this.contact(a.x,a.y,.035,a.isBoss?1.32:hero?.93:.72,.78/(1+altitude));
+    this.contact(a.x,a.y,.035,giant?2.55:a.isBoss?1.32:hero?.93:.72,.78/(1+altitude));
     const collapse=a.dead && !pose.motion ? Math.min(1,(a.deadT||0)/35) : 0;
-    const scale = a.isBoss ? 1.18 : 1;
+    const scale = giant ? 1 : a.isBoss ? 1.18 : 1;
     const {sheet,sourceX,sourceY,sw,sh,dw,dh,pivot,pivotX,mirror,bob} = pose;
     let batch=batches.get(sheet);
     if(!batch) { batch=[];batches.set(sheet,batch); }
@@ -506,16 +509,24 @@ class TempleRenderer {
       dx/=limit;dz/=limit;
     }
     const ash=a.dead && !this.simple && !this.steady && a.deadT>13;
-    const edge=ash?2+(a.deadT-13)/22:this.simple||a.dead?0:hero?-1:a.isBoss?-2:0;
+    const edge=ash?2+(a.deadT-13)/22*(giant?1.5:1):this.simple||a.dead?0:hero?-1:a.isBoss?-2:0;
     if(hero && !a.dead)this.hiddenHero.set(sheet,this.outline);
     const tint=a.dead?[.51,.43,.43]:a.hurtT>0 ? [1.32,.82,.80] : a.enraged?[1.28,.87,.81]:id==='banaspati'?[1.55,1.32,1.08]:[1,1,1];
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
-      const lateral=((u-pivotX)*dw+(pose.lean||0)*(pivot-v))*scale/20*(mirror?-1:1);
-      const elevation=((pivot-v)*dh-bob)*scale/13*(1-collapse*.84)+.04-collapse*.39;
+      let lateral=((u-pivotX)*dw+(pose.lean||0)*(pivot-v))*scale/20*(mirror?-1:1);
+      let elevation=((pivot-v)*dh-bob)*scale/13*(1-collapse*.84)+.04-collapse*.39;
+      // Rotate about the ball centre in projected space. Keep the contact
+      // shadow on the floor and the wall depth test in world coordinates.
+      if(pose.spin){
+        const x=lateral*20,y=(v-.5)*dh;
+        const cs=Math.cos(pose.spin),sn=Math.sin(pose.spin);
+        lateral=(x*cs-y*sn)/20;
+        elevation=((pivot-.5)*dh-x*sn-y*cs)/13+.04;
+      }
       const texX=(sourceX+.5+u*(sw-1))/sheet.width;
       const texY=(sourceY+.5+v*(sh-1))/sheet.height;
       batch.push(a.x+lateral,elevation,a.y-lateral,texX,texY,edge,...tint,-1);
-      if(hero && !a.dead)this.outline.push(a.x+lateral,elevation,a.y-lateral,texX,texY,0,1,1,1,-7);
+      if(hero && !a.dead)this.outline.push(a.x+lateral,elevation,a.y-lateral,texX,texY,a.game?.giantStage?1:0,1,1,1,-7);
       if(shadow){
         const opacity=(.36+.18*v)/(1+.45*altitude);
         shadow.push(a.x+lateral+dx*elevation,.021,a.y-lateral+dz*elevation,texX,texY,0,opacity,0,0,-5);
@@ -901,7 +912,12 @@ class TempleRenderer {
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
-      gl.depthFunc(gl.GREATER);
+      // Repaint the entire local silhouette when the giant overlaps it.
+      // Equal foot depths can otherwise leave a seam through the hero.
+      const giant=scene.giantStage?.actor;
+      const cover=giant && Math.abs((giant.x-hero.x)-(giant.y-hero.y))<5.1 &&
+        giant.x+giant.y>=hero.x+hero.y-3.2;
+      gl.depthFunc(cover?gl.ALWAYS:gl.GREATER);
       this.drawCharacters(this.hiddenHero);
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(true);
