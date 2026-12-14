@@ -90,6 +90,19 @@ const assert=require('node:assert/strict');
     const untilImpact=await page.evaluate(()=>Math.ceil(giant.wind*60));
     const [slam]=await capture('slam',untilImpact+3);
     assert.equal(slam,'attack');
+    for(let i=1;i<=3;i++){
+      const state=await page.evaluate(()=>{
+        giant.damage(1e6);step(14);
+        return [giant.healsUsed,giant.hp/giant.maxHp,!!game.kumRoom];
+      });
+      assert.deepEqual(state,[i,.75,true]);
+      const msg=await page.evaluate(async()=>{
+        const {bossMessage}=await import('./src/boss-presentation.js');
+        return bossMessage(game,giant,true).title;
+      });
+      assert.ok(msg.includes('+'+i*25+'%'),msg);
+      await capture('heal-'+i,4);
+    }
     const clear=await page.evaluate(()=>{
       giant.damage(1e6);step(1);
       return !game.kumRoom&&!game.char.kumLock&&game.bossCue?.kind==='victory';

@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { MONSTERS } from '../src/data/monsters.js';
 import { CODEX } from '../src/data/lore.js';
 import { cast, frames, spiritFrame } from '../src/nusantara-art.js';
-import { fieldSite } from '../src/field-guide.js';
+import { fieldSite,archiveRoster } from '../src/field-guide.js';
 import { generateFloor } from '../src/dungeon.js';
 import { creatures } from '../src/audio/wilds.js';
 import { ACTORS } from '../src/painted.js';
 const ids=Object.keys(MONSTERS);
 assert.equal(ids.length,26);
-assert.deepEqual(new Set(ids),new Set(Object.keys(CODEX)));
+assert.deepEqual(new Set(Object.keys(archiveRoster)),new Set(Object.keys(CODEX)));
+assert.equal(Object.keys(archiveRoster).length,27);
+assert.ok(fieldSite('kumbookarno').ambush && !MONSTERS.kumbookarno);
+assert.ok(CODEX.kumbookarno.gameEn.includes('+75%') && CODEX.kumbookarno.game.includes('+75%'));
 // Voices cover the complete bestiary. The expansion atlas contains the
 // twelve new spirits alongside the original fourteen painted creatures.
 assert.deepEqual(new Set(creatures),new Set(ids));
@@ -33,7 +36,7 @@ for(const [i,id] of cast.flat().entries()) {
     assert(p.dw<=195.001 && p.dh<=195.001);
   }
 }
-console.log('26 illustrated bilingual records, all scheduled habitats, 48 expansion frames and 26 voices checked.');
+console.log('27 bilingual records, all scheduled habitats, 48 expansion frames and 26 voices checked.');
 
 // Migrate a pre-expansion save and score a kill before the enemy aggro check.
 const {installDom}=await import('./dom-stub.mjs');

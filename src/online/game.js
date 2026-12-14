@@ -1,4 +1,4 @@
-import { KUM, kumPlan } from '../kumbookarno.js';
+import { KUM, kumPlan, insideKum } from '../kumbookarno.js';
 import {kumAim} from '../kum-art.js';
 import {showMastery,showStep} from '../skill-tree-vfx.js';
 import { fallenReport, watchPeer, showResult, canWatch } from './afterlife.js';
@@ -107,6 +107,13 @@ export class OnlineGame extends Game {
     this.canvasCourt=null;this.pelita=0;this.floorT=0;
     this.fx.reset();this.combatVfx.reset();
   }
+  recordGiant(key){
+    const records=this.host.data[key];
+    if(records && !records.includes(KUM)){
+      records.push(KUM);
+      this.host.persist();
+    }
+  }
   accept(s) {
     if(this.closed||s.tick<this.lastTick)return;
     const own=s.players.find(p=>p.id===this.session.id);
@@ -146,9 +153,21 @@ export class OnlineGame extends Game {
         if(e.type===KUM){
           this.kumRoom=e.dead ? null : (this.kumRoom || this.kumPlan);
           this.kumPlan=null;
+          a.healsUsed=e.healsUsed||0;
           a.state=e.state;a.phase=e.phase;a.wind=e.wind;a.cast=e.cast;a.recovery=e.recovery;
         }
       });
+    // A room snapshot includes distant enemies. Only mark a participant,
+    // never an unsealed bystander, spectator or late arrival after victory.
+    if(changed)this.foughtGiant=false;
+    if(this.kumRoom && !own.dead && insideKum(this.kumRoom,own,.3) && !this.foughtGiant){
+      this.foughtGiant=true;
+      this.recordGiant('encounters');
+    }
+    if(this.foughtGiant && !this.kumRoom && this.mobs.get(KUM)?.dead){
+      if(!own.dead)this.recordGiant('defeated');
+      this.foughtGiant=false;
+    }
     if(snap || s.loot!==previous.loot)syncList(s.loot,this.drops,this.pickups,revision,snap,
       o=>new Pickup(this,{...o,item:o.base?{base:o.base,rarity:o.rarity,affixes:[]}:null}),()=>{});
     if(snap){const focus=this.watching||own;this.cam.x=focus.x;this.cam.y=focus.y;}

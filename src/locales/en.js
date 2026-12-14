@@ -3,6 +3,9 @@ import { CODEX, AMBIENT, CLASS_LORE } from '../data/lore.js';
 import { BLESSING_FLAVOR } from '../data/flavor.js';
 import { SKILL_TEXT } from '../data/skills_text.js';
 const entries={
+  'Kisah Kadhaton':'Tales of Kadhaton','Bos penyergap':'Ambush boss','Semua bos':'All bosses',
+  'Lantai biasa mulai lantai 3':'Ordinary floors from Floor 3',
+  'Peluang penyergapan 25% di lantai yang memenuhi syarat.':'25% ambush chance on eligible floors.',
   'Gelang Embun':'Dew Bracelet','Dentang Keempat':'Fourth Chime',
   'Jangkauan empat ketukan +18%.':'All four beats gain 18% reach.',
   'Ketukan keempat memberi +45% kerusakan.':'The fourth beat deals 45% extra damage.',

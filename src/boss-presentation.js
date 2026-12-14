@@ -1,4 +1,4 @@
-import { KUM, KUM_DEF, kumDanger } from './kumbookarno.js';
+import { KUM, KUM_DEF, KUM_HEALS, kumBonus, kumDanger } from './kumbookarno.js';
 import { getFontScale } from './ui.js';
 import { getLanguage } from './i18n.js';
 import { RECOVERY_BONUS } from './boss-moves.js';
@@ -79,6 +79,9 @@ export function bossMessage(g, boss, en=getLanguage()==='en') {
       finisher:!!cast.finisher,
       inPath,status:inPath?(en?'IN PATH':'DALAM SASARAN'):(en?'CLEAR OF PATH':'DI LUAR SASARAN'),color:cast.color};
   }
+  if(id===KUM && active && cue.kind==='heal'){
+    return {...base,kind:'heal',title:(en?'Healed to 75% · Giant damage +':'Pulih ke 75% · Serangan raksasa +')+kumBonus(boss.healsUsed)+'%'};
+  }
   if (boss.state==='attack' && boss.recovery>0) {
     const expires=Math.max(.01,cast?.recovery || boss.recovery);
     return {...base,kind:'recovery',title:(en?'Damage +':'Serangan +')+Math.round(RECOVERY_BONUS*100)+'%',
@@ -115,7 +118,7 @@ export function drawBoss(ctx,g,boss,trail) {
   }
   const warning=msg.kind==='wind'||msg.kind==='charge';
   const panel=warning||msg.kind==='recovery';
-  const announce=msg.kind==='intro'||msg.kind==='phase';
+  const announce=msg.kind==='intro'||msg.kind==='phase'||msg.kind==='heal';
   const hp=Math.max(0,Math.min(1,boss.hp/boss.maxHp));
   const enraged=msg.phase>=2;
   // Brief atmospheric flash along the upper edge on a phase shift.
@@ -134,16 +137,27 @@ export function drawBoss(ctx,g,boss,trail) {
   ctx.strokeStyle=enraged?tone:'rgba(229,190,121,.34)';
   ctx.lineWidth=enraged?.95:.65;
   ctx.stroke();
-  text(ctx,msg.name,0,9.5,116,11.2,'#fff0cf',true);
+  const boosted=msg.id===KUM && boss.healsUsed>0;
+  text(ctx,msg.name,0,9.5,116,11.2,boosted?'#ffae83':'#fff0cf',true);
   const phaseLabel=msg.transition ? (en?'PHASE ':'FASE ')+numerals[msg.phase] : numerals[msg.phase]+' / '+numerals[msg.phases];
-  text(ctx,phaseLabel,-78,9.5,36,7.5,tone);
-  text(ctx,Math.ceil(hp*100)+'%',78,9.5,32,7.5,'#ffe8c1');
+  if(boosted)text(ctx,(en?'DMG +':'ATK +')+kumBonus(boss.healsUsed)+'%',-78,9.5,42,7.5,'#ff9475');
+  else text(ctx,phaseLabel,-78,9.5,36,7.5,tone);
+  const percent=msg.id===KUM && boss.healsUsed && boss.hp===Math.round(boss.maxHp*.75)?75:Math.ceil(hp*100);
+  text(ctx,percent+'%',78,9.5,32,7.5,'#ffe8c1');
   ctx.fillStyle=enraged?tone:'#856346';ctx.fillRect(-92,16.5,184,7.5);
   ctx.fillStyle='#241416';ctx.fillRect(-91.2,17.2,182.4,6.1);
   ctx.fillStyle='#ffd291';ctx.fillRect(-90.5,17.8,181*Math.max(hp,Math.min(1,trail||0)),5);
   ctx.fillStyle=msg.phase>=3?'#941e42':'#a22827';ctx.fillRect(-90.5,17.8,181*hp,5);
   ctx.fillStyle=msg.phase>=3?'#db3c62':'#e14f39';ctx.fillRect(-90.5,17.8,181*hp,2.2);
   ctx.fillStyle='#ffbf82';ctx.fillRect(-90.5,17.8,181*hp,.7);
+  if(msg.id===KUM){
+    for(let i=0;i<KUM_HEALS;i++){
+      const ready=i<KUM_HEALS-(boss.healsUsed||0),x=-44+i*8;
+      gem(ctx,x,20.3,3.7,ink);
+      gem(ctx,x,20.3,2.9,ready?'#ffcb86':'#654639');
+      gem(ctx,x,20.3,1.9,ready?'#ff2018':'#281816');
+    }
+  }
   for(const side of [-1,1]) {
     gem(ctx,side*93,20.3,4.2,GOLD);gem(ctx,side*93,20.3,2.1,ink);gem(ctx,side*93,20.3,1.1,tone);
   }

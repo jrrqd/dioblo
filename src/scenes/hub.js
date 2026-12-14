@@ -29,7 +29,7 @@ import { SKILL_TEXT } from '../data/skills_text.js';
 import { BLESSINGS, rollBlessings } from '../data/blessings.js';
 import { CODEX, NPC_LORE, AMBIENT } from '../data/lore.js';
 import { BLESSING_FLAVOR } from '../data/flavor.js';
-import { MONSTERS } from '../data/monsters.js';
+import { archiveRoster as MONSTERS } from '../field-guide.js';
 import { CONSUMABLES, itemName, sellValue, canEquip, BASE_ITEMS, charStats } from '../items.js';
 import { text, textLines, textWidth, panel, button, bar, vignette, wrapText, effectiveSize, drawTouchStick } from '../ui.js';
 

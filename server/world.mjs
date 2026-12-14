@@ -1,4 +1,4 @@
-import {KUM,KUM_DEF,kumPlan,kumSpawn,insideKum,kumWall,wakeKum,tickKum,kumStrike} from '../src/kumbookarno.js';
+import {KUM,KUM_DEF,kumPlan,kumSpawn,insideKum,kumWall,wakeKum,tickKum,kumStrike,reviveKum} from '../src/kumbookarno.js';
 import {RECOVERY_BONUS} from '../src/boss-moves.js';
 import {learnNode,mastery} from '../src/skill-tree.js';
 import {castMastery,dashMastery} from '../src/skill-tree-combat.js';
@@ -207,6 +207,7 @@ function hurtEnemy(r,e,p,amount){
   if(giant && e.recovery>0)amount*=1+RECOVERY_BONUS;
   const dmg=Math.max(1,Math.round(amount*100/(100+def.armor)));
   e.hp=Math.max(0,e.hp-dmg);
+  if(giant)reviveKum(e);
   event(r,'hit',e,{actor:p.id,target:e.id,value:dmg});
   if(e.hp>0)return;
   e.dead=true;e.anim='dead';
@@ -422,7 +423,7 @@ function giantTurn(r,e,heroes){
     (dx,dy,slide)=>move(r,e,dx,dy,slide),
     (h,c)=>{
       if(h.dashUntil>r.tick)return;
-      const raw=kumStrike(r.depth,h.maxHp,c)*100/(100+h.stats.armor)*(1-h.stats.resAll/100);
+      const raw=kumStrike(r.depth,h.maxHp,c,e.healsUsed)*100/(100+h.stats.armor)*(1-h.stats.resAll/100);
       hurtHero(r,h,e.id,Math.max(1,Math.round(raw)));
     },
     (x,y,radius)=>{
@@ -539,6 +540,7 @@ function enemyRow(e){
   const row={id,type,x,y,hp,maxHp,dead,anim,faceX,faceY,boss,champion};
   // A transport baseline must not retain a reference to the mutable cast.
   if(type===KUM){
+    row.healsUsed=e.healsUsed||0;
     row.phase=e.phase;row.state=e.state;row.recovery=e.recovery;row.wind=e.wind;
     row.cast=e.cast ? {...e.cast} : null;
   }

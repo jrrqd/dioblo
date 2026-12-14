@@ -511,7 +511,7 @@ class TempleRenderer {
     const ash=a.dead && !this.simple && !this.steady && a.deadT>13;
     const edge=ash?2+(a.deadT-13)/22*(giant?1.5:1):this.simple||a.dead?0:hero?-1:a.isBoss?-2:0;
     if(hero && !a.dead)this.hiddenHero.set(sheet,this.outline);
-    const tint=a.dead?[.51,.43,.43]:a.hurtT>0 ? [1.32,.82,.80] : a.enraged?[1.28,.87,.81]:id==='banaspati'?[1.55,1.32,1.08]:[1,1,1];
+    const tint=a.dead?[.51,.43,.43]:a.hurtT>0 ? [1.32,.82,.80] : giant && a.healsUsed?[1.20+.07*a.healsUsed,.80,.75]:a.enraged?[1.28,.87,.81]:id==='banaspati'?[1.55,1.32,1.08]:[1,1,1];
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
       let lateral=((u-pivotX)*dw+(pose.lean||0)*(pivot-v))*scale/20*(mirror?-1:1);
       let elevation=((pivot-v)*dh-bob)*scale/13*(1-collapse*.84)+.04-collapse*.39;

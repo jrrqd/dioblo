@@ -3,6 +3,11 @@ function record(name, region, lore, english, game, gameEn) {
   return { name, region, lore, english, game, gameEn };
 }
 export const CODEX = {
+  kumbookarno: record('Kumbookarno','Kisah Kadhaton',
+    'Tiga batu delima menyala di atas pintu. Setiap kali sang raksasa nyaris tumbang, satu batu padam dan kulitnya kian membara.',
+    'Three rubies burn above the door. Each time the giant falters, one stone goes dark and his skin glows a deeper red.',
+    'Saat Darah tersisa 25% atau kurang, ia pulih ke 75% hingga tiga kali. Daya serangnya naik menjadi +25%, +50%, lalu +75% sampai ia tumbang. Menyingkirlah ke samping saat ia menggelinding. Keluar dari lingkaran sebelum hentakan, lalu balas saat ia berlutut. Rantai baru lepas setelah ia kalah.',
+    'At 25% health or less, he heals to 75% up to three times. His damage bonus rises to +25%, +50%, then +75% until he falls. Sidestep his roll. Leave the circle before his quake, then strike while he kneels. Only his defeat breaks the chains.'),
   tuyul: record('Tuyul', 'Jawa',
     'Uang di dalam lemari berkurang, tetapi kuncinya masih di saku. Dalam cerita Jawa, pencuri sekecil anak itu disebut tuyul.',
     'Coins vanish from a locked cupboard while the key is still in your pocket. Javanese tales give the child-sized thief a name, tuyul.',

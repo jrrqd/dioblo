@@ -33,7 +33,7 @@ export async function verifyPrimbon({entry='hub',language='id'}={}) {
   };
   let a=ui.archive;
   choose(a.filter,'boss');
-  assert(a.ids.length===6,'Boss filter lost an entry.');
+  assert(a.ids.length===7 && a.ids.includes('kumbookarno'),'Boss filter lost an entry.');
   let records=0;
   for(const [id,moves] of Object.entries(BOSS_MOVES)) {
     a.select(id);

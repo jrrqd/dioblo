@@ -4,7 +4,7 @@
 // data/monsters.js. Champions are the same creature with modifiers layered
 // on top, which is how Diablo 1 made its uniques memorable.
 
-import { KUM, KUM_DEF, tickKum, kumStrike } from '../kumbookarno.js';
+import { KUM, KUM_DEF, tickKum, kumStrike, reviveKum } from '../kumbookarno.js';
 import { clamp, rand, randInt } from '../config.js';
 import { MONSTERS, CHAMPION_MODS, CHAMPION_TITLES, CHAMPION_POOL } from '../data/monsters.js';
 import { prepareCast, advanceCharge, advancePounce } from '../encounter.js';
@@ -102,7 +102,14 @@ export class Enemy {
     const dealt = this.effectiveDmg(amount, opts.kind);
     this.hp -= dealt;
     this.hurtT = 10;
-    if(this.type===KUM && this.game.char.kumLock)this.game.char.kumLock.hp=this.hp;
+    if(this.type===KUM){
+      const healed=reviveKum(this),lock=this.game.char.kumLock;
+      if(lock){
+        lock.hp=this.hp;
+        lock.healsUsed=this.healsUsed;
+        if(healed)this.game.app.persist();
+      }
+    }
     if (opts.knockback && this.state !== 'charge' && this.type!==KUM) {
       // Displacing a caster breaks its commitment to the old origin.
       if (this.state === 'wind' && (this.cast || !this.isBoss)) {
@@ -142,7 +149,7 @@ export class Enemy {
       const g=this.game;
       tickKum(this,dt,g.floor,g.kumRoom,[hero],g.sceneryBodies(),
         (dx,dy,slide)=>g.moveEntity(this,dx,dy,slide),
-        (h,c)=>h.hurt(kumStrike(g.depth,h.stats.maxHp,c),this.x,this.y,this.def.name),
+        (h,c)=>h.hurt(kumStrike(g.depth,h.stats.maxHp,c,this.healsUsed),this.x,this.y,this.def.name),
         (x,y,r)=>g.breakArea({x,y},r));
       this.animT+=dt*60;
       return;

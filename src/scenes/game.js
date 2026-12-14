@@ -1,6 +1,6 @@
 import { frameGiant, giantEffects, giantWarning } from '../kum-stage.js';
 import { paintGiant } from '../kum-art.js';
-import { KUM, kumPlan, kumSpawn, wakeKum, insideKum, kumWall } from '../kumbookarno.js';
+import { KUM, KUM_HEALS, kumPlan, kumSpawn, wakeKum, insideKum, kumWall } from '../kumbookarno.js';
 import { getLanguage } from '../i18n.js';
 import {drawBank} from '../forest-edge.js';
 import {resetEnvironment,breakScenery,advanceEnvironment} from '../environment-feedback.js';
@@ -221,6 +221,10 @@ export class Game {
     const e=new Enemy(this,{type:KUM,x:spawn.x-.5,y:spawn.y-.5});
     wakeKum(e,this.depth);
     if(lock && Number.isFinite(lock.hp))e.hp=clamp(lock.hp,1,e.maxHp);
+    if(Number.isInteger(lock?.healsUsed)){
+      e.healsUsed=clamp(lock.healsUsed,0,KUM_HEALS);
+      if(e.healsUsed)e.phase=2;
+    }
     this.enemies.push(e);
     this.kumRoom=room;
     // Seal out projectiles that originated on the other side of the door.
@@ -229,7 +233,10 @@ export class Game {
     // Resume from the trigger position with a fresh windup and checkpointed
     // HP. Do not regenerate a different floor to escape an active seal.
     this.char.kumLock=lock || {depth:this.depth,seed:this.seed,x:p.x,y:p.y,hp:e.hp};
-    if(!lock)this.app.persist();
+    const seen=this.app.data.encounters;
+    const first=seen && !seen.includes(KUM);
+    if(first)seen.push(KUM);
+    if(!lock || first)this.app.persist();
   }
 
   // ── helpers ──────────────────────────────────────────────────────────────

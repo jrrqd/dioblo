@@ -2,10 +2,11 @@ import { openRunView } from './guardian-run-view.js';
 import { motionReady, loadMotion, loadRitual, ritualReady, ritualIndex } from './monster-motion.js';
 import { BOSS_MOVES, RECOVERY_BONUS } from './boss-moves.js';
 import { addGuide } from './attack-guide.js';
-import { fieldSite } from './field-guide.js';
+import { KUM } from './kumbookarno.js';
+import { giantPose,paintGiant } from './kum-art.js';
+import { fieldSite,archiveRoster as MONSTERS } from './field-guide.js';
 import { t, getLanguage } from './i18n.js';
 import { CODEX } from './data/lore.js';
-import { MONSTERS } from './data/monsters.js';
 import { fillPracticeHeroes,practiceHero } from './practice-heroes.js';
 import { CLASSES } from './classes.js';
 import { drawCell } from './art.js';
@@ -64,7 +65,7 @@ export class Bestiary {
     const layout = el('div', undefined, 'bestiary-layout');
     const index = el('aside');
     this.filter = picker('Saring catatan');
-    for (const [key,label] of [['all','Semua makhluk'],['boss','Penjaga lantai'],['seen','Pernah dijumpai'],['new','Belum dijumpai'],['defeated','Dikalahkan']]) {
+    for (const [key,label] of [['all','Semua makhluk'],['boss','Semua bos'],['seen','Pernah dijumpai'],['new','Belum dijumpai'],['defeated','Dikalahkan']]) {
       const opt=option(key,t(label));
       opt.disabled = (key==='defeated' && !ids.some(id=>this.defeated.has(id))) ||
         (key==='seen' && !count) || (key==='new' && count===ids.length);
@@ -147,7 +148,7 @@ export class Bestiary {
   }
   launch(drill) {
     const ui=this.ui,app=ui.app;
-    if(app.pending || !this.root.isConnected)return;
+    if(this.id===KUM || app.pending || !this.root.isConnected)return;
     ui.practiceClass=this.classes.value;
     ui.practiceFocus=drill?'drill':'duel';
     ui.archiveTab=this.showMoves?'patterns':'story';
@@ -167,7 +168,7 @@ export class Bestiary {
         if(id===this.id && !e.detail) {
           // Activating the current row jumps past the pose controls.
           const pick=this.showMoves?this.moveButtons.get(this.move.kind):this.train;
-          pick.focus();
+          (pick.hidden?this.detail.querySelector('.primbon-story'):pick).focus();
           return;
         }
         this.select(id);
@@ -195,7 +196,7 @@ export class Bestiary {
     const focusRow=this.list.contains(document.activeElement);
     const focusDetail=this.detail.contains(document.activeElement);
     this.id=this.ui.bestiaryId=this.quick.value=id;
-    loadMotion(id);
+    if(id!==KUM)loadMotion(id);
     this.move=BOSS_MOVES[id]?.find(m=>m.kind===this.ui.lastMove) || BOSS_MOVES[id]?.[0];
     this.showMoves=!!this.move && this.ui.archiveTab!=='story';
     this.back=false;
@@ -212,7 +213,7 @@ export class Bestiary {
     const entry=CODEX[id],monster=MONSTERS[id];
     const portrait=this.portrait(monster);
     const copy=el('div',undefined,'primbon-copy');
-    const type=monster.boss?t('Penjaga lantai'):t('Tingkat')+' '+monster.tier;
+    const type=id===KUM?t('Bos penyergap'):monster.boss?t('Penjaga lantai'):t('Tingkat')+' '+monster.tier;
     const state=t(this.defeated.has(id)?'Dikalahkan':this.seen.has(id)?'Pernah dijumpai':'Belum dijumpai');
     const identity=el('header',undefined,'spirit-heading');
     identity.append(el('small',type+'   ·   '+state),el('h3',monster.name));
@@ -247,14 +248,14 @@ export class Bestiary {
     this.canvas.setAttribute('aria-label',t('Animasi')+' · '+monster.name);
     const portrait=el('div',undefined,'primbon-stage');
     const site=fieldSite(id);
-    if(monster.boss) {
+    if(monster.boss && id!==KUM) {
       portrait.classList.add('guardian-study');
       portrait.style.backgroundImage='url("'+new URL('../assets/painted/courts/'+id+'.webp',import.meta.url).href+'")';
     } else if(site?.illustration>=0) {
       portrait.classList.add('regional-study');
       portrait.style.backgroundPosition=(site.illustration%2)*100+'% '+Math.floor(site.illustration/2)*100+'%';
     }
-    const place=site?.fixed?t('Lantai')+' '+site.floor+' · '+t(site.biome.name):t(site?.biome.name || monster.source);
+    const place=site?.ambush?t('Lantai biasa mulai lantai 3'):site?.fixed?t('Lantai')+' '+site.floor+' · '+t(site.biome.name):t(site?.biome.name || monster.source);
     this.controls=el('div',undefined,'bestiary-animation');
     for(const [state,label] of [['idle','Diam'],['walk','Berjalan'],['attack','Menyerang']]) {
       const b=button(label,()=>{
@@ -279,6 +280,7 @@ export class Bestiary {
     return portrait;
   }
   updateTrial() {
+    this.classes.hidden=this.train.hidden=this.id===KUM;
     const result=this.ui.practiceResult;
     this.study.hidden=this.study.disabled=!this.move;
     this.study.textContent=t(this.showMoves?'Latih jurus ini':'Pilih jurus');
@@ -291,6 +293,7 @@ export class Bestiary {
       const move=BOSS_MOVES[this.id]?.find(m=>m.kind===result.drill.kind);
       if(move)message=moveName(move)+' · '+t('Jurus dilepas')+' '+attempts+' · '+t('Terkena')+' '+hits;
     }
+    if(this.id===KUM)message=t('Peluang penyergapan 25% di lantai yang memenuhi syarat.');
     if(this.status.textContent!==message)this.status.textContent=message;
   }
   play(state,back=false,sound=true) {
@@ -312,11 +315,39 @@ export class Bestiary {
       this.beat.textContent='';
       this.meter.hidden=!!this.ui.app.data.settings.reducedMotion;
     }
-    if(sound && state==='attack')this.ui.app.audio.creature?.(this.id,0,this.move?.windup,this.move?.kind);
+    if(sound && state==='attack' && this.id===KUM)this.ui.app.audio.play('giantRoar');
+    else if(sound && state==='attack')this.ui.app.audio.creature?.(this.id,0,this.move?.windup,this.move?.kind);
     this.lastFrame=-1;
     this.lastPose=-1;
   }
 
+  drawGiant(time,frame,reduced){
+    // Show both attacks and the actual stagger sprite, without a combat scene.
+    const actor={x:0,y:0,faceX:this.back?1:-1,faceY:0,game:{app:this.ui.app},
+      anim:this.state,giantStride:frame>>1,state:'chase'};
+    const attacking=this.state==='attack';
+    if(attacking){
+      const t=time%6,roll=t<3,u=t%3;
+      actor.cast={kind:roll?'roll':'quake',at:(u-1)*16,windup:1,recovery:1.6};
+      actor.state=u<1?'wind':roll && u<1.4?'charge':'attack';
+      actor.wind=1-u;
+      actor.recovery=3-u;
+      actor.healsUsed=roll?0:3;
+    }
+    const pose=giantPose(actor,time);
+    if(!pose)return;
+    const tick=Math.floor(time*(attacking?24:10));
+    if(this.lastFrame===tick && this.lastSheet===pose.sheet)return;
+    this.lastFrame=tick;
+    this.lastSheet=pose.sheet;
+    const ctx=this.canvas.getContext('2d');
+    ctx.clearRect(0,0,600,500);
+    ctx.save();
+    ctx.translate(300,459);
+    ctx.scale(4.6,4.6);
+    paintGiant(ctx,actor,{project:()=>({x:0,y:0})},time);
+    ctx.restore();
+  }
   draw(time) {
     if(this.root.hidden)return;
     const reduced=this.ui.app.data.settings.reducedMotion;
@@ -324,6 +355,7 @@ export class Bestiary {
     const elapsed=time-this.start;
     const move=this.state==='attack' && this.move;
     const frame=reduced?(this.state==='attack'?4:0):Math.floor(elapsed*10)%8;
+    if(this.id===KUM)return this.drawGiant(reduced?0:elapsed,frame,reduced);
     const progress=move?(reduced?move.windup+.03:elapsed%(move.windup+move.recovery+.32)):0;
     // CSS advances the timing strip at 30 Hz. Repaint the HD canvas only on
     // a pose change, a stride tick, a leap or an atlas becoming available.

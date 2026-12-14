@@ -2,6 +2,10 @@
 
 The archive places selected regional tellings alongside original game designs. It is a field guide to Dioblo, not a catalogue of religious belief. A place name identifies a setting or tradition associated with a telling. It makes no claim of exclusive origin. The combat sections, boss status, illustrations and floor assignments are fictional. The archive remains readable before a first encounter. A diamond marks a creature that has engaged a player on this save. A gold star marks a defeat in the campaign. The practice arena uses a separate character, so a duel never unlocks a campaign discovery, grants a trophy or ends a run.
 
+## Kumbookarno
+
+The [27th entry](https://radr.nxtdev.xyz/gameradr/dioblo/?primbon=kumbookarno) is an original ambush boss. His page shows the roll, quake, and stagger. Three rubies track his heals and the damage bonus rises to +25%, +50%, then +75%. Entering the sealed room earns discovery. Surviving his defeat inside the room earns the star. Both solo and online play count on this device. Only the 26 regular creatures have practice matches. The six-guardian challenge stays separate.
+
 ## Sources for the twelve additions
 
 - **Kuntilanak.** The [study of Pontianak and Malay modernity in Bijdragen tot de Taal-, Land- en Volkenkunde](https://doi.org/10.1163/22134379-17601001) connects the ghost to the city's founding stories.

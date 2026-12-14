@@ -6,7 +6,7 @@ An isometric dark-fantasy action RPG set beneath a Javanese Kraton. Choose a Sat
 
 ## Kumbookarno and hero skill trees · 14 December 2026
 
-From floor 3, an ordinary room may turn into a [sealed arena](docs/KUMBOOKARNO.md). When Kumbookarno crouches, dodge across his rolling path. When he raises both fists, get outside the circle. Strike during his recovery to deal 25% more damage. In multiplayer, allies can enter to help.
+From floor 3, an ordinary room may turn into a [sealed arena](docs/KUMBOOKARNO.md). When Kumbookarno crouches, dodge across his rolling path. When he raises both fists, get outside the circle. Strike during his recovery to deal 25% more damage. Each ruby heals him from 25% to 75% health and adds 25 percentage points to his damage bonus, up to +75%. In multiplayer, allies can enter to help.
 
 Open **Pohon Jurus / Skill tree** with the HUD, **T** or **L3**. Each class has [three paths and six points](docs/SKILL-TREE.md). Finish a branch to call its class spirit. Online characters earn their points through play.
 
@@ -74,7 +74,7 @@ The Kraton is your refuge between descents. Prepare your character, learn skills
 - **Procedural exploration:** connected rooms, three-tile-wide corridors, and multiple dungeon biomes.
 - **Action combat:** attacks, dashes, skills, area effects, dynamic lighting, and impact animation.
 - **Character progression:** equipment, loot, learned skills, and build choices.
-- **A living bestiary:** 26 folklore-inspired creatures, animated previews, and bilingual lore in a weathered primbon interface.
+- **A living bestiary:** 27 entries including [Kumbookarno](https://radr.nxtdev.xyz/gameradr/dioblo/?primbon=kumbookarno), animated previews, and bilingual lore in a weathered primbon interface.
 - **A cinematic opening:** a lone pahlawan answers the pusaka across five painted scenes, with Indonesian narration, English/Indonesian subtitles, skip, and replay.
 - **Indonesian-inspired HUD:** reactive health and spirit vessels with traditional ornamentation.
 - **Accessibility options:** reduced motion, lightweight graphics, sound controls, and English/Indonesian UI.

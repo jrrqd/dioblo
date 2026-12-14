@@ -5,6 +5,7 @@ import { mulberry32, isFloorAt } from './dungeon.js';
 import { blockedAt, bodyBlocked, circleContact, moveWithSlide } from './collision.js';
 
 export const KUM='kumbookarno';
+export const KUM_HEALS=3;
 export const KUM_DEF={
   id:KUM,name:'Kumbookarno',tier:5,boss:true,phases:2,ai:'ambush',
   hp:312,dmg:[30,50],armor:17,speed:1.55,xp:245,gold:[142,282],
@@ -57,6 +58,7 @@ export function kumSpawn(f,room,heroes,bodies){
 }
 
 export function wakeKum(e,depth,partySize=1){
+  e.healsUsed=0;
   e.radius=BODY;
   e.maxHp=e.hp=Math.round((KUM_DEF.hp+52*(depth-3))*(1+.42*(partySize-1)));
   e.faceX=0;e.faceY=1;e.state='chase';e.anim='idle';e.phase=1;
@@ -101,11 +103,25 @@ function recover(e){
   e.state='attack';e.recovery=e.cast.recovery;e.anim='attack';e.animT=0;e.wind=0;
 }
 
-export function kumStrike(depth,maximum,c){
-  // Level-appropriate armor and guard still matter. Always leave a full
-  // health hero a chance to drink after a single mistimed roll.
+// Resolve each hit before the death/loot path, including lethal overkill.
+// The same committed roll continues, so a heal never cancels a dodge tell.
+export function reviveKum(e){
+  if(e.dead || e.hp>e.maxHp*.25 || e.healsUsed>=KUM_HEALS)return false;
+  e.healsUsed=(e.healsUsed||0)+1;
+  e.hp=Math.round(e.maxHp*.75);
+  e.phase=2;
+  return true;
+}
+
+export function kumBonus(healsUsed=0){
+  return Math.min(KUM_HEALS,Math.max(0,healsUsed))*25;
+}
+
+export function kumStrike(depth,maximum,c,healsUsed=0){
+  // Cap the base roll before stacking rage. Late rolls can be lethal
+  // even at full health, depending on armor and guard.
   const raw=Math.min(maximum*.73,Math.max(maximum*.35,41+4*depth));
-  return c.kind==='roll'?raw:raw*.62;
+  return (c.kind==='roll'?raw:raw*.62)*(1+kumBonus(healsUsed)/100);
 }
 
 export function tickKum(e,dt,f,room,heroes,scenery,move,impact,smash){

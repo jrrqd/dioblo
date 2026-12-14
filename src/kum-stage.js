@@ -72,10 +72,15 @@ export function frameGiant(g){
     return;
   }
   if(!stage){
-    stage=g.giantStage={floor:g.floor,room:g.kumRoom,actor:e,start:t,phase:e.phase};
+    stage=g.giantStage={floor:g.floor,room:g.kumRoom,actor:e,start:t,phase:e.phase,healsUsed:e.healsUsed||0};
     announce(g,e,'intro');
   }
-  if(e.phase!==stage.phase){
+  if(e.healsUsed>stage.healsUsed){
+    stage.healsUsed=e.healsUsed;
+    stage.phase=e.phase;
+    announce(g,e,'heal');
+    g.combatVfx.emit('rise',e.x,e.y,{radius:2.6,color:'#ff3226',life:1.1});
+  }else if(e.phase!==stage.phase){
     stage.phase=e.phase;
     announce(g,e,'phase');
   }
@@ -211,6 +216,13 @@ export function giantEffects(ctx,g){
     const rolling=e.state==='charge',rage=e.phase===2;
     ctx.translate(p.x,p.y);ctx.scale(k,k);
     ctx.globalCompositeOperation='lighter';
+    if(e.healsUsed){
+      const y=rolling?-25:e.state==='attack'?-23:-38;
+      const glow=ctx.createRadialGradient(0,y,3,0,y,49);
+      glow.addColorStop(0,'rgba(255,28,4,'+(.12+.035*e.healsUsed+.025*Math.sin(t*5))+')');
+      glow.addColorStop(1,'rgba(226,8,0,0)');
+      ctx.fillStyle=glow;ctx.fillRect(-49,y-49,98,98);
+    }
     if(e.state==='attack' && !settings.reducedMotion){
       scatter(ctx,(t-stage.change)/.48,e.cast?.kind==='quake'?40:28,settings.lowQuality?7:19);
     }

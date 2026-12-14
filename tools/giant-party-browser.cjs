@@ -85,8 +85,18 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     await sync('opening');
     // Reduce only the remaining life, then finish through an actual command
     // from the archer. Both sessions must receive the identical release.
-    giant.hp=1;
     const archer=r.players[0];
+    for(let i=1;i<=3;i++){
+      giant.hp=1;archer.cd=0;
+      const dx=giant.x-archer.x,dy=giant.y-archer.y,d=Math.hypot(dx,dy);
+      archer.actions.attack={x:dx/d,y:dy/d};
+      advance(1);
+      assert.equal(giant.healsUsed,i);
+      assert.ok(!giant.dead && r.kumRoom);
+      await sync('heal-'+i);
+      for(const page of pages)await page.waitForFunction(n=>qa.scene.giantStage?.actor.healsUsed===n,i);
+    }
+    giant.hp=1;
     await pages[0].evaluate(()=>{
       const g=qa.scene,e=g.giantStage.actor;
       const x=e.x-g.player.x,y=e.y-g.player.y,d=Math.hypot(x,y);
@@ -98,6 +108,7 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
     assert.ok(giant.dead);
     assert.equal(r.kumRoom,null);
     await sync('clear');
+    for(const page of pages)assert.ok(await page.evaluate(()=>qa.data.encounters.includes('kumbookarno') && qa.data.defeated.includes('kumbookarno')));
     for(const p of pages)await p.waitForFunction(()=>!qa.scene.kumRoom && qa.scene.bossCue?.kind==='victory');
     assert.deepEqual(errors,[]);
     console.log('WebGL and touch Canvas shared the ambush, warning, roll, hit, counter window and unseal.');

@@ -4,7 +4,7 @@ import {placeHazards} from '../src/hazards.js';
 import assert from 'node:assert/strict';
 import {installDom} from './dom-stub.mjs';
 import {generateFloor,mulberry32,isFloorAt} from '../src/dungeon.js';
-import {KUM,kumPlan,insideKum,kumDanger,kumSpawn} from '../src/kumbookarno.js';
+import {KUM,reviveKum,kumStrike,kumPlan,insideKum,kumDanger,kumSpawn} from '../src/kumbookarno.js';
 import {roomWorld,installFloor,createPlayer,applyInput,step,packRoom,restoreRoom,resume,GRACE_MS} from '../server/world.mjs';
 import {wireSnapshot,sparseFrame} from '../server/wire.mjs';
 import {mergeOnlineFrame} from '../src/online/client.js';
@@ -15,6 +15,20 @@ const {makeCharacter}=await import('../src/classes.js');
 const {load}=await import('../src/save.js');
 const {SKILLS}=await import('../src/skills.js');
 Math.random=mulberry32(117);
+{
+  const e={hp:26,maxHp:100};
+  assert.equal(reviveKum(e),false);
+  for(let n=1;n<=3;n++){
+    e.hp=n===1?25:-500;
+    assert.ok(reviveKum(e));
+    assert.equal(e.hp,75);
+    assert.equal(e.healsUsed,n);
+    for(const kind of ['roll','quake'])
+      assert.equal(kumStrike(4,120,{kind},n),kumStrike(4,120,{kind})*(1+.25*n));
+  }
+  e.hp=0;
+  assert.equal(reviveKum(e),false);
+}
 let eligible=0,lairs=0;
 for(let depth=1;depth<=25;depth++)for(let seed=1;seed<=40;seed++){
   const f=generateFloor(depth,seed),room=kumPlan(f);
@@ -43,6 +57,7 @@ function solo(cls='satria'){
   p.x=g.cam.x=20.5;p.y=g.cam.y=34.5;
   g.update(app.input);
   assert.ok(g.kumRoom && !g.kumPlan && load().character.kumLock);
+  assert.ok(load().encounters.includes(KUM));
   const e=g.enemies.find(e=>e.type===KUM);
   assert.ok(e && e.isBoss);
   return {g,p,e};
@@ -91,6 +106,9 @@ function wait(e,state,n=300){
   wait(e,'wind');
   assert.equal(e.cast.kind,'roll');
   assert.ok(e.cast.speed>17 && e.cast.windup>=.8);
+  e.damage(1e6);
+  assert.equal(e.healsUsed,1);
+  assert.equal(load().character.kumLock.healsUsed,1);
   e.damage(5);
   app.checkpointCampaign();
   const saved=load();
@@ -104,6 +122,9 @@ function wait(e,state,n=300){
   assert.ok(resumed.kumRoom);
   assert.equal(resumed.seed,g.seed);
   assert.equal(resumed.enemies.find(a=>a.type===KUM).hp,e.hp);
+  const returned=resumed.enemies.find(a=>a.type===KUM);
+  assert.equal(returned.healsUsed,1);
+  assert.equal(returned.phase,2);
   assert.equal(resumed.player.hp,p.hp);
 }
 for(const [cls,id,dx] of [['pesilat','langkah_kabut',-1],['satria','lunging_kaki',-1],['pemburu','lompat_pohon',1],['dukun',null,-1]]){
@@ -118,6 +139,13 @@ for(const [cls,id,dx] of [['pesilat','langkah_kabut',-1],['satria','lunging_kaki
   assert.ok(!app.pending && g.message.includes('Kumbookarno'));
   g.nextFloor();
   assert.equal(g.depth,4);
+  for(let i=1;i<=3;i++){
+    e.damage(1e6);
+    assert.equal(e.healsUsed,i);
+    assert.equal(e.hp,Math.round(e.maxHp*.75));
+    assert.ok(g.kumRoom && !e.dead);
+    assert.equal(g.char.inv.filter(a=>a.relicOf===KUM).length,0);
+  }
   e.damage(1e6);
   assert.ok(!g.kumRoom && !load().character.kumLock);
   assert.equal(g.char.inv.filter(i=>i.relicOf===KUM).length,1);
@@ -210,7 +238,18 @@ function online(){
   p.away=true;
   resume(r,p,now+GRACE_MS+10);
   assert.ok(insideKum(room,p,p.radius),'disconnect does not move the hero out');
-  p.x=e.x+1.05;p.y=e.y;e.hp=1;
+  p.x=e.x+1.05;p.y=e.y;
+  for(let i=1;i<=3;i++){
+    e.hp=1;p.cd=0;
+    send(p,{attack:true,aimX:-1});run(r);
+    assert.ok(r.kumRoom && !e.dead && !r.loot.length);
+    assert.equal(e.healsUsed,i);
+    assert.equal(e.hp,Math.round(e.maxHp*.75));
+    assert.equal(wireSnapshot(r,now,p).enemies[0].healsUsed,i);
+    const restored=restoreRoom(JSON.parse(JSON.stringify(packRoom(r))));
+    assert.equal(restored.enemies[0].healsUsed,i);
+  }
+  e.hp=1;p.cd=0;
   send(p,{attack:true,aimX:-1});run(r);
   assert.ok(e.dead && !r.kumRoom);
   assert.equal(p.sheet.bosses,1);

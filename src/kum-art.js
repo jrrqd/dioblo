@@ -14,10 +14,10 @@ const finish=[
 const usable=img=>img?.complete && img.naturalWidth>0;
 let main,walk,impact,preview;
 export let sealArt;
-function sheet(name){
+function sheet(name,version=''){
   const img=new Image();
   img.decoding='async';
-  img.src=new URL('../assets/painted/'+name+'.webp',import.meta.url).href;
+  img.src=new URL('../assets/painted/'+name+'.webp'+version,import.meta.url).href;
   return img;
 }
 export function warmGiant(){
@@ -26,7 +26,7 @@ export function warmGiant(){
   preview.src=previewURL;
   main=sheet('kumbookarno');
   walk=sheet('kumbookarno-stride');
-  impact=sheet('kumbookarno-impact');
+  impact=sheet('kumbookarno-impact', '?v=3');
   sealArt=sheet('kumbookarno-seal');
 }
 export function giantPose(e,time){
@@ -91,6 +91,7 @@ export function paintGiant(ctx,e,cam,time){
   ctx.translate(0,-a.dh*(a.pivot-.5));
   ctx.rotate(a.spin);
   if(a.mirror)ctx.scale(-1,1);
+  if(e.healsUsed)ctx.filter='saturate(160%) brightness(115%)';
   ctx.drawImage(a.sheet,a.sourceX,a.sourceY,a.sw,a.sh,-a.dw/2,-a.dh/2,a.dw,a.dh);
   ctx.restore();
 }

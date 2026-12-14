@@ -9,6 +9,8 @@ When a giant roars and masks chain the doors shut, watch his hands. Both fists o
 | Hands down after impact | Strike while he recovers. Damage increases by 25% during the opening. |
 | Phase II | At half health he enrages on his next pursuit. The roll accelerates and his openings shorten. |
 
+Three rubies on the health bar show how many heals remain. The first three hits that take him to 25% health or lower each spend one ruby and restore him to 75%, even on a lethal blow. His skin glows red and his rolls and quakes deal 25%, 50% and finally 75% more damage than their base values. The third bonus lasts until defeat. A heal preserves the current attack and its warning. After all three rubies go dark, finish him to break the seal.
+
 Kumbookarno is an original, fictional wayang-inspired giant. He is separate from the six scheduled floor guardians. The encounter cannot replace a guardian duel or interrupt practice.
 
 ## Where he appears
