@@ -71,23 +71,29 @@ export class FloorMarks {
       this.scale=scale;
       this.full=painter(W*scale,H*scale);
       this.full.scale(scale,scale);
-      this.patch=painter(Math.ceil(W*scale/2),Math.ceil(H*scale/2));
-      this.patch.globalCompositeOperation='copy';
+      this.patches=[6,4,2].map(divisor=>{
+        const patch=painter(Math.ceil(W*scale/divisor),Math.ceil(H*scale/divisor));
+        patch.globalCompositeOperation='copy';
+        return patch;
+      });
       this.previous=null;
     }
-    // Upload one quarter of the texture for small moving marks. The patch
+    // Use the smallest reusable upload that fits. A single vent usually
+    // needs only 1/36 of the texture, even during movement. The patch
     // must contain BOTH frames so it also erases any previous position.
     // Pixel-aligned offsets preserve the original projection and UVs.
     const next=circleBounds(scene,scale),old=this.previous;
     let ctx=this.full,x=0,y=0;
     if(old && next){
-      const {width,height}=this.patch.canvas;
       const left=Math.min(old.left,next.left),top=Math.min(old.top,next.top);
-      if(Math.max(old.right,next.right)-left<=width &&
-         Math.max(old.bottom,next.bottom)-top<=height){
-        ctx=this.patch;
+      const w=Math.max(old.right,next.right)-left,h=Math.max(old.bottom,next.bottom)-top;
+      for(const patch of this.patches){
+        const {width,height}=patch.canvas;
+        if(w>width || h>height)continue;
+        ctx=patch;
         x=Math.max(0,Math.min(left,this.full.canvas.width-width));
         y=Math.max(0,Math.min(top,this.full.canvas.height-height));
+        break;
       }
     }
     this.previous=next;
@@ -95,7 +101,7 @@ export class FloorMarks {
     // the full canvas origin. Copy integer pixels without resampling.
     this.full.clearRect(0,0,W,H);
     scene.drawTelegraphs(this.full);
-    if(ctx===this.patch)ctx.drawImage(this.full.canvas,-x,-y);
+    if(ctx!==this.full)ctx.drawImage(this.full.canvas,-x,-y);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D,this.texture);
     if(resize)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,ctx.canvas);

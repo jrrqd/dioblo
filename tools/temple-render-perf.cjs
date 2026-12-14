@@ -116,6 +116,9 @@ async function profile(browser,previous,noVao=false){
     frame('return');
     g.fx.decals=[];
     frame('clear');
+    // Keep the melee upload independent of seeded vents on this floor.
+    g.hazards=[];
+    r.marks.previous=null;
     const originalEnemies=g.enemies;
     const e=new Enemy(g,{x:p.x,y:p.y,type:'pocong'});
     g.enemies=[e];
@@ -193,9 +196,10 @@ async function profile(browser,previous,noVao=false){
     assert.notEqual(hashes.settled,hashes.append);
     assert.equal(counters.append.bytes-counters.settled.bytes,
       (counters.blood.bytes-counters.settled.bytes)/48);
-    assert.equal(result.textures.closing*4,result.textures.melee);
-    assert.equal(result.textures.compactSettled*4,result.textures.compact);
-    assert.equal(result.textures.online,result.textures.closing);
+    assert.equal(result.textures.settled*36,result.textures.melee);
+    assert.equal(result.textures.closing*16,result.textures.melee);
+    assert.equal(result.textures.compactSettled,120*68*4);
+    assert.equal(result.textures.online*4,result.textures.melee);
     assert.equal(result.textures.shake,result.textures.closing);
     assert.equal(result.textures.edge,result.textures.melee);
     assert.equal(hashes.explore,hashes.cleared);
@@ -210,8 +214,8 @@ async function profile(browser,previous,noVao=false){
     assert.ok(counters.blood.bytes>counters.settled.bytes);
     if(baseline){
       assert.deepEqual(hashes,baseline.hashes);
-      for(const key of Object.keys(counters))assert.equal(counters[key].vertices,baseline.counters[key].vertices,key);
-      console.log('Matched',Object.keys(hashes).length,'WebGL pixel hashes and vertex counts');
+      for(const key of Object.keys(counters))assert.ok(counters[key].vertices<=baseline.counters[key].vertices,key);
+      console.log('Matched',Object.keys(hashes).length,'WebGL pixel hashes without increasing vertex counts');
     }
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

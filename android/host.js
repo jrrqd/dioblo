@@ -1,6 +1,8 @@
-// Only the packaged app imports this module. The native host can invoke two
-// operations but the web game receives no Java objects or device privileges.
+// Only the packaged app imports this module.
 import {app} from './main.js';
+import {installTelemetry} from './telemetry.js';
+
+installTelemetry(app);
 
 window.diobloBackground=()=>{
   app.input.reset();

@@ -624,5 +624,10 @@ export class Interface {
       toggle.append(node('span',caption),node('b',s[key]?'Aktif':'Nonaktif'));
       (key==='muted'?sound:display).appendChild(toggle);
     }
+    if(this.app.analytics){
+      const privacy=button(en?'Privacy · Analytics':'Privasi · Analitik',()=>this.app.analytics.openSettings(getLanguage()));
+      privacy.dataset.focusKey='privacy';privacy.className='settings-toggle';
+      sound.appendChild(privacy);
+    }
   }
 }

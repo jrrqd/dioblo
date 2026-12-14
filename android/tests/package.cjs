@@ -1,5 +1,5 @@
 // Smoke-test the APK's actual ZIP payload under the Android origin. The browser
-// must load every dependency from the APK and never request a server.
+// must load every dependency from the APK or verified media pack and never request a server.
 const {chromium}=require('playwright');
 const {execFileSync}=require('node:child_process');
 const {mkdtempSync,rmSync,existsSync,readFileSync}=require('node:fs');
@@ -19,11 +19,26 @@ const policy="default-src 'none'; base-uri 'none'; form-action 'none'; frame-anc
   const temp=mkdtempSync(join(tmpdir(),'dioblo-apk-'));
   let browser;
   try{
-    execFileSync('python3',['-c',`import sys,zipfile
+    execFileSync('python3',['-c',`import sys,zipfile,json,hashlib,pathlib
+def sha(data): return hashlib.sha256(data).hexdigest()
 with zipfile.ZipFile(sys.argv[1]) as archive:
     for entry in archive.namelist():
         if entry.startswith('assets/web/'):
-            archive.extract(entry, sys.argv[2])`,apk,temp]);
+            assert not entry.endswith(('.mp3','.webp','.jpg'))
+            archive.extract(entry, sys.argv[2])
+    spec=json.loads(archive.read('assets/ota.json'))
+    game=json.loads(archive.read('assets/web/release.json'))
+    assert game['ota']==spec['sha256']
+    pack=pathlib.Path(sys.argv[1]).parent/'ota'/(game['ota']+'.zip')
+    assert pack.stat().st_size==spec['bytes'] and sha(pack.read_bytes())==game['ota']
+    with zipfile.ZipFile(pack) as media:
+        assert sorted(media.namelist())==sorted(spec['files'])
+        for entry in media.infolist():
+            name=entry.filename
+            assert name.startswith('assets/') and '..' not in name and name.endswith(('.mp3','.webp','.jpg'))
+            assert entry.compress_type==zipfile.ZIP_STORED
+            assert sha(media.read(entry))==spec['files'][name]==game['files'][name]
+            media.extract(entry,pathlib.Path(sys.argv[2])/'assets/web')`,apk,temp]);
     const root=join(temp,'assets/web');
     const release=JSON.parse(readFileSync(join(root,'release.json')));
     assert.equal(release.platform,'android');

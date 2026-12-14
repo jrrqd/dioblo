@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+// Keep Gradle clean separate from the test signing identity and published files.
+layout.buildDirectory = file('.gradle-output')
+def withFirebase = providers.gradleProperty('analytics').getOrElse('false').toBoolean()
+def stage = file('build/staged')
+android {
+    namespace 'xyz.nxtdev.radr.dioblo'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId providers.gradleProperty('packageId').getOrElse('xyz.nxtdev.radr.dioblo.debug')
+        minSdk 26
+        targetSdk 36
+        versionCode providers.gradleProperty('appCode').getOrElse('3').toInteger()
+        versionName providers.gradleProperty('appVersion').getOrElse('1.5.0')
+    }
+    sourceSets {
+        main {
+            manifest.srcFile new File(stage,'AndroidManifest.xml')
+            java.srcDirs = ['src', withFirebase ? 'firebase' : 'noop']
+            res.srcDirs = ['res', new File(stage,'res')]
+            assets.srcDirs = [new File(stage,'assets')]
+        }
+    }
+    buildTypes {
+        debug { signingConfig = null }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    dependenciesInfo { includeInApk = false }
+}
+dependencies {
+    if(withFirebase) implementation 'com.google.firebase:firebase-analytics:23.0.0'
+}

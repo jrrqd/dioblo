@@ -12,9 +12,9 @@ Open **Pohon Jurus / Skill tree** with the HUD, **T** or **L3**. Each class has 
 
 ## Android · Single-player
 
-[Download the Android preview APK](https://github.com/jrrqd/dioblo/releases/download/android-1.5.0-solo.1/dioblo-preview.apk) · [Checksum](https://github.com/jrrqd/dioblo/releases/download/android-1.5.0-solo.1/dioblo-preview.apk.sha256) · [Install and build instructions](android/README.md)
+[Download the Android preview APK](https://github.com/jrrqd/dioblo/releases/download/android-1.5.0-solo.2/dioblo-preview.apk) · [Checksum](https://github.com/jrrqd/dioblo/releases/download/android-1.5.0-solo.2/dioblo-preview.apk.sha256) · [Install and build instructions](android/README.md)
 
-Play the campaign offline in landscape from the first launch. This test build includes all four heroes, skill trees, the 27-entry Bestiary and Kumbookarno’s three healing rubies. Saves stay on the device. The APK has no Internet permission. For multiplayer, use [the web game](https://radr.nxtdev.xyz/gameradr/dioblo/?mode=online).
+Install the small single-player APK, then tap Download on first launch for 67.7 MB of artwork and audio from RADR. Play offline in landscape after setup. This test build includes all four heroes, skill trees, the 27-entry Bestiary and Kumbookarno’s three healing rubies. Saves stay on the device. Firebase Analytics is off by default. You can opt in or out under Settings → Privacy. For multiplayer, use [the web game](https://radr.nxtdev.xyz/gameradr/dioblo/?mode=online).
 
 ## Kraton trails · 12 December 2026
 

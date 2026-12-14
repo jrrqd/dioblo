@@ -41,6 +41,7 @@ import { BASE_POISON_SECONDS, upgradeValue } from '../run-upgrades.js';
 import { W, H, TILE_W, TILE_H, WALL_H, COMBAT, RARITY_COLOR, clamp, rand, randInt, choice, DIFFICULTIES } from '../config.js';
 import { generateFloor, isFloorAt, FLOOR, WALL } from '../dungeon.js';
 import { Camera } from '../iso.js';
+import { ACTIVE_RANGE } from '../creature-pack.js';
 import { Fx } from '../fx.js';
 import { Lighting, torchColor } from '../lighting.js';
 import { Player } from '../entities/player.js';
@@ -57,8 +58,6 @@ import { text, textLines, panel, vignette, drawTouchStick } from '../ui.js';
 
 const MOVE_R = 0.30;
 const PROP_RADIUS = {rubble:.19, pillar:.32, chest:.30, urn:.23, banner:.13};
-// How far from the player a creature is still simulated and drawn.
-const ACTIVE_RANGE = 17;
 
 // The skill row in the HUD.
 //
@@ -138,6 +137,7 @@ export class Game {
 
     this.difficulty = DIFFICULTIES[this.app.data.settings.difficulty] || DIFFICULTIES.biasa;
     this.spawnFloor();
+    if(!payload.online && !app.practiceId)app.analytics?.event('floor_entered',this.char,this.depth);
 
     this.audio.setMusic('dungeon', this.floor.kind === 'lord' ? 2 : 1, this.floor.biome.id);
   }
@@ -237,6 +237,7 @@ export class Game {
     const first=seen && !seen.includes(KUM);
     if(first)seen.push(KUM);
     if(!lock || first)this.app.persist();
+    if(!lock && !this.practice)this.app.analytics?.event('giant_encounter',this.char,this.depth);
   }
 
   // ── helpers ──────────────────────────────────────────────────────────────
@@ -281,7 +282,18 @@ export class Game {
           body.y >= top && body.y <= bottom) nearby.push(body);
     };
     this.sceneryBodies().forEach(add);
-    this.enemies.forEach(add);
+    // Preserve floor order for equal-time contacts. During pursuit the pack
+    // pass already collected all simulated enemies and a two-tile margin.
+    // A long sweep outside that window still needs the full floor.
+    const pack=this.creaturePack;
+    const bodies=this._enemyStep && pack?.tick===this.floorT && pack.list===this.enemies &&
+      pack.count===this.enemies.length && left>=pack.left && right<=pack.right &&
+      top>=pack.top && bottom<=pack.bottom ? pack.bodies : this.enemies;
+    for(let i=0;i<bodies.length;i++){
+      const body=bodies[i];
+      if(body!==ent && !body.dead && body.x>=left && body.x<=right &&
+         body.y>=top && body.y<=bottom)nearby.push(body);
+    }
     for(const ally of this.allies)if(ally.radius)add(ally);
     add(this.player);
     return nearby;
@@ -713,6 +725,7 @@ export class Game {
     }
     this.char.kills = (this.char.kills || 0) + 1;
     if (e.isBoss) this.char.bosses = (this.char.bosses || 0) + 1;
+    if(e.type===KUM && !this.practice)this.app.analytics?.event('giant_defeated',this.char,this.depth);
 
     const px = this.cam.project(e.x, e.y).x;
     const py = this.cam.project(e.x, e.y).y;
@@ -824,6 +837,7 @@ export class Game {
       record:deepest>(this.app.data.settings.bestFloor||0),
     };
     this.deathSummary = {...run, cause:this.lastDamageSource || 'Makhluk Kadhaton', upgrades:[...ch.runUpgrades]};
+    if(!this.practice)this.app.analytics?.event('hero_defeated',ch,this.depth);
     this.app.recordRun(this.deathSummary);
     if (!this.app.interface?.available) this.app.go('title');
   }
@@ -847,6 +861,10 @@ export class Game {
     this.cam.y = this.player.y;
     this.spawnFloor();
     this.app.persist();
+    if(!this.practice){
+      this.app.analytics?.event('floor_cleared',this.char,completed);
+      this.app.analytics?.event('floor_entered',this.char,this.depth);
+    }
     this.audio.play('descend');
     this.audio.setMusic('dungeon', this.floor.kind === 'lord' ? 2 : 1, this.floor.biome.id);
     this.say('Lantai ' + this.depth + ' — ' + (ZONE_LORE[this.floor.biome.id]?.name || this.floor.biome.name));
@@ -939,6 +957,7 @@ export class Game {
     // holds well over a hundred creatures and updating every one of them each
     // frame is the single easiest way to lose the 60fps budget.
     const p = this.player;
+    this._enemyStep=true;
     for (const e of this.enemies) {
       if (!e.dead && e.poisonT>0) { e.poisonT-=dt; e.poisonTick=(e.poisonTick||0)+dt; if(e.poisonTick>=0.5){ e.poisonTick-=0.5; e.damage(e.poisonDps*0.5,{kind:'poison'}); } }
       if (Math.abs(e.x - p.x) > ACTIVE_RANGE || Math.abs(e.y - p.y) > ACTIVE_RANGE) continue;
@@ -947,8 +966,14 @@ export class Game {
         e.state=e.anim='idle';e.wind=0;e.cast=null;e.leapHeight=0;
         continue;
       }
+      // If knockback carries the active area beyond the snapshot, disable
+      // it before an unindexed creature could move or blink into range.
+      const pack=this.creaturePack;
+      if(pack?.tick===this.floorT && (e.x<pack.left || e.x>pack.right ||
+        e.y<pack.top || e.y>pack.bottom))this._enemyStep=false;
       e.update(dt);
     }
+    this._enemyStep=false;
     for (const pr of this.projectiles) if(!pr.dead) pr.update(dt);
     for (const pk of this.pickups) pk.update(dt);
 
@@ -1288,12 +1313,12 @@ export class Game {
     this.fx.drawDecals(ctx, this.cam);
     visibleVents(this);
     this.drawTelegraphs(ctx);
+    const heroScreen=this.cam.project(this.player.x,this.player.y,this._heroScreen ||= {});
     for (const it of list) {
       switch (it.kind) {
         case 'tile':
           if (it.t === WALL) {
-            const pp=this.cam.project(this.player.x,this.player.y);
-            const hides= Math.abs(it.p.x-pp.x)<30 && it.p.y>pp.y-5 && it.p.y<pp.y+WALL_H;
+            const hides= Math.abs(it.p.x-heroScreen.x)<30 && it.p.y>heroScreen.y-5 && it.p.y<heroScreen.y+WALL_H;
             ctx.globalAlpha=hides?0.22:1;
             if(court.local(it.x,it.y)){
               ctx.save();ctx.translate(it.p.x,it.p.y);ctx.scale(1,.55);

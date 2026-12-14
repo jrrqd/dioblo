@@ -19,6 +19,8 @@ import android.window.OnBackInvokedDispatcher;
 public final class GameActivity extends Activity {
     private FrameLayout stage;
     private WebView game;
+    private MediaInstaller installer;
+    private MediaPack pack;
     private boolean resumed;
 
     @Override protected void onCreate(Bundle state) {
@@ -41,7 +43,21 @@ public final class GameActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::gameBack);
         }
-        openGame();
+        installer = new MediaInstaller(this, stage, ready -> {
+            pack = ready;
+            installer = null;
+            openGame();
+        });
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (installer != null) installer.start();
+    }
+
+    @Override protected void onStop() {
+        if (installer != null) installer.stop();
+        super.onStop();
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -63,13 +79,14 @@ public final class GameActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         CookieManager.getInstance().setAcceptCookie(false);
-        game.setWebViewClient(new GameClient(getAssets(), () -> {
+        game.setWebViewClient(new GameClient(getAssets(), pack, () -> {
             discardGame();
             if (!isFinishing() && !isDestroyed()) openGame();
         }));
         if (!resumed) game.setVisibility(View.INVISIBLE);
         stage.addView(game);
         // Ignore Intent data. The only entry point is the packaged document.
+        AnalyticsBridge.attach(game);
         game.loadUrl(GameContent.HOME);
     }
 
@@ -94,7 +111,7 @@ public final class GameActivity extends Activity {
     }
 
     private void gameBack() {
-        if (game == null) return;
+        if (game == null) { moveTaskToBack(true); return; }
         game.evaluateJavascript("window.diobloBack && window.diobloBack()", result -> {
             if (resumed && !"true".equals(result)) moveTaskToBack(true);
         });
@@ -104,18 +121,24 @@ public final class GameActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        AnalyticsBridge.resume(this);
         resumed = true;
-        game.setVisibility(View.VISIBLE);
-        game.onResume();
+        if (game != null) {
+            game.setVisibility(View.VISIBLE);
+            game.onResume();
+        }
         immersive();
     }
 
     @Override protected void onPause() {
         resumed = false;
-        game.evaluateJavascript("window.diobloBackground && window.diobloBackground()", null);
-        // Visibility also drives the game's audio, game clock and input hooks.
-        game.setVisibility(View.INVISIBLE);
-        game.onPause();
+        if (game != null) {
+            game.evaluateJavascript("window.diobloBackground && window.diobloBackground()", null);
+            // Visibility also drives the game's audio, game clock and input hooks.
+            game.setVisibility(View.INVISIBLE);
+            game.onPause();
+        }
+        AnalyticsBridge.pause(this);
         super.onPause();
     }
 
@@ -126,7 +149,11 @@ public final class GameActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (installer != null) installer.stop();
         if (game != null) discardGame();
+        if (pack != null) {
+            try { pack.close(); } catch (java.io.IOException ignored) {}
+        }
         super.onDestroy();
     }
 }

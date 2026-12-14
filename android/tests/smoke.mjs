@@ -56,7 +56,9 @@ try {
     assert.equal(state.intro,'ready','Wait for narration and artwork on a fresh install.');
     assert.equal(state.voice,true);
   }
-  assert(!adb('shell','dumpsys','package',id).includes('android.permission.INTERNET'));
+  const permissions=adb('shell','dumpsys','package',id);
+  assert(permissions.includes('android.permission.INTERNET'));
+  assert.doesNotMatch(permissions,/permission\.(AD_ID|ACCESS_ADSERVICES)/);
   assert(await evaluate(`(async()=>{
     const {OnlineLobby}=await import(new URL('./src/game-mode.js',location.href).href);
     return OnlineLobby===null;

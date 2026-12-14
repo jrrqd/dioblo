@@ -3,6 +3,8 @@
 // a neighbour: the owner of an attack warning must stay where it committed.
 const CELL=1.5;
 const RANGE=13;
+export const ACTIVE_RANGE=17;
+const BODY_RANGE=ACTIVE_RANGE+2;
 const START_GAP=.21;
 const IMPACT_GAP=.17;
 
@@ -15,7 +17,7 @@ export function packFor(game) {
     const rows=Math.ceil(game.floor.h/CELL)+2;
     pack=game.creaturePack={
       floor:game.floor,list,cols,tick:-1,nextStart:0,
-      cells:new Int32Array(cols*rows),links:new Int32Array(list.length),active:[],
+      cells:new Int32Array(cols*rows),links:new Int32Array(list.length),active:[],bodies:[],
     };
   }
   const now=game.floorT;
@@ -26,9 +28,16 @@ export function packFor(game) {
   pack.active.length=0;
   if(pack.links.length<list.length)pack.links=new Int32Array(list.length);
   const hero=game.player;
+  pack.left=hero.x-BODY_RANGE;pack.right=hero.x+BODY_RANGE;
+  pack.top=hero.y-BODY_RANGE;pack.bottom=hero.y+BODY_RANGE;
+  pack.bodies.length=0;
+  pack.count=list.length;
   for(let i=0;i<list.length;i++) {
     const other=list[i];
-    if(other.dead||Math.abs(other.x-hero.x)>RANGE||Math.abs(other.y-hero.y)>RANGE)continue;
+    if(other.dead || other.x<pack.left || other.x>pack.right ||
+       other.y<pack.top || other.y>pack.bottom)continue;
+    pack.bodies.push(other);
+    if(Math.abs(other.x-hero.x)>RANGE||Math.abs(other.y-hero.y)>RANGE)continue;
     const key=(Math.floor(other.y/CELL)+1)*pack.cols+Math.floor(other.x/CELL)+1;
     pack.links[i]=pack.cells[key];
     pack.cells[key]=i;

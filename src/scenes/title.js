@@ -40,6 +40,10 @@ export class Title {
     const audioRow=(channel,y)=>[-1,1].map(step=>({channel,step,x:step<0?258:402,y,w:32,h:26,label:step<0?'-':'+'}));
     this.rows=[this.diffButtons,this.textButtons,this.languageButtons,[this.maxStatsButton],
       audioRow('music',57),audioRow('effects',100),[this.muteButton],[this.motionButton],[this.qualityButton],[this.closeButton]];
+    if(app.analytics) {
+      this.privacyButton={x:348,y:16,w:86,h:24,label:''};
+      this.rows.push([this.privacyButton]);
+    }
     this.rowIndex=0;
     this.app.audio.setMusic('title',0);
     painting(GATE);
@@ -74,6 +78,7 @@ export class Title {
 
   apply(b) {
     const s=this.app.data.settings;
+    if(this.privacyButton && b===this.privacyButton)return this.app.analytics.openSettings(getLanguage());
     if(b===this.closeButton) {
       this.settingsOpen=false;
       return;
@@ -227,10 +232,12 @@ export class Title {
     ctx.fillStyle='#785e3a';ctx.fillRect(240,48,.5,195);
     for(const [i,options] of this.rows.entries()) {
       const {x,y,h,channel}=options[0];
-      const toggle=options.length===1 && options[0]!==this.closeButton;
+      const privacy=options[0]===this.privacyButton;
+      if(privacy)this.privacyButton.label=getLanguage()==='en'?'Privacy':'Privasi';
+      const toggle=options.length===1 && options[0]!==this.closeButton && !privacy;
       const focus=this.keyboard && this.rowIndex===i;
       if(titles[i])lettering(ctx,t(titles[i]),i<4?47:258,toggle?y+h/2:y-8,8.5,GOLD,{align:'left',width:toggle?117:174});
-      if(focus)diamond(ctx,(i<4?47:258)-7,y+h/2,3);
+      if(focus)diamond(ctx,(privacy?x:i<4?47:258)-7,y+h/2,3);
       if(channel) {
         const value=this.app.audio.mix[channel];
         lettering(ctx,Math.round(value*100)+'%',346,y+8,9,IVORY,{width:90});

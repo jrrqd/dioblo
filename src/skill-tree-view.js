@@ -134,6 +134,7 @@ export class SkillTreeView {
       this.pending=performance.now();
       g.act({learn:this.selected});
     }else if(learnNode(g.char,this.selected)){
+      if(!g.practice)a.analytics?.event('skill_learned',g.char,g.depth,this.selected);
       a.persist();
     }
   }

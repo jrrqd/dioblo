@@ -5,3 +5,6 @@
 *.apk
 *.idsig
 local.properties
+.gradle/
+.gradle-output/
+google-services.json

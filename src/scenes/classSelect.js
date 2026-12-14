@@ -299,6 +299,7 @@ export class ClassSelect {
     const cls=ORDER[this.sel];
     warmHeroTravel(cls,this.gender);
     this.app.character=makeCharacter(cls,this.name,this.gender);
+    this.app.analytics?.event('hero_chosen',this.app.character);
     this.app.audio.play('equip');
     this.app.go('hub');
   }

@@ -214,6 +214,30 @@ function rgb(hex) {
   if (!colors.has(hex)) colors.set(hex, [hex>>16&255,hex>>8&255,hex&255].map(n=>n/255));
   return colors.get(hex);
 }
+// Static terrain has fixed isometric axes. Project small runs of triangles
+// once at upload time, including seams, deep wall faces and rubble. At draw
+// time trim only the two ends so a visible chunk still uses one draw call
+// and keeps its original triangle order. Monuments use a separate batch.
+const RUN=24;
+function terrainBounds(data){
+  const bounds=new Float32Array(Math.ceil(data.length/(RUN*10))*4);
+  for(let start=0,j=0;start<data.length;start+=RUN*10,j+=4){
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    const end=Math.min(data.length,start+RUN*10);
+    for(let i=start;i<end;i+=10){
+      const x=(data[i]-data[i+2])*10;
+      const y=(data[i]+data[i+2])*5-data[i+1]*13;
+      left=Math.min(left,x);right=Math.max(right,x);
+      top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    bounds[j]=left; bounds[j+1]=top; bounds[j+2]=right; bounds[j+3]=bottom;
+  }
+  return bounds;
+}
+function outside(bounds,i,left,top,right,bottom){
+  return bounds[i]>right || bounds[i+1]>bottom || bounds[i+2]<left || bounds[i+3]<top;
+}
+
 class Mesh {
   constructor() { this.data=[]; this.monuments=[]; }
   tri(a,b,c,col,glow=0) {
@@ -731,6 +755,11 @@ class TempleRenderer {
     if(biomeId==='hutan_larangan'){
       for(const a of scene.allies||[])if(!a.dead && near(a.x,a.y))this.actors.push(a);
     }
+    // Undo camera shake and zoom in the same basis as the vertex shader.
+    // One logical pixel of padding covers float rounding and antialiasing.
+    const cx=(cam.x-cam.y)*10-(cam.shakeX||0)/zoom;
+    const cy=(cam.x+cam.y)*5-(cam.shakeY||0)/zoom;
+    const dx=(W/2+1)/zoom,dy=(H/2+1)/zoom;
     if(f.biome)batchBiomeDetails(this.projected,f,cam,time,settings,hero);
     for(let z=Math.max(0,Math.floor((cam.y-radius)/8)*8);z<Math.min(f.h,cam.y+radius);z+=8)
       for(let x=Math.max(0,Math.floor((cam.x-radius)/8)*8);x<Math.min(f.w,cam.x+radius);x+=8) {
@@ -768,10 +797,19 @@ class TempleRenderer {
             const size=kind===0?34:kind===1?23:15;
             m.monuments.push({x:prop.x+.5,y:prop.y+.5,kind,slot,size,base:.04});
           }
-          chunk={revision,buffer:gl.createBuffer(),count:m.data.length/10,monuments:m.monuments};
-          gl.bindBuffer(gl.ARRAY_BUFFER,chunk.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.data),gl.STATIC_DRAW);this.chunks.set(key,chunk);
+          const terrain=new Float32Array(m.data);
+          chunk={revision,buffer:gl.createBuffer(),count:terrain.length/10,monuments:m.monuments,
+                 bounds:terrainBounds(terrain)};
+          gl.bindBuffer(gl.ARRAY_BUFFER,chunk.buffer);gl.bufferData(gl.ARRAY_BUFFER,terrain,gl.STATIC_DRAW);this.chunks.set(key,chunk);
         }
-        if(chunk.count)this.drawBuffer(chunk.buffer,chunk.count);
+        const b=chunk.bounds;
+        let start=0,end=b.length;
+        while(start<end && outside(b,start,cx-dx,cy-dy,cx+dx,cy+dy))start+=4;
+        while(start<end && outside(b,end-4,cx-dx,cy-dy,cx+dx,cy+dy))end-=4;
+        if(start<end){
+          const first=start*RUN/4;
+          this.drawBuffer(chunk.buffer,Math.min(end*RUN/4,chunk.count)-first,first);
+        }
         for(const a of chunk.monuments)if(near(a.x,a.y))this.drawMonument(a);
       }
     const m=this.mesh;m.data.length=0;
