@@ -56,11 +56,11 @@ try {
     assert.equal(state.intro,'ready','Wait for narration and artwork on a fresh install.');
     assert.equal(state.voice,true);
   }
-  const presence=await evaluate(`fetch('./api/multi/presence',{signal:AbortSignal.timeout(8000)})
-    .then(r=>r.json()).then(body=>body.online).catch(()=>'unavailable')`);
-  console.log('Online presence',presence);
-  if(process.argv.includes('--online'))assert(Number.isSafeInteger(presence) && presence>=0);
-  if(process.argv.includes('--offline'))assert.equal(presence,'unavailable');
+  assert(!adb('shell','dumpsys','package',id).includes('android.permission.INTERNET'));
+  assert(await evaluate(`(async()=>{
+    const {OnlineLobby}=await import(new URL('./src/game-mode.js',location.href).href);
+    return OnlineLobby===null;
+  })()`));
   adb('shell','input','keyevent','KEYCODE_HOME');
   await delay(1500);
   assert(await evaluate('document.hidden'),'Activity background must pause the WebView');

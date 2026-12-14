@@ -1,5 +1,5 @@
 // Smoke-test the APK's actual ZIP payload under the Android origin. The browser
-// consumes packaged bytes only, with a local fixture for multiplayer presence.
+// must load every dependency from the APK and never request a server.
 const {chromium}=require('playwright');
 const {execFileSync}=require('node:child_process');
 const {mkdtempSync,rmSync,existsSync,readFileSync}=require('node:fs');
@@ -13,7 +13,7 @@ const extensions={js:'application/javascript',webp:'image/webp',jpg:'image/jpeg'
   html:'text/html',css:'text/css'};
 const policy="default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "+
   "script-src 'unsafe-inline' "+base+"src/; worker-src "+base+"src/; img-src 'self' data: blob:; "+
-  "style-src 'self' 'unsafe-inline'; media-src 'self'; connect-src "+base+'api/multi/';
+  "style-src 'self' 'unsafe-inline'; media-src 'self'; connect-src 'none'";
 
 (async()=>{
   const temp=mkdtempSync(join(tmpdir(),'dioblo-apk-'));
@@ -31,15 +31,13 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,
       serviceWorkers:'block',userAgent:'Mozilla/5.0 (Linux; Android 16; wv) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36'});
     const errors=[];
-    let presence=0;
+    assert.equal(release.mode,'single-player');
+    assert.ok(!Object.keys(release.files).some(name=>name.startsWith('src/online/') || name.startsWith('src/realm-count.') || name==='about.html'));
+    assert.doesNotMatch(readFileSync(join(root,'index.html'),'utf8'),/src\/online\/|realm-count/);
     page.on('pageerror',error=>errors.push(error.message));
     page.on('console',msg=>{if(msg.text().includes('Content Security Policy'))errors.push(msg.text());});
     await page.context().route('**/*',route=>{
       const url=route.request().url().split('?')[0], name=url.slice(base.length);
-      if(url===base+'api/multi/presence'){
-        presence++;
-        return route.fulfill({json:{online:7}});
-      }
       if(!url.startsWith(base) || !Object.hasOwn(release.files,name) || !existsSync(join(root,name))){
         errors.push('Unbundled URL '+url);
         return route.abort();
@@ -56,12 +54,20 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     await page.locator('.cinematic-skip').tap();
     await scene('title');
     assert.equal(await page.evaluate(()=>window.diobloBack()),false);
-    await page.evaluate(()=>qa.scene.activate({id:'online'}));
-    await scene('onlineLobby');
-    await page.waitForFunction(()=>document.querySelector('.online-lobby-count')?.textContent.startsWith('7 '));
-    assert(presence>0);
+    assert.deepEqual(await page.evaluate(()=>qa.scene.buttons.map(b=>b.id)),
+      ['mulai','kelas','pengaturan','intro','kredit','gema']);
+    assert(await page.evaluate(()=>{
+      const b=qa.scene.buttons[0];
+      qa.scene.activate({id:'online'});qa.go('onlineLobby');qa.goNow('online');
+      return b.x+b.w/2===240 && !qa.pending && qa.sceneName==='title';
+    }));
+    if(process.env.QA_OUT)await page.screenshot({path:join(process.env.QA_OUT,'android-title.png')});
+    await page.evaluate(()=>qa.scene.activate({id:'gema'}));
+    await page.waitForFunction(()=>qa.interface.archive?.ids.includes('kumbookarno'));
+    await page.evaluate(()=>qa.interface.archive.select('kumbookarno'));
+    assert.match(await page.locator('.primbon-story').innerText(),/\+75%/);
     assert(await page.evaluate(()=>window.diobloBack()));
-    await scene('title');
+    await page.waitForFunction(()=>!qa.scene.panel);
     await page.evaluate(()=>qa.scene.activate({id:'mulai'}));
     await scene('classSelect');
     await page.evaluate(()=>qa.scene.beginRun());
@@ -94,14 +100,27 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
       await Promise.all(files.map(id=>{
         const image=new Image();image.src='./assets/painted/'+id+'.webp';return image.decode();
       }));
+      const boss=g.giantStage.actor;
+      const {kumBonus}=await import('./src/kumbookarno.js');
+      for(let i=1;i<=3;i++){
+        boss.damage(1e6);
+        if(boss.dead || boss.hp!==boss.maxHp*.75 || kumBonus(boss.healsUsed)!==25*i)return false;
+      }
       window.diobloBackground();
       const {load}=await import('./src/save.js');
       const hero=load().character;
       return giantPose(g.giantStage.actor,g.floorT)?.sheet.naturalWidth>0 &&
-        hero.mastery===1 && hero.kumLock?.seed===2 && hero.kumLock.depth===4 && !qa.fatal;
+        hero.mastery===1 && hero.kumLock?.healsUsed===3 && hero.kumLock.seed===2 && hero.kumLock.depth===4 && !qa.fatal;
     }));
+    await page.goto(base+'index.html?mode=online&scene=onlineLobby');
+    await page.evaluate(async()=>{window.qa=(await import('./src/main.js')).app;});
+    await scene('title');
+    assert(await page.evaluate(()=>qa.scene.buttons.every(b=>b.id!=='online')));
+    await page.evaluate(()=>qa.scene.activate({id:'mulai'}));
+    await scene('game');
+    await page.waitForFunction(()=>qa.scene.giantStage?.actor.healsUsed===3);
     assert.deepEqual(errors,[]);
-    console.log('APK',release.commit,'passed isolated boot, narration, presence fixture, Back, hero selection, input reset, tree purchase, boss sprites and sealed checkpoint.');
+    console.log('APK',release.commit,'passed isolated boot, narration, single-player menu, Bestiary, blocked online entry, Back, hero selection, input reset, tree purchase, boss sprites and sealed checkpoint reload after three heals.');
   }finally{
     await browser?.close();
     rmSync(temp,{recursive:true,force:true});

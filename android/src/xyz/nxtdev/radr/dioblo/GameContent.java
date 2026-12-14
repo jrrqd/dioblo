@@ -6,7 +6,7 @@ final class GameContent {
     static final String ROOT = "/gameradr/dioblo/";
     static final String URL = "https://" + HOST + ROOT;
     static final String HOME = URL + "index.html";
-    enum Route { BLOCK, LOCAL, NETWORK }
+    enum Route { BLOCK, LOCAL }
 
     static Route route(String scheme, String authority, String path, String method, boolean document) {
         if (!"https".equals(scheme) || !HOST.equals(authority) || path == null ||
@@ -16,19 +16,8 @@ final class GameContent {
         if (document) {
             return "GET".equals(method) && file.equals("index.html") ? Route.LOCAL : Route.BLOCK;
         }
-        // Only these JSON requests may leave the device. The WebView retains
-        // its normal HTTPS transport, body, abort signals and authorization.
-        switch (file) {
-            case "api/multi/state":
-            case "api/multi/presence":
-                return "GET".equals(method) ? Route.NETWORK : Route.BLOCK;
-            case "api/multi/join":
-            case "api/multi/input":
-            case "api/multi/leave":
-                return "POST".equals(method) ? Route.NETWORK : Route.BLOCK;
-            default:
-                return "GET".equals(method) && mime(file) != null ? Route.LOCAL : Route.BLOCK;
-        }
+        if (file.startsWith("api/") || file.startsWith("src/online/")) return Route.BLOCK;
+        return "GET".equals(method) && mime(file) != null ? Route.LOCAL : Route.BLOCK;
     }
 
     static String mime(String file) {

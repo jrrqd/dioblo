@@ -16,7 +16,7 @@ import { setFontScale } from './ui.js';
 import { Input } from './input.js';
 import { audio } from './audio.js';
 import * as Save from './save.js';
-import { OnlineLobby } from './online/lobby.js';
+import { OnlineLobby } from './game-mode.js';
 import { Title } from './scenes/title.js';
 import { ClassSelect } from './scenes/classSelect.js';
 import { Hub } from './scenes/hub.js';
@@ -95,6 +95,7 @@ class App {
   // ── scene plumbing ────────────────────────────────────────────────────────
 
   go(name, payload) {
+    if(!OnlineLobby && (name==='online' || name==='onlineLobby'))return;
     this.checkpointCampaign();
     this.fadeDir = 1;
     this.pendingName = name;
@@ -103,6 +104,7 @@ class App {
 
   // Immediate switch, no fade. Used by the diag harness.
   goNow(name, payload) {
+    if(!OnlineLobby && (name==='online' || name==='onlineLobby'))return;
     this.scene?.dispose?.();
     this.input.reset();
     this.scene = this.makeScene(name, payload);
@@ -122,6 +124,7 @@ class App {
   }
 
   startOnline(session,OnlineGame) {
+    if(!OnlineLobby)return;
     this.onlineScene=OnlineGame;
     this.goNow('online',{session});
   }
@@ -138,7 +141,7 @@ class App {
       case 'loading': return new Loading(this);
       case 'intro': return new Intro(this);
       case 'title': return new Title(this);
-      case 'classSelect': return new ClassSelect(this,payload);
+      case 'classSelect': return new ClassSelect(this,OnlineLobby?payload:undefined);
       case 'onlineLobby': return new OnlineLobby(this,payload);
       case 'online': return new this.onlineScene(this,payload);
       case 'hub': return new Hub(this);
@@ -471,7 +474,7 @@ if (params.has('diag')) {
 } else {
   app.start();
   const want = params.get('scene');
-  if(params.get('mode')==='online') {
+  if(OnlineLobby && params.get('mode')==='online') {
     app.goNow('onlineLobby');
   } else if (params.has('primbon') || params.get('rush')==='1') {
     // Opening a field guide must leave the active character and save intact.

@@ -32,7 +32,7 @@ def digest(data):
 
 def prepare_web(path, revision):
     # The web exporter is our allowlist and verifies every module version.
-    run(sys.executable, ROOT / "tools/export-runtime.py", path, "--revision", revision)
+    run(sys.executable, ROOT / "tools/export-runtime.py", path, "--revision", revision, "--single-player")
     release = json.loads((path / "release.json").read_text())
     page = path / "index.html"
     host = path / "src/android-host.js"
@@ -44,6 +44,7 @@ def prepare_web(path, revision):
     for file in (page, host):
         release["files"][file.relative_to(path).as_posix()] = digest(file.read_bytes())
     release["platform"] = "android"
+    release["mode"] = "single-player"
     (path / "release.json").write_text(json.dumps(release, indent=2) + "\n")
     return release
 
@@ -87,7 +88,9 @@ def verify_assets(apk, manifest):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--release", action="store_true", help="Require release signing credentials.")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--preview", action="store_true", help="Non-debuggable update for existing test installs.")
+    modes.add_argument("--release", action="store_true", help="Require release signing credentials.")
     parser.add_argument("--version-code", type=int, help="Positive, increasing Android version code.")
     args = parser.parse_args()
     if args.release and not args.version_code:
@@ -109,9 +112,9 @@ def main():
             parser.error("Set JAVA_HOME to a JDK 17 installation.")
     revision = git("rev-parse", "HEAD")
     version = json.loads(git("show", revision + ":package.json"))["version"]
-    mode = "release" if args.release else "debug"
+    mode = "release" if args.release else "preview" if args.preview else "debug"
     if not args.release:
-        version += "-debug+" + revision[:10]
+        version += "-" + mode + "+" + revision[:10]
     OUT.mkdir(exist_ok=True, mode=0o700)
     signing = sign_args(args.release)
 
@@ -121,7 +124,9 @@ def main():
         manifest = prepare_web(web, revision)
         resources, unsigned = work / "resources.zip", work / "unsigned.apk"
         run(tools / "aapt2", "compile", "--dir", ANDROID / "res", "-o", resources)
-        flags = [] if args.release else ["--debug-mode", "--rename-manifest-package", PACKAGE + ".debug"]
+        flags = [] if args.release else ["--rename-manifest-package", PACKAGE + ".debug"]
+        if mode == "debug":
+            flags.append("--debug-mode")
         run(tools / "aapt2", "link", "-I", platform, "-o", unsigned, "--manifest",
             ANDROID / "AndroidManifest.xml", "--min-sdk-version", MIN_API, "--target-sdk-version", TARGET_API,
             "--version-code", args.version_code or 1, "--version-name", version, *flags, resources)
@@ -131,7 +136,7 @@ def main():
             *sorted((ANDROID / "src").rglob("*.java")))
         run("javac", "--release", 8, "-classpath", classes, "-d", work, ANDROID / "tests/ContentTest.java")
         run("java", "-ea", "-classpath", str(classes) + os.pathsep + str(work), PACKAGE + ".ContentTest")
-        run(tools / "d8", "--" + mode, "--lib", platform, "--min-api", MIN_API, "--output", work,
+        run(tools / "d8", "--debug" if mode == "debug" else "--release", "--lib", platform, "--min-api", MIN_API, "--output", work,
             *sorted(classes.rglob("*.class")))
         with zipfile.ZipFile(unsigned, "a") as apk:
             apk.write(work / "classes.dex", "classes.dex")
@@ -146,6 +151,9 @@ def main():
         run(tools / "apksigner", "sign", *signing, "--v4-signing-enabled", "false", "--out", signed, aligned)
         run(tools / "apksigner", "verify", "--verbose", signed)
         run(tools / "zipalign", "-c", "4", signed)
+        permissions = subprocess.check_output([tools / "aapt2", "dump", "permissions", signed], text=True)
+        if "android.permission.INTERNET" in permissions:
+            raise SystemExit("Single-player APK requests network access.")
         verify_assets(signed, manifest)
         dest = OUT / ("dioblo-" + mode + ".apk")
         signed.replace(dest)

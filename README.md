@@ -10,7 +10,11 @@ From floor 3, an ordinary room may turn into a [sealed arena](docs/KUMBOOKARNO.m
 
 Open **Pohon Jurus / Skill tree** with the HUD, **T** or **L3**. Each class has [three paths and six points](docs/SKILL-TREE.md). Finish a branch to call its class spirit. Online characters earn their points through play.
 
-The [Android project](android/README.md) packages the committed web build for landscape play. The campaign runs from local assets. Online hardcore requires the matching RADR service.
+## Android · Single-player
+
+[Download the Android preview APK](https://github.com/jrrqd/dioblo/releases/download/android-1.5.0-solo.1/dioblo-preview.apk) · [Checksum](https://github.com/jrrqd/dioblo/releases/download/android-1.5.0-solo.1/dioblo-preview.apk.sha256) · [Install and build instructions](android/README.md)
+
+Play the campaign offline in landscape from the first launch. This test build includes all four heroes, skill trees, the 27-entry Bestiary and Kumbookarno’s three healing rubies. Saves stay on the device. The APK has no Internet permission. For multiplayer, use [the web game](https://radr.nxtdev.xyz/gameradr/dioblo/?mode=online).
 
 ## Kraton trails · 12 December 2026
 

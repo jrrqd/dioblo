@@ -1,3 +1,4 @@
+import { OnlineLobby } from '../game-mode.js';
 import { maximizeCharacter } from '../character-boost.js';
 import { setLanguage, getLanguage, t } from '../i18n.js';
 import { W, H, DIFFICULTIES } from '../config.js';
@@ -22,8 +23,10 @@ export class Title {
     this.sel=0;
     this.settingsOpen=false;
     this.buttons=menu.map(([id,label],i)=>({id,label,x:177,y:113+i*19,w:126,h:19}));
-    Object.assign(this.buttons[0],{x:88,w:153});
-    this.buttons.push({id:'online',label:'Online',x:241,y:113,w:151,h:19});
+    if(OnlineLobby){
+      Object.assign(this.buttons[0],{x:88,w:153});
+      this.buttons.push({id:'online',label:'Online',x:241,y:113,w:151,h:19});
+    }
     this.setRect={x:26,y:9,w:428,h:252};
     this.closeButton={x:258,y:218,w:176,h:27,label:'Kembali'};
     const levels=['ringan','biasa','berat'];
@@ -52,7 +55,7 @@ export class Title {
     switch(b.id) {
       case 'gema': void this.app.assetsLoaded; this.panel='gema'; break;
       case 'mulai': this.app.go(this.app.character?.kumLock?'game':this.app.character?'hub':'classSelect'); break;
-      case 'online': this.app.go('onlineLobby'); break;
+      case 'online': if(OnlineLobby)this.app.go('onlineLobby'); break;
       case 'kelas': this.app.go('classSelect'); break;
       case 'kredit': this.app.go('credits'); break;
       case 'intro': this.app.go('intro'); break;
@@ -159,7 +162,7 @@ export class Title {
     if(hot>=0 && (moved || input.clicked))this.sel=hot;
     const dy=Number(input.pressed('down'))-Number(input.pressed('up'));
     this.sel=(this.sel+dy+this.buttons.length)%this.buttons.length;
-    if((this.sel===0 || this.buttons[this.sel].id==='online') && (input.pressed('left') || input.pressed('right'))) {
+    if(OnlineLobby && (this.sel===0 || this.buttons[this.sel].id==='online') && (input.pressed('left') || input.pressed('right'))) {
       this.sel=this.sel===0?this.buttons.length-1:0;
     }
     if(this.sel!==previous)au.play('hover');
@@ -177,8 +180,9 @@ export class Title {
     this.buttons[5].label=en?'Bestiary':'Primbon Roh';
     logo(ctx,75);
     rule(ctx,182,107,116);
-    this.buttons[0].label=character?(en?'Resume offline':'Lanjutkan luring'):(en?'Play offline':'Main luring');
-    this.buttons.at(-1).label=en?'Play online (beta)':'Main daring (beta)';
+    if(!OnlineLobby)this.buttons[0].label=character?(en?'Continue':'Lanjutkan'):(en?'Play':'Mulai');
+    else this.buttons[0].label=character?(en?'Resume offline':'Lanjutkan luring'):(en?'Play offline':'Main luring');
+    if(OnlineLobby)this.buttons.at(-1).label=en?'Play online (beta)':'Main daring (beta)';
     this.buttons.find(b=>b.id==='intro').label=en?'Replay Intro':'Putar Intro';
     for(const [i,b] of this.buttons.entries()) {
       const active=i===this.sel;

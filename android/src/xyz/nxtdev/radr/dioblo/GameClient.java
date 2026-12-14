@@ -33,7 +33,6 @@ final class GameClient extends WebViewClient {
         String path = uri.getEncodedPath();
         GameContent.Route route = GameContent.route(uri.getScheme(), uri.getEncodedAuthority(),
                 path, request.getMethod(), request.isForMainFrame());
-        if (route == GameContent.Route.NETWORK) return null;
         if (route == GameContent.Route.LOCAL) {
             String file = path.substring(GameContent.ROOT.length());
             try {
@@ -46,7 +45,7 @@ final class GameClient extends WebViewClient {
                             "form-action 'none'; frame-ancestors 'none'; script-src 'unsafe-inline' " +
                             GameContent.URL + "src/; worker-src " + GameContent.URL + "src/; " +
                             "img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; " +
-                            "media-src 'self'; connect-src " + GameContent.URL + "api/multi/");
+                            "media-src 'self'; connect-src 'none'");
                 }
                 if (file.endsWith(".mp3")) return narration(file, request, headers);
                 String encoding = type.startsWith("image/") ? null : "UTF-8";

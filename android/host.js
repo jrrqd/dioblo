@@ -5,7 +5,6 @@ import {app} from './main.js';
 window.diobloBackground=()=>{
   app.input.reset();
   app.checkpointCampaign();
-  if(app.sceneName==='online')app.scene.onVisibility();
 };
 
 window.diobloBack=()=>{

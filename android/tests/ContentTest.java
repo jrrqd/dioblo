@@ -16,9 +16,11 @@ public final class ContentTest {
         assert route("https", HOST, ROOT+"api/multi/join", "GET", false) == BLOCK;
         assert route("https", HOST, ROOT+"api/multi/other", "POST", false) == BLOCK;
         for (String read : new String[]{"presence","state"})
-            assert route("https", HOST, ROOT+"api/multi/"+read, "GET", false) == NETWORK;
+            assert route("https", HOST, ROOT+"api/multi/"+read, "GET", false) == BLOCK;
         for (String write : new String[]{"input","join","leave"})
-            assert route("https", HOST, ROOT+"api/multi/"+write, "POST", false) == NETWORK;
+            assert route("https", HOST, ROOT+"api/multi/"+write, "POST", false) == BLOCK;
+        assert route("https", HOST, ROOT+"src/online/game.js", "GET", false) == BLOCK;
+        assert route("https", HOST, ROOT+"api/future.js", "GET", false) == BLOCK;
         assert range(null, 30) == null;
         assert range("bytes=0-1,3-9", 30) == null;
         assert range("bytes=35-", 30) == null;
