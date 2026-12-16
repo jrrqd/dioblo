@@ -92,6 +92,14 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
       window.diobloBackground();
       return !qa.input.down.size && !!qa.character && !qa.fatal;
     }));
+    await page.evaluate(async()=>{
+      const {plainItem}=await import('./src/plain-item.js');
+      const ch=qa.character;
+      if(ch.cls!=='satria')throw Error('Expected the starting Satria');
+      ch.equipped.weapon=plainItem('keris_gelap');
+      ch.equipped.offhand=plainItem('tameng');
+      qa.draw();
+    });
     await page.evaluate(()=>{qa.character.level=5;qa.go('game',{seed:2,depth:4});});
     await scene('game');
     await page.waitForFunction(()=>!qa.fade && !qa.pending);

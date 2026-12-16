@@ -1,3 +1,4 @@
+import {loadout,equipLayer} from './held-gear.js';
 // Composite in pose space, before the Canvas mirror or WebGL billboard.
 // Each character owns only the current loadout. Never read pixels back
 // from the GPU, or add another draw call for each garment.
@@ -8,10 +9,10 @@ function dye(item){return sets[item.base]||colors[item.rarity]||colors.putih;}
 
 export function dress(p,ch){
   const e=ch?.equipped;
-  if(!e || !(e.chest||e.legs||e.helm) || !p.key || typeof document==='undefined')return p;
+  if(!e || !(e.chest||e.legs||e.helm||((e.weapon||e.offhand)&&ch.cls!=='pesilat')) || !p.key || typeof document==='undefined')return p;
   let state=looks.get(ch);
-  if(!state || state.chest!==e.chest || state.legs!==e.legs || state.helm!==e.helm){
-    state={chest:e.chest,legs:e.legs,helm:e.helm,frames:new Map()};
+  if(!state || state.weapon!==e.weapon || state.offhand!==e.offhand || state.chest!==e.chest || state.legs!==e.legs || state.helm!==e.helm){
+    state={weapon:e.weapon,offhand:e.offhand,chest:e.chest,legs:e.legs,helm:e.helm,frames:new Map()};
     looks.set(ch,state);
   }
   let layer=state.frames.get(p.key);
@@ -62,8 +63,8 @@ export function dress(p,ch){
       }
     }
     if(e.helm)panel(e.helm,2,9,8,1.8);
-    layer={original:p.sheet,sheet:canvas};
+    layer={original:p.sheet,frame:equipLayer(p,canvas,loadout(p,ch))};
     state.frames.set(p.key,layer);
   }
-  return {...p,sheet:layer.sheet,sourceX:0,sourceY:0,sw:layer.sheet.width,sh:layer.sheet.height};
+  return {...p,...layer.frame};
 }

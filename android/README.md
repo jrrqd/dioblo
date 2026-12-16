@@ -15,7 +15,7 @@ On first launch or upgrade from Preview 1, tap Download on Wi-Fi for 67.7 MB of 
 
 In a dungeon, open Bag → Character (Tas → Karakter). Select a slot to compare equipped gear and bag items, then equip a replacement or move the current piece to the bag. Select the same slot again to see all equipped gear and set bonuses. Pesilat fights unarmed.
 
-Chest, head and leg equipment add material and trim to the painted hero in the preview, Kraton and dungeon. Weapons, off-hand gear and jewelry use their slot icons and existing stat effects. The class animation keeps its original weapon silhouette.
+Chest, head and leg equipment add material and trim to the painted hero in the preview, Kraton and dungeon. Tap the hero to rotate through eight directions. Weapons and shields use the same pose layers in the preview and during gameplay. The shield rides on the back when casting or carrying a two-handed weapon. Jewelry still uses its slot icon and stat effects. Gear changes do not alter input, attack timing or class restrictions.
 
 ## Build the test APK
 

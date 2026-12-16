@@ -88,6 +88,14 @@ async function exercise(browser,width,height,touch) {
     assert.equal(await panel.locator('.gear-rail button').count(),7);
     const preview=()=>hero.evaluate(c=>c.toDataURL());
     const green=await preview();
+    const angles=new Set([green]);
+    const turn=panel.locator('.hero-turn');
+    for(let i=0;i<8;i++){
+      await turn.click();
+      angles.add(await preview());
+    }
+    assert.equal(angles.size,8);
+    assert((await preview())===green);
     if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/hero-'+width+'.png'});
     const chest=panel.locator('[data-focus-key="slot-chest"]');
     await chest.click();await refresh(page);

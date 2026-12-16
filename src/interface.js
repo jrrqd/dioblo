@@ -190,7 +190,7 @@ export class Interface {
     if(combat)this.prepareEmblems();
     const previousMode=this.panel.dataset.mode;
     if (mode && !previousMode) this.dialogOpener=document.activeElement;
-    if (mode==='inventory' && previousMode!==mode) {this.gearView='bag';this.gearSlot=null;}
+    if (mode==='inventory' && previousMode!==mode) {this.gearView='bag';this.gearSlot=null;this.heroFacing=0;}
     this.tools.hidden = !combat || !!mode || practice || !!g.watching;
     const mapOpen=!!(combat && g.showMap);
     if(this.mapOpen!==mapOpen || (mapOpen && (this.language!==getLanguage() || this.mapStop!==g.routeStop))){
@@ -414,11 +414,22 @@ export class Interface {
     const portrait=node('canvas');
     portrait.width=248;portrait.height=312;
     portrait.ariaLabel=title.textContent;
+    const turn=button('',()=>{
+      this.heroFacing=((this.heroFacing||0)+1)%8;
+      paint();
+    });
+    turn.className='hero-turn';
+    turn.dataset.focusKey='turn';
+    turn.ariaLabel=en?'Rotate character':'Putar karakter';
+    turn.title=turn.ariaLabel;
+    turn.append(portrait,node('span','↻'));
     const paint=()=>{
       const ctx=portrait.getContext('2d');
       ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,248,312);
-      ctx.setTransform(7.5,0,0,7.5,124,282);
-      drawPainted(ctx,ch.cls,'idle',0,0,0,false,{x:1,y:1},null,{char:ch,poseSteady:true});
+      const octant=this.heroFacing||0;
+      const scale=ch.equipped.weapon?6.65:7.5;
+      ctx.setTransform(scale,0,0,scale,124,276);
+      drawPainted(ctx,ch.cls,'idle',0,0,0,false,{x:1,y:1},null,{char:ch,poseSteady:true,poseOctant:octant});
     };
     paint();
     warmHeroTravel(ch.cls,ch.gender).then(()=>{if(portrait.isConnected)paint();});
@@ -444,7 +455,7 @@ export class Interface {
       }
       stage.appendChild(column);
     }
-    stage.insertBefore(portrait,stage.lastChild);
+    stage.insertBefore(turn,stage.lastChild);
     const values=node('div',undefined,'worn-stats');
     for(const [key,value] of [['Darah',stats.maxHp],['Roh',stats.maxMana],['Zirah',stats.armor],['Serangan',stats.dmgMin+'–'+stats.dmgMax]]){
       const stat=node('div');stat.append(node('span',en?({Darah:'Health',Roh:'Spirit',Zirah:'Armor',Serangan:'Damage'})[key]:key),node('b',String(value)));values.append(stat);
