@@ -43,6 +43,7 @@ class App {
     this.pending = null;
     this.audioUnlocked = false;
     this.frameCount = 0;
+    this.nextFrame = t => this.frame(t);
     this.fatal = null;
 
     this.data = Save.load();
@@ -265,6 +266,7 @@ class App {
     this.installAudioUnlock();
     this.installErrorTrap();
     document.addEventListener('visibilitychange',()=>{
+      this.pacing?.reset();
       this.acc=0;
       this.last=performance.now();
       if(document.hidden)this.checkpointCampaign();
@@ -277,13 +279,14 @@ class App {
     this.prepare();
     // The opening warms the artwork needed by the next scene.
     this.goNow('loading');
-    requestAnimationFrame((t) => this.frame(t));
+    requestAnimationFrame(this.nextFrame);
   }
 
   frame(now) {
     // Only adjust world detail on the live clock. HUD and type stay native.
     const dt=now-this.last;
-    if((this.sceneName==='game' || this.sceneName==='online' || this.sceneName==='hub') && !document.hidden && dt>0 && dt<100 && !this.data.settings.lowQuality) {
+    if(this.pacing) this.pacing.begin(this,dt);
+    else if((this.sceneName==='game' || this.sceneName==='online' || this.sceneName==='hub') && !document.hidden && dt>0 && dt<100 && !this.data.settings.lowQuality) {
       this.slowFrames=dt>22 ? this.slowFrames+1 : Math.max(0,this.slowFrames-1);
       this.fastFrames=dt<18 ? this.fastFrames+1 : 0;
       if(this.slowFrames>=20 && this.worldScale>1) {
@@ -295,7 +298,7 @@ class App {
       }
     }
     this.advance(now);
-    requestAnimationFrame((t) => this.frame(t));
+    requestAnimationFrame(this.nextFrame);
   }
 
   // One simulation + render step, split out from frame() so the diagnostic
@@ -311,8 +314,12 @@ class App {
     this.acc += dt;
 
     let steps = 0;
-    while (this.acc >= STEP_MS && steps < MAX_STEPS) {
+    // WebView rounds callback timestamps. Carry a sub-millisecond debt
+    // instead of alternating skipped frames and double simulation ticks.
+    const due = this.pacing ? STEP_MS - .25 : STEP_MS;
+    while (this.acc >= due && steps < MAX_STEPS) {
       try {
+        this.pacing?.capture(this);
         this.step();
       } catch (e) {
         this.reportFatal(e);
@@ -322,10 +329,13 @@ class App {
       steps++;
     }
     if (steps === MAX_STEPS) this.acc = 0;
-    if (!render || (!steps && this.frameCount>0)) return;
+    if (!render) return;
+    const smooth = this.pacing?.canBlend(this);
+    if (!steps && this.frameCount>0 && !smooth) return;
 
     try {
-      this.draw();
+      if (smooth) this.pacing.draw(this, Math.max(0,this.acc / STEP_MS), steps);
+      else this.draw();
     } catch (e) {
       this.reportFatal(e);
     }
@@ -364,12 +374,12 @@ class App {
     this.input.endFrame();
   }
 
-  draw() {
+  draw(syncUI=true) {
     const ctx = this.ctx;
     ctx.fillStyle = '#08080c';
     ctx.fillRect(0, 0, W, H);
     if (this.scene) this.scene.draw(ctx);
-    this.interface.update();
+    if(syncUI)this.interface.update();
     if (this.fade > 0) {
       ctx.fillStyle = `rgba(6,6,9,${this.fade})`;
       ctx.fillRect(0, 0, W, H);

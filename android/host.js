@@ -2,6 +2,9 @@
 import {app} from './main.js';
 import {installTelemetry} from './telemetry.js';
 
+import {FramePacing} from './frame-pacing.js';
+
+app.pacing = new FramePacing();
 installTelemetry(app);
 
 window.diobloBackground=()=>{

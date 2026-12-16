@@ -44,7 +44,9 @@ def prepare_web(path, revision):
         "</body>", '<script type="module" src="./src/android-host.js"></script>\n</body>'))
     telemetry = host.with_name("telemetry.js")
     shutil.copyfile(ANDROID / "telemetry.js", telemetry)
-    for file in (page, host, telemetry):
+    pacing = host.with_name("frame-pacing.js")
+    shutil.copyfile(ANDROID / "frame-pacing.js", pacing)
+    for file in (page, host, telemetry, pacing):
         release["files"][file.relative_to(path).as_posix()] = digest(file.read_bytes())
     release["platform"] = "android"
     release["mode"] = "single-player"

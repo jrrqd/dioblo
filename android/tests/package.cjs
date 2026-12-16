@@ -42,7 +42,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     const root=join(temp,'assets/web');
     const release=JSON.parse(readFileSync(join(root,'release.json')));
     assert.equal(release.platform,'android');
-    browser=await chromium.launch({channel:'chrome',args:['--disable-webgl']});
+    browser=await chromium.launch({channel:'chrome',args:[process.env.APK_WEBGL?'--enable-unsafe-swiftshader':'--disable-webgl']});
     const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,
       serviceWorkers:'block',userAgent:'Mozilla/5.0 (Linux; Android 16; wv) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36'});
     const errors=[];
@@ -94,6 +94,33 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     }));
     await page.evaluate(()=>{qa.character.level=5;qa.go('game',{seed:2,depth:4});});
     await scene('game');
+    await page.waitForFunction(()=>!qa.fade && !qa.pending);
+    const cadence=await page.evaluate(()=>{
+      const g=qa.scene, start=qa.frameCount, initial=qa.last;
+      const draw=g.draw, poses=[], tick=g.update;
+      const x=g.player.x;
+      try {
+        g.draw=function(ctx){poses.push(this.player.x);draw.call(this,ctx);};
+        g.update=function(){this.player.x+=.01;this.floorT+=1/60;};
+        qa.acc=0;
+        for(let i=1;i<=24;i++){
+          const t=initial+i*1000/120;
+          qa.pacing.begin(qa,t-qa.last);
+          qa.advance(t);
+        }
+        return {steps:qa.frameCount-start,distinct:new Set(poses.slice(-12)).size,
+          distance:g.player.x-x,renderer:g.rendererName,fatal:!!qa.fatal};
+      } finally {
+        g.draw=draw;g.update=tick;g.player.x=x;
+        qa.last=performance.now();qa.pacing.reset();
+      }
+    });
+    console.log('Synthetic 120 Hz packaged scene',cadence);
+    assert.equal(cadence.steps,12);
+    assert.equal(cadence.distinct,12);
+    assert.equal(cadence.fatal,false);
+    assert(Math.abs(cadence.distance-.12)<1e-8);
+    assert.equal(cadence.renderer,process.env.APK_WEBGL?'WebGL':'Canvas');
     await page.locator('.tree-trigger').tap();
     await page.locator('[data-focus-key="tree-0"]').tap();
     await page.locator('.tree-buy').tap();

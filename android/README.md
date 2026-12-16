@@ -30,7 +30,7 @@ With Homebrew's JDK, use `export JAVA_HOME="$(brew --prefix openjdk@17)"`. On Li
 
 **The web payload comes from Git HEAD.** Run `npm run assets` after editing modules and commit the game changes before packaging. The host files in this directory come from the current checkout. Use a clean checkout of the intended commit for a reproducible source selection. The build prints the web commit and the APK checksum. A stale import map fails the export.
 
-The installer is `android/build/dioblo-debug.apk`. Its package ID is `xyz.nxtdev.radr.dioblo.debug`. Its local debug certificate is created in the ignored build directory. Keep the same debug keystore if you want to update an existing test installation in place. Uninstalling or clearing app data removes local saves. To build the non-debuggable preview with the same test identity, run `python3 android/build.py --preview --version-code 3`. Increment the version code for future updates and retain that test keystore privately. Upload the preview APK and its SHA-256 file as GitHub Release assets.
+The installer is `android/build/dioblo-debug.apk`. Its package ID is `xyz.nxtdev.radr.dioblo.debug`. Its local debug certificate is created in the ignored build directory. Keep the same debug keystore if you want to update an existing test installation in place. Uninstalling or clearing app data removes local saves. To build the non-debuggable preview with the same test identity, run `python3 android/build.py --preview --version-code 4`. Increment the version code for future updates and retain that test keystore privately. Upload the preview APK and its SHA-256 file as GitHub Release assets.
 
 ## What the app packages
 
@@ -51,6 +51,12 @@ Preview and release builds expect a locally downloaded `android/google-services.
 Collection starts disabled. Open Settings → Privacy to enable or disable it. Opting in shares app sessions, device information, an app instance identifier and campaign events with Google Analytics for Firebase. Disabling resets local analytics data and stops collection. Previously uploaded data remains with Google. Advertising consent stays denied.
 
 The seven events are `hero_chosen`, `floor_entered` (includes resumes), `floor_cleared`, `skill_learned`, `giant_encounter`, `giant_defeated` and `hero_defeated`. Parameters are `hero_class`, `floor_depth`, `level` and, for skills only, zero-based `skill_node`. Hero names and save files stay local. Run `node android/tests/telemetry.cjs` for the simulated bridge test. On a consenting test device use Firebase DebugView to verify delivery and opt-out before production.
+
+## High refresh preview (version code 4)
+
+During active play in the Kraton and dungeon, Android requests up to 120 Hz at the current resolution and releases the request for menus and backgrounding. Device policy, power saving, temperature and WebView scheduling can limit delivery. Gameplay simulation stays at 60 ticks per second. On faster displays the Android host interpolates completed movement and camera positions. This can add up to one simulation tick of visual delay. Sustained missed frames reduce the world rendering scale while preserving HUD resolution. The media pack and save format are unchanged.
+
+Run `node android/tests/frame-pacing.mjs` to check synthetic 60, 90 and 120 Hz callbacks. Run the package test with `APK_WEBGL=1` for the WebGL path and without it for Canvas. Synthetic timestamps test scheduling only. For device verification capture presented frames in Android System Trace during traversal and boss combat, including after thermal warm-up. Compare against the 8.33 ms budget on a 120 Hz panel.
 
 ## Performance checks
 

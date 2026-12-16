@@ -22,6 +22,33 @@ public final class GameActivity extends Activity {
     private MediaInstaller installer;
     private MediaPack pack;
     private boolean resumed;
+    private boolean playing;
+
+    // Only gameplay needs a fast display. Android can still throttle for
+    // battery, thermal or user policy. Do not force a resolution change.
+    private void refreshDisplay() {
+        float target = 0;
+        if (playing && resumed && game != null && hasWindowFocus()
+                && !getSystemService(android.os.PowerManager.class).isPowerSaveMode()) {
+            android.view.Display display = getWindowManager().getDefaultDisplay();
+            android.view.Display.Mode current = display.getMode();
+            for (android.view.Display.Mode mode : display.getSupportedModes()) {
+                float hz = mode.getRefreshRate();
+                if (mode.getPhysicalWidth() == current.getPhysicalWidth()
+                        && mode.getPhysicalHeight() == current.getPhysicalHeight()
+                        && hz > 61 && hz <= 120.5f) target = Math.max(target, hz);
+            }
+            // Modern Android also accepts arbitrary preferred rates on VRR displays.
+            if (Build.VERSION.SDK_INT >= 34 && target == 0) target = 120f;
+        }
+        android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
+        if (params.preferredRefreshRate != target) {
+            params.preferredRefreshRate = target;
+            getWindow().setAttributes(params);
+        }
+        if (game != null && Build.VERSION.SDK_INT >= 35) game.setRequestedFrameRate(target);
+    }
+
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -86,6 +113,16 @@ public final class GameActivity extends Activity {
         if (!resumed) game.setVisibility(View.INVISIBLE);
         stage.addView(game);
         // Ignore Intent data. The only entry point is the packaged document.
+        WebView source = game;
+        game.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface public void active(boolean active) {
+                source.post(() -> {
+                    if (game != source) return;
+                    playing = active;
+                    refreshDisplay();
+                });
+            }
+        }, "DiobloDisplay");
         AnalyticsBridge.attach(game);
         game.loadUrl(GameContent.HOME);
     }
@@ -108,6 +145,7 @@ public final class GameActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         if (focus) immersive();
+        refreshDisplay();
     }
 
     private void gameBack() {
@@ -123,6 +161,7 @@ public final class GameActivity extends Activity {
         super.onResume();
         AnalyticsBridge.resume(this);
         resumed = true;
+        refreshDisplay();
         if (game != null) {
             game.setVisibility(View.VISIBLE);
             game.onResume();
@@ -132,6 +171,7 @@ public final class GameActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        refreshDisplay();
         if (game != null) {
             game.evaluateJavascript("window.diobloBackground && window.diobloBackground()", null);
             // Visibility also drives the game's audio, game clock and input hooks.
@@ -143,6 +183,8 @@ public final class GameActivity extends Activity {
     }
 
     private void discardGame() {
+        playing = false;
+        refreshDisplay();
         stage.removeView(game);
         game.destroy();
         game = null;

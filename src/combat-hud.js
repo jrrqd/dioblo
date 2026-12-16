@@ -259,6 +259,34 @@ export class CombatHud {
       }
       return;
     }
+    // Cache just the lettering and XP strip. The bronze artwork can
+    // finish loading independently, and boss bars and alerts stay live.
+    if(!boss && g.app.pacing && ctx.canvas?.width) {
+      const scale=ctx.canvas.width/W, lang=getLanguage(), font=getFontScale();
+      const plate=this.floorLabel ||= document.createElement('canvas');
+      if(plate.floor!==f || plate.lang!==lang || plate.fontScale!==font ||
+         plate.scaleKey!==scale || plate.level!==ch.level || plate.xp!==ch.xp) {
+        plate.width=240*scale; plate.height=32*scale;
+        const pen=plate.getContext('2d');
+        pen.setTransform(scale,0,0,scale,-120*scale,0);
+        this.drawProgress(pen,g,null);
+        Object.assign(plate,{floor:f,lang,fontScale:font,scaleKey:scale,level:ch.level,xp:ch.xp});
+      }
+      ctx.drawImage(plate,120,0,240,32);
+    } else this.drawProgress(ctx,g,boss);
+    if(g.messageT>0) {
+      ctx.globalAlpha=Math.min(1,g.messageT/30);
+      label(ctx,t(g.message),MID,38,172,g.messageColor||IVORY,8);
+      ctx.globalAlpha=1;
+    } else if(g.discovery?.until>g.floorT) {
+      ctx.globalAlpha=Math.min(1,(g.discovery.until-g.floorT)*2.5);
+      label(ctx,t('Catatan baru')+'  ·  '+g.discovery.name,MID,36,164,'#ffda96',8);
+      ctx.globalAlpha=1;
+    }
+  }
+
+  drawProgress(ctx,g,boss) {
+    const ch=g.char, f=g.floor;
     const need=g.own?.xpNext || xpForLevel(ch.level);
     const place=t('Lantai')+' '+g.depth+'  ·  '+t(ZONE_LORE[f.biome.id]?.name || f.biome.name);
     const heading=boss?(boss.title?boss.title+' · ':'')+boss.def.name:place;
@@ -282,15 +310,7 @@ export class CombatHud {
       label(ctx,'Lv '+ch.level,x-9,y+1,28,GOLD,8,'right');
       label(ctx,Math.floor(ch.xp)+'/'+need,x+width+9,y+1,40,IVORY,7,'left');
     }
-    if(g.messageT>0) {
-      ctx.globalAlpha=Math.min(1,g.messageT/30);
-      label(ctx,t(g.message),MID,38,172,g.messageColor||IVORY,8);
-      ctx.globalAlpha=1;
-    } else if(g.discovery?.until>g.floorT) {
-      ctx.globalAlpha=Math.min(1,(g.discovery.until-g.floorT)*2.5);
-      label(ctx,t('Catatan baru')+'  ·  '+g.discovery.name,MID,36,164,'#ffda96',8);
-      ctx.globalAlpha=1;
-    }
+
   }
 
   minimap(ctx,g) {
