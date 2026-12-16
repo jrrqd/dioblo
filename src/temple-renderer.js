@@ -5,7 +5,7 @@ import { batchReward } from './reward-art.js';
 import { batchSorcery } from './sorcery.js';
 import { FloorMarks, markShader } from './floor-marks.js';
 import { CourtLight, courtFragment } from './boss-court.js';
-import { weather } from './realm-weather.js';
+import { weather, brazierAir } from './realm-weather.js';
 import { frames, realms } from './nusantara-art.js';
 import { buildTile } from './stonework.js';
 import { flame, fireHalo, fireFan, fireShader, torchPulse, flameResponse } from './fire.js';
@@ -48,7 +48,7 @@ vec3 firelight(vec3 surface) {
     float facing=.46+.54*max(0.,dot(surface,d*inversesqrt(max(.001,d2))));
     float core=1./(1.+d2*1.4);
     vec3 tint=mix(fireTint,vec3(1.,.86,.52),core*.3);
-    sum+=tint*3.25*fires[i].w*facing/(1.+d2*.47);
+    sum+=tint*4.25*fires[i].w*facing/(1.+d2*.48+d2*d2*.031);
   }
   return sum;
 }
@@ -59,10 +59,10 @@ void main() {
     vec3 delta=lamp.xyz-position;
     float dist2=dot(delta,delta);
     float incidence=max(0.,dot(n,delta*inversesqrt(max(.001,dist2))));
-    vec3 fill=vec3(.14,.21,.31)+vec3(.38,.41,.46)*max(dot(n,vec3(-.3,.82,-.46)),0.);
-    vec3 rim=vec3(.21,.27,.39)*max(dot(n,vec3(.52,.44,.73)),0.);
+    vec3 fill=vec3(.078,.12,.20)+vec3(.24,.29,.38)*max(dot(n,vec3(-.3,.82,-.46)),0.);
+    vec3 rim=vec3(.18,.23,.34)*max(dot(n,vec3(.52,.44,.73)),0.);
     vec3 bounce=fireTint*(.09*max(0.,.5-n.y*.5));
-    vec3 lantern=vec3(1.32,.71,.30)*(.36+incidence)*lamp.w/(1.+dist2*.155);
+    vec3 lantern=vec3(1.16,.69,.34)*(.39+incidence)*lamp.w/(1.+dist2*.192+dist2*dist2*.004);
     vec3 light=(fill+rim)*skyTint+bounce+lantern+firelight(n)+actionLight(n)*1.32;
     // Moving patches of skylight remain attached to the masonry as the
     // camera scrolls. Evaluate at mesh vertices, never per screen pixel.
@@ -70,7 +70,7 @@ void main() {
       vec2 ground=position.xz+position.y*vec2(.32,.17);
       float band=sin(dot(ground,vec2(.74,.38))+skyBeam.w);
       float gap=sin(dot(ground,vec2(-.53,.93))-skyBeam.w*.57);
-      light+=skyBeam.rgb*smoothstep(.25,1.85,band+gap)*(.5+.5*n.y);
+      light+=skyBeam.rgb*smoothstep(.35,1.85,band+gap)*(.5+.5*n.y);
     }
     color=pigment*(light+(glow==2.?0.:glow));
   } else if(glow== -1. || glow== -6.25) {
@@ -114,14 +114,19 @@ void main() {
     bool wall=face.y<.5;
     if(wall) uv=vec2(world.x+world.z,-world.y);
     vec3 rock=texture2D(stone,uv*.125).rgb;
-    vec3 lit=color*mix(vec3(.24),vec3(2.48),rock);
+    // Reuse the stone sample to chip the mortar. Stagger courses on vertical
+    // faces and catch a thin lip of the same light that illuminates the block.
+    vec2 course=wall?uv*vec2(.84,2.6):uv;
+    if(wall)course.x+=.5*mod(floor(course.y),2.);
+    vec2 cell=fract(course+(rock.rg-.42)*.115);
+    float edge=min(min(cell.x,cell.y),min(1.-cell.x,1.-cell.y));
+    float bevel=smoothstep(.003,.046,edge);
+    float lip=(1.-smoothstep(.04,.085,min(cell.x,cell.y)))*bevel;
+    vec3 lit=color*mix(vec3(.11),vec3(2.68),rock)*(.56+.44*bevel+.27*lip);
     if(wall) {
-      float baseAO=mix(.66,1.,smoothstep(0.,.46,world.y));
-      lit*=baseAO;
-      float trim=1.-smoothstep(.015,.045,abs(world.y-.62));
-      lit=mix(lit,vec3(.74,.48,.21)*(.56+rock.r),trim);
-      float cornice=smoothstep(1.12,1.38,world.y);
-      lit+=skyTint*.06*cornice;
+      lit*=mix(.43,1.,smoothstep(0.,.56,world.y));
+      float cap=1.-smoothstep(.02,.065,abs(world.y-.69));
+      lit*=1.+.38*cap;
     }
     if(!wall && world.y<.05) {
       if(court.z>0.)lit=stoneSeal(lit);
@@ -315,7 +320,10 @@ class SurfaceLayer {
 }
 
 function plinth(m,{x,y:z}) {
-  m.tier(x,0,z,.57,.57,.41,.41,.93,0x393033);
+  m.tier(x,0,z,.66,.66,.59,.59,.15,0x49454b);
+  m.tier(x,.15,z,.54,.54,.38,.38,.60,0x323442);
+  m.tier(x,.75,z,.44,.44,.49,.49,.09,0x88603b);
+  m.tier(x,.84,z,.53,.53,.48,.48,.09,0x474041);
   m.tier(x,.93,z,.44,.44,.26,.26,.24,0x594139,8);
   m.tier(x,1.17,z,.26,.26,.48,.48,.21,0x4a2921,8);
   m.tier(x,1.38,z,.49,.49,.49,.49,.05,0x91502a,8);
@@ -966,8 +974,12 @@ class TempleRenderer {
       ctx.drawImage(this.landscapes,(this.realm%2)*w+2,Math.floor(this.realm/2)*h+2,w-4,h-4,
         -24-Math.sin(cam.x*.04)*20,-24-Math.sin(cam.y*.04)*20,W+48,H+48);
     } else if(this.sky.naturalWidth)ctx.drawImage(this.sky,-24-Math.sin(cam.x*.04)*20,-24-Math.sin(cam.y*.04)*20,W+48,H+48);
+    // Cool distant scenery recedes behind the firelit playable plane.
+    ctx.fillStyle='rgba(4,10,22,.46)';
+    ctx.fillRect(0,0,W,H);
     this.courtLight.backdrop(ctx,cam);
     ctx.drawImage(this.canvas,0,0,W,H);
+    brazierAir(ctx,closest,cam,time,settings);
     weather(ctx,this.courtLight.weight>.5?this.courtLight.info.weather:this.realm,cam,time,settings,{
       biomeId,
       bossPhase,

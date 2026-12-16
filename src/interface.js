@@ -14,7 +14,8 @@ import { itemName, charStats, canEquip } from './items.js';
 import { equipmentChanges } from './inventory-view.js';
 import { CLASSES } from './classes.js';
 import { offers, grantUpgrade, upgradePreview } from './run-upgrades.js';
-import { assets, loadAllAssets } from './painted.js';
+import { warmHeroTravel } from './hero-motion.js';
+import { assets, loadAllAssets, drawPainted } from './painted.js';
 
 const node = (tag, text, cls) => {
   const el = document.createElement(tag);
@@ -189,7 +190,7 @@ export class Interface {
     if(combat)this.prepareEmblems();
     const previousMode=this.panel.dataset.mode;
     if (mode && !previousMode) this.dialogOpener=document.activeElement;
-    if (mode==='inventory' && previousMode!==mode) this.gearView='bag';
+    if (mode==='inventory' && previousMode!==mode) {this.gearView='bag';this.gearSlot=null;}
     this.tools.hidden = !combat || !!mode || practice || !!g.watching;
     const mapOpen=!!(combat && g.showMap);
     if(this.mapOpen!==mapOpen || (mapOpen && (this.language!==getLanguage() || this.mapStop!==g.routeStop))){
@@ -402,6 +403,54 @@ export class Interface {
     this.panel.appendChild(node('h2',title));
     if(detail)this.panel.appendChild(node('p',detail,'muted'));
   }
+  characterSheet(ch,stats,slots,list,en) {
+    const split=node('div',undefined,'armory');
+    list.replaceWith(split);
+    const left=node('section',undefined,'hero-mirror');
+    split.append(left,list);
+    const title=node('strong');
+    title.textContent=ch.name+' · '+CLASSES[ch.cls].name+' · Lv '+ch.level;
+    const stage=node('div',undefined,'hero-stage');
+    const portrait=node('canvas');
+    portrait.width=248;portrait.height=312;
+    portrait.ariaLabel=title.textContent;
+    const paint=()=>{
+      const ctx=portrait.getContext('2d');
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,248,312);
+      ctx.setTransform(7.5,0,0,7.5,124,282);
+      drawPainted(ctx,ch.cls,'idle',0,0,0,false,{x:1,y:1},null,{char:ch,poseSteady:true});
+    };
+    paint();
+    warmHeroTravel(ch.cls,ch.gender).then(()=>{if(portrait.isConnected)paint();});
+    for(const group of [['helm','chest','legs','amulet'],['weapon','offhand','ring']]){
+      const column=node('div',undefined,'gear-rail');
+      for(const key of group){
+        const item=ch.equipped[key];
+        const slot=button('',()=>{
+          this.gearSlot=this.gearSlot===key?null:key;
+          list.scrollTop=0;
+          this.signature='';
+        });
+        slot.dataset.focusKey='slot-'+key;
+        slot.ariaPressed=String(this.gearSlot===key);
+        slot.disabled=ch.cls==='pesilat' && (key==='weapon'||key==='offhand');
+        const label=t(slots[key]);
+        slot.title=label+' · '+(slot.disabled?(en?'Unarmed':'Tangan kosong'):item?itemName(item):t('Kosong'));
+        slot.ariaLabel=slot.title;
+        slot.dataset.rarity=item?.rarity||'';
+        const icon=item && cardIcon(item);
+        slot.append(icon||node('span',slot.disabled?'—':'+'),node('small',label));
+        column.appendChild(slot);
+      }
+      stage.appendChild(column);
+    }
+    stage.insertBefore(portrait,stage.lastChild);
+    const values=node('div',undefined,'worn-stats');
+    for(const [key,value] of [['Darah',stats.maxHp],['Roh',stats.maxMana],['Zirah',stats.armor],['Serangan',stats.dmgMin+'–'+stats.dmgMax]]){
+      const stat=node('div');stat.append(node('span',en?({Darah:'Health',Roh:'Spirit',Zirah:'Armor',Serangan:'Damage'})[key]:key),node('b',String(value)));values.append(stat);
+    }
+    left.append(title,stage,values);
+  }
   inventory(g) {
     const ch=g.char, en=getLanguage()==='en';
     const equippedView=this.gearView==='equipped';
@@ -420,9 +469,9 @@ export class Interface {
     const views=node('div',undefined,'pack-views');
     views.role='group';views.ariaLabel=en?'Equipment view':'Tampilan perlengkapan';
     const gear=Object.values(ch.equipped).filter(Boolean);
-    const choices=[['bag',(en?'Bag':'Tas')+'  '+ch.inv.length+'/'+capacity],['equipped',t('Terpasang')+'  '+gear.length],['skills',en?'Skills':'Jurus']];
+    const choices=[['bag',(en?'Bag':'Tas')+'  '+ch.inv.length+'/'+capacity],['equipped',en?'Character':'Karakter'],['skills',en?'Skills':'Jurus']];
     for(const [key,label] of choices) {
-      const tab=button(label,()=>{if((this.gearView||'bag')!==key){this.gearView=key;this.signature='';}});
+      const tab=button(label,()=>{if((this.gearView||'bag')!==key){this.gearView=key;this.gearSlot=null;this.signature='';}});
       tab.ariaPressed=String((this.gearView||'bag')===key);tab.dataset.focusKey=key;
       views.appendChild(tab);
     }
@@ -434,7 +483,12 @@ export class Interface {
       return;
     }
     const before=charStats(ch);
-    if(equippedView && before.setBonuses.length) {
+    const selected=equippedView && this.gearSlot;
+    if(equippedView){
+      this.characterSheet(ch,before,slots,list,en);
+      list.appendChild(node('strong',selected?t(slots[selected]):(en?'Select a slot to change gear':'Pilih slot untuk mengganti perlengkapan'),'slot-heading'));
+    }
+    if(equippedView && !selected && before.setBonuses.length) {
       const sets=node('section',undefined,'pack-sets');
       sets.appendChild(node('h3',en?'Active set bonuses':'Bonus set aktif'));
       for(const set of before.setBonuses) {
@@ -451,7 +505,9 @@ export class Interface {
       this.app.persist();
       this.signature='';
     };
-    for (const item of equippedView?gear:ch.inv) {
+    const items=selected?[...gear,...ch.inv].filter(item=>item.slot===selected):equippedView?gear:ch.inv;
+    for (const item of items) {
+      const worn=equippedView && ch.equipped[item.slot]===item;
       const row=node('article',undefined,'item-row');
       row.dataset.rarity=item.rarity;
       const art=cardIcon(item);
@@ -467,11 +523,11 @@ export class Interface {
         return el;
       };
       const wearable=Object.hasOwn(ch.equipped,item.slot) && canEquip(ch,item);
-      if (wearable || equippedView) {
+      if (wearable || worn) {
         const current=ch.equipped[item.slot];
-        row.appendChild(node('p',equippedView?(en?'If removed':'Jika dilepas'):
+        row.appendChild(node('p',worn?(en?'If removed':'Jika dilepas'):
           t('Terpasang')+' · '+(current?itemName(current):t('Kosong')),'gear-compare'));
-        const changes=equipmentChanges(ch,item.slot,equippedView?null:item,before,en);
+        const changes=equipmentChanges(ch,item.slot,worn?null:item,before,en);
         const stats=node('div',undefined,'gear-stats');
         for(const change of changes) {
           const stat=node('span');
@@ -481,7 +537,7 @@ export class Interface {
         }
         if(!changes.length)stats.appendChild(node('span',en?'No stat change':'Stat tetap','gear-neutral'));
         row.appendChild(stats);
-        if(equippedView) {
+        if(worn) {
           const full=ch.inv.length>=capacity;
           const store=action(full?(en?'Bag full':'Tas penuh'):(en?'Move to bag':'Simpan ke tas'),()=>{
             if(ch.equipped[item.slot]!==item || ch.inv.length>=capacity)return;
@@ -504,7 +560,7 @@ export class Interface {
       if(!equippedView)action('Buang ke lantai',()=>{g.dropInventory(item);this.signature='';},'drop');
       list.appendChild(row);
     }
-    if(!(equippedView?gear:ch.inv).length)list.appendChild(node('p',equippedView?
+    if(!items.length)list.appendChild(node('p',selected?(en?'No items for this slot.':'Tidak ada barang untuk slot ini.'):equippedView?
       (en?'No equipment worn.':'Belum ada perlengkapan terpasang.'):'Tas kosong. Cari pusaka di dungeon.','pack-empty'));
   }
   skillbook(g,list) {

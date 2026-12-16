@@ -11,6 +11,12 @@ The preview uses the existing test application ID and local test certificate, wi
 
 On first launch or upgrade from Preview 1, tap Download on Wi-Fi for 67.7 MB of artwork and sound. Retry resumes an interrupted transfer. After setup the app works offline in landscape. The campaign, Kraton, hero skill trees, Bestiary and Boss Rush are included. The title shows Play or Continue. The browser game still offers [online hardcore](https://radr.nxtdev.xyz/gameradr/dioblo/?mode=online). Browser saves and online heroes are separate from Android saves.
 
+## Changing equipment
+
+In a dungeon, open Bag → Character (Tas → Karakter). Select a slot to compare equipped gear and bag items, then equip a replacement or move the current piece to the bag. Select the same slot again to see all equipped gear and set bonuses. Pesilat fights unarmed.
+
+Chest, head and leg equipment add material and trim to the painted hero in the preview, Kraton and dungeon. Weapons, off-hand gear and jewelry use their slot icons and existing stat effects. The class animation keeps its original weapon silhouette.
+
 ## Build the test APK
 
 Use macOS or Linux with Python 3.9+, Git, JDK 17, Android SDK Platform 36, Build Tools 36.0.0 and Platform Tools. Install the SDK components using [Android SDK Manager](https://developer.android.com/tools/sdkmanager). Put Gradle 8.13 on PATH. The first Gradle build needs Google Maven and Maven Central access.

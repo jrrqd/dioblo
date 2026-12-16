@@ -1,3 +1,4 @@
+import {dress} from './wardrobe.js';
 import { SKILL_FILES, skillTile } from './skill-art.js';
 import { keraPreview } from './kera-preview.js';
 import { heroDirection, heroFrame } from './hero-motion.js';
@@ -81,7 +82,7 @@ export function paintedFrame(id,state,frame,flip=false,face=null,size=null,actor
   if(Object.hasOwn(heroColumns,id)) {
     if(!size) {
       const active=heroFrame(id,state,frame,face,actor);
-      if(active)return active;
+      if(active)return dress(active,actor?.char || actor?.game?.char);
     }
     if(!idleHeroes)return false;
     const gender=actor?.char?.gender ?? actor?.game?.char?.gender;
@@ -93,12 +94,12 @@ export function paintedFrame(id,state,frame,flip=false,face=null,size=null,actor
     const {row,mirror}=heroDirection(facing);
     // The sheet holds 80px standing figures, all grounded at (64, 92).
     const scale=(size||32)/80;
-    return {
+    return dress({
       sheet:idleHeroes,sourceX:column*128,sourceY:row*96,sw:128,sh:96,
       dw:128*scale,dh:96*scale,pivotX:.5,pivot:92/96,
       mirror,bob:0,key:'idle:'+id+':'+column+':'+row+':'+scale,
       motion:state!=='dead',
-    };
+    },actor?.char || actor?.game?.char);
   }
   if(id==='kera'){
     const sheet=extraSheets.get('kera-companion.webp') || keraPreview();

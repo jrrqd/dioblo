@@ -11,6 +11,7 @@ const effects = [
 ];
 
 const BIOME_AMBIENCE = {
+  kraton: ['#ffa855','#e6d9ac',-6,3,'162,192,235',0],
   reruntuhan_kuil: ['#f5d9a6', '#c8b18a', -4, 4, '245,204,136', 0],
   goa_nangka: ['#cfe88d', '#8fb565', 3, 4, '164,204,122', 1],
   sumur_abadi: ['#8ee8dc', '#68b8c4', -3, 6, '132,216,208', 1],
@@ -20,27 +21,78 @@ const BIOME_AMBIENCE = {
 
 const mod = (n, m) => ((n % m) + m) % m;
 
-function drawShafts(ctx, shaftRgb, cam, t, boost) {
+// A small, feathered fan of light filtered by broken roof slats.
+// Cache by climate instead of building two gradient paths every frame.
+const shafts=new Map();
+function shaft(rgb) {
+  if(shafts.has(rgb))return shafts.get(rgb);
+  const c=document.createElement('canvas');
+  c.width=128;c.height=128;
+  const g=c.getContext('2d');
+  const rays=[[0,.46,.46],[-.25,.13,.46],[.16,.09,.58],[.32,.04,.48],[-.42,.03,.35]];
+  for(const [offset,width,strength] of rays){
+    for(let y=0;y<128;y++){
+      const u=y/128,span=30+u*76,center=64+offset*span,w=width*span;
+      const beam=g.createLinearGradient(center-w,0,center+w,0);
+      beam.addColorStop(0,'rgba('+rgb+',0)');
+      beam.addColorStop(.5,'rgba('+rgb+',1)');
+      beam.addColorStop(1,'rgba('+rgb+',0)');
+      g.fillStyle=beam;
+      g.globalAlpha=strength*(1-u)*(1-u);
+      g.fillRect(0,y,128,1);
+    }
+  }
+  shafts.set(rgb,c);
+  return c;
+}
+
+function drawShafts(ctx, rgb, cam, t, boost) {
+  const beam=shaft(rgb);
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 2; i++) {
-    const base = mod(110 + i * 235 - (cam.x - cam.y) * 3.2, 540) - 30;
-    const sway = Math.sin(t * 0.28 + i * 2.7) * 12;
-    const x0 = base + sway;
-    const width = 44 + i * 18;
-    const alpha = (0.026 + 0.011 * Math.sin(t * 0.55 + i * 1.9)) * boost;
-    const g = ctx.createLinearGradient(x0, 0, x0 + 68, 240);
-    g.addColorStop(0, `rgba(${shaftRgb},${alpha.toFixed(3)})`);
-    g.addColorStop(0.55, `rgba(${shaftRgb},${(alpha * 0.45).toFixed(3)})`);
-    g.addColorStop(1, `rgba(${shaftRgb},0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(x0 - width * 0.5, 0);
-    ctx.lineTo(x0 + width * 0.5, 0);
-    ctx.lineTo(x0 + width * 0.95 + 64, 270);
-    ctx.lineTo(x0 - width * 0.25 + 64, 270);
-    ctx.closePath();
-    ctx.fill();
+  ctx.globalCompositeOperation='lighter';
+  ctx.transform(1,0,-.55,1,0,0);
+  for(let i=0;i<2;i++){
+    const x=mod(230+i*360-(cam.x-cam.y)*5,880)-110;
+    ctx.globalAlpha=(.24+.03*Math.sin(t*.41+i))*boost;
+    ctx.drawImage(beam,x-95+Math.sin(t*.21+i)*6,0,190,246);
+  }
+  ctx.restore();
+}
+
+// Small puffs sampled at different ages rise from the nearest brazier lips.
+// Stable seeds keep them continuous across camera movement and light sorting.
+let smoke;
+export function brazierAir(ctx,lights,cam,time,settings){
+  if(settings.lowQuality || !lights.length)return;
+  if(!smoke){
+    smoke=document.createElement('canvas');
+    smoke.width=smoke.height=64;
+    const g=smoke.getContext('2d');
+    for(let i=0;i<13;i++){
+      const x=32+Math.cos(i*17)*11,y=32+Math.sin(i*9)*12;
+      const puff=g.createRadialGradient(x,y,0,x,y,17);
+      puff.addColorStop(0,'rgba(225,203,178,.4)');
+      puff.addColorStop(1,'rgba(148,167,190,0)');
+      g.fillStyle=puff;
+      g.fillRect(0,0,64,64);
+    }
+  }
+  const t=settings.reducedMotion?0:time;
+  const z=cam.zoom;
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  for(const light of lights){
+    const dx=light.x+.5-cam.x,dy=light.y+.5-cam.y;
+    const x=240+(dx-dy)*10*z+cam.shakeX,y=135+((dx+dy)*5-29)*z+cam.shakeY;
+    if(x< -65 || x>535 || y<0 || y>355)continue;
+    const seed=light.x*2.37+light.y*5.18;
+    for(let i=0;i<4;i++){
+      const u=mod(t*.38+seed+i*.25,1);
+      const size=(13+u*25)*z;
+      const drift=u*(19+Math.sin(u*6+seed+t)*6)*z;
+      ctx.globalAlpha=.25*Math.sin(u*Math.PI)*(1-u*.6);
+      ctx.drawImage(smoke,x+drift-size*.5,y-u*40*z-size*.5,size,size);
+    }
   }
   ctx.restore();
 }

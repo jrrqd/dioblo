@@ -84,6 +84,20 @@ async function exercise(browser,width,height,touch) {
     assert.match(await sets.innerText(),/Active set bonuses/);
     assert.match(await sets.innerText(),/2\/3/);
     assert.match(await sets.innerText(),/projectile/i);
+    const hero=panel.locator('.hero-stage canvas');
+    assert.equal(await panel.locator('.gear-rail button').count(),7);
+    const preview=()=>hero.evaluate(c=>c.toDataURL());
+    const green=await preview();
+    if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/hero-'+width+'.png'});
+    const chest=panel.locator('[data-focus-key="slot-chest"]');
+    await chest.click();await refresh(page);
+    const swap=panel.locator('[data-focus-key^="equip-"]').first();
+    await swap.click();await refresh(page);
+    assert.equal(await page.evaluate(()=>window.inventoryTest.scene.char.equipped.chest.base),'baju');
+    assert((await preview())!==green,'Changing armor updates the portrait');
+    await panel.locator('[data-focus-key^="equip-"]').last().click();await refresh(page);
+    assert.equal(await page.evaluate(()=>window.inventoryTest.scene.char.equipped.chest.base),'baju_rimba');
+    await chest.click();await refresh(page);
     const worn=panel.locator('.item-row').filter({hasText:'Embun'});
     assert.match(await worn.innerText(),/Cooldown reduction\s*-12%/);
     await page.evaluate(async()=>{

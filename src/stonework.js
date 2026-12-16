@@ -17,10 +17,29 @@ function shade(hex, light) {
   return [(hex>>16)*light/255, (hex>>8&255)*light/255, (hex&255)*light/255];
 }
 
+// Stepped candi towers share the terrain buffer. Build only the two
+// camera-facing sides and the cap, once when the chunk is first visible.
+function spire(m,x,z,size,height) {
+  let y=.8;
+  for(const [bottom,top,rise,tone] of [
+    [1,.91,.28,0x62616a],[.83,.72,1.05,0x514e51],[.93,.96,.14,0x96724d],
+    [1,.71,.33,0x414453],[.78,.53,.32,0x5d5551],[.6,.32,.31,0x63594d],
+    [.32,.09,.48,0x917042]
+  ]){
+    const b=bottom*size,t=top*size,h=y+rise*height;
+    const a=[x-b,y,z+b],c=[x+b,y,z+b],d=[x+b,y,z-b];
+    const A=[x-t,h,z+t],C=[x+t,h,z+t],D=[x+t,h,z-t],B=[x-t,h,z-t];
+    m.tri(a,c,C,tone,2);m.tri(a,C,A,tone,2);
+    m.tri(c,d,D,tone,2);m.tri(c,D,C,tone,2);
+    m.tri(A,C,D,tone,2);m.tri(A,D,B,tone,2);
+    y=h;
+  }
+}
+
 function slab(data, x, z, h, stone, edges) {
   const a = [x,h,z], b = [x+1,h,z], c = [x+1,h,z+1], d = [x,h,z+1];
   const [north,east,south,west] = edges;
-  const tint = (left,right)=>shade(stone,1-.22*(left+right));
+  const tint = (left,right)=>shade(stone,1-.34*(left+right));
   const ca=tint(west,north), cb=tint(north,east), cc=tint(east,south), cd=tint(south,west);
   // Material code 2 is andesite. Vertex colours bake in wall contact shadows.
   for (const [point,color] of [[a,ca],[c,cc],[b,cb],[a,ca],[d,cd],[c,cc]]) {
@@ -43,8 +62,10 @@ export function buildTile(m,f,x,z) {
   const neighbours=[f.tiles[index-f.w],x+1<f.w?f.tiles[index+1]:0,f.tiles[index+f.w],x?f.tiles[index-1]:0];
   const wall=tile===2, h=wall?.8:0;
   const noise=(Math.imul(x,73)^Math.imul(z,151))>>>0;
+  // Use high bits for stone tint. Low bits alone repeat every four slabs.
+  const mineral=Math.imul(noise^f.seed,0x9e3779b1)>>>30;
   const palette=palettes[f.biome?.id] || palettes.reruntuhan_kuil;
-  const stone=wall?(f.biome?.id!==f.biome?.tile?palette[1]:0x65777c):palette[noise%4];
+  const stone=wall?(f.biome?.id!==f.biome?.tile?palette[1]:0x65777c):palette[mineral];
   slab(m.data,x,z,h,stone,neighbours.map(n=>Number(!wall && n===2)));
   for(const side of [true,false]) {
     const next=neighbours[side?1:2];
@@ -69,6 +90,17 @@ export function buildTile(m,f,x,z) {
     }
     return;
   }
+  if(f.biome?.id==='kraton'){
+    // Keep tall silhouettes on the far parapets, away from the NPCs.
+    if((x===1 && z%6===1)||(z===1 && x%6===1)){
+      spire(m,x,z,.97,(x+z)%12===2?1.95:1.45);
+    }else if((x===1 && z%6===4)||(z===1 && x%6===4)){
+      m.monuments.push({x,y:z,kind:0,size:40,base:.78});
+    }else if(f.pillars?.some(([i,j])=>i===x && j===z)){
+      spire(m,x+1,z+1,.84,.21);
+    }
+    return;
+  }
   if(f.sentinels?.some(t=>t.x===x && t.y===z)){
     m.monuments.push({x:x+.5,y:z+.5,kind:0,size:31,base:.75});
     return;
@@ -88,6 +120,12 @@ export function buildTile(m,f,x,z) {
   const corner=fixed.some((n,i)=>n===1 && fixed[(i+1)%4]===1);
   const behind=fixed[1]===1 || fixed[2]===1;
   const landmark=f.biome?.tile!==f.biome?.id;
+  const ridge=(fixed[1]===1 && !fixed[3]) || (fixed[2]===1 && !fixed[0]);
+  if(ridge && fixed[0]!==1 && fixed[3]!==1 && (corner || (x+z)%5===0) && f.biome?.id!=='hutan_larangan' &&
+     !f.torches?.some(t=>t.x===x && t.y===z)){
+    spire(m,x+.5,z+.5,.57,1.03+mineral*.18);
+    return;
+  }
   if(behind && !plan.props?.some(p=>Math.abs(p.x-x)+Math.abs(p.y-z)<=1) && (landmark ? noise%7===0 || (corner && noise%3===0) : corner ? noise%4===0 : noise%9===0) && !f.torches?.some(t=>Math.abs(t.x-x)+Math.abs(t.y-z)<=1)) {
     if(f.biome?.id==='hutan_larangan'){
       if(corner && noise%5===0)m.monuments.push({x:x+.5,y:z+.5,kind:1,size:24,base:.76});
