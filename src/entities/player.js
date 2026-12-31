@@ -4,6 +4,12 @@ import {showMastery,showStep} from '../skill-tree-vfx.js';
 import { advanceHeroPose, advanceHeroCast, beginHeroCast, releaseHeroCast } from '../hero-motion.js';
 import { startBeat, updateSilat, guardHit, resetSilat, visibleSilatTarget } from '../pesilat.js';
 import { upgradeValue } from '../run-upgrades.js';
+import {
+  blessingDashCdMult, blessingTakenMult, onBlessingDash,
+  onBlessingPerfectDodge, onBlessingHurt, onBlessingSkillCast,
+} from '../blessings-engine.js';
+import { onLegendarySkillCast } from '../legendaries.js';
+import { COMBAT_FEEL, weaponRhythm } from '../combat-feel.js';
 // DIOBLO — Loka Kadhaton · the player.
 
 import { MOVE, COMBAT, clamp, rand, randInt } from '../config.js';
@@ -34,6 +40,8 @@ export class Player {
     this.attackBuffer = 0;
     this.bufferedAim = null;
     this.dashBuffer = 0;
+    this.skillBuffer = -1;
+    this.skillBufferT = 0;
     this.perfectWindow = 0;
     this.combo = 0;
     this.comboT = 0;
@@ -100,7 +108,7 @@ export class Player {
     this.attackCd = Math.max(0, this.attackCd - dt);
     // A tap just before recovery still counts. Holding retains the usual repeat cadence.
     if (input.pressed('attack')) {
-      this.attackBuffer = .105;
+      this.attackBuffer = COMBAT_FEEL.attackBufferSec;
       // Keep a quick flick through recovery. A live drag can still steer
       // the next shot or cancel it before the windup starts.
       this.bufferedAim = input.aimStick?.trigger || (input.manualAim ? {vector:input.manualAim} : null);
@@ -108,7 +116,9 @@ export class Player {
       this.attackBuffer = this.bufferedAim?.cancelled ? 0 : Math.max(0, this.attackBuffer - dt);
       if (!this.attackBuffer) this.bufferedAim = null;
     }
-    this.dashBuffer = input.pressed('dash') ? .095 : Math.max(0, this.dashBuffer - dt);
+    this.dashBuffer = input.pressed('dash') ? COMBAT_FEEL.dashBufferSec : Math.max(0, this.dashBuffer - dt);
+    this.skillBufferT = Math.max(0, this.skillBufferT - dt);
+    if (!this.skillBufferT) this.skillBuffer = -1;
     this.perfectWindow = Math.max(0, this.perfectWindow - dt);
     this.comboT = Math.max(0, this.comboT - dt);
     if (this.comboT === 0) this.combo = 0;
@@ -147,15 +157,16 @@ export class Player {
 
     if (this.dashBuffer > 0 && this.dashCd === 0) {
       this.dashBuffer = 0;
-      this.perfectWindow = this.iframes === 0 ? .1 : 0;
+      this.perfectWindow = this.iframes === 0 ? COMBAT_FEEL.perfectDodgeWindowSec : 0;
       this.game.audio.play('dash');
       this.game.audio.hero?.(this.char,'dash');
       if (wx || wy) {
         this.faceX = wx; this.faceY = wy;
       }
       this.char.tutorial.dash = true;
-      this.dashCd = MOVE.dashCooldown * (this.game.trial?.haste ? .7 : 1);
+      this.dashCd = MOVE.dashCooldown * blessingDashCdMult(this.game);
       if(this.game.trial && this.char.runUpgrades.includes('storm'))this.game.stormUntil=this.game.floorT+2;
+      onBlessingDash(this.game, this);
       this.dashT = MOVE.dashFrames;
       this.game.combatVfx?.emit('wake',this.x,this.y,{angle:Math.atan2(this.faceY,this.faceX),radius:this.stats.moveSpeed * MOVE.dashSpeed * MOVE.dashFrames / 60,color:'#8bddd6',life:.36});
       const step=dashMastery(this.char,this.skillCds);
@@ -190,7 +201,7 @@ export class Player {
       this.game.audio.hero?.(this.char,'attack');
       if(this.isPesilat)startBeat(this,aim);
       else {
-        this.pendingAttack = { aim, t: 0.10 };
+        this.pendingAttack = { aim, t: weaponRhythm(this.char).windup };
         if(this.primary.type==='spell')beginHeroCast(this,'panggil',this.pendingAttack.t,aim);
         this.combo = (this.combo + 1) % (this.primary.combo || 1);
         this.comboT = 0.9;
@@ -207,7 +218,16 @@ export class Player {
     }
 
     for (let i = 0; i < 5; i++) {
-      if (input.pressed('skill' + (i + 1))) this.useSkill(i);
+      if (input.pressed('skill' + (i + 1))) {
+        if (!this.useSkill(i)) {
+          this.skillBuffer = i;
+          this.skillBufferT = COMBAT_FEEL.skillBufferSec;
+        }
+      }
+    }
+    if (this.skillBuffer >= 0 && !this.pendingAttack && this.useSkill(this.skillBuffer)) {
+      this.skillBuffer = -1;
+      this.skillBufferT = 0;
     }
 
     const moving = distance>.0001 && this.dashT <= 0;
@@ -258,6 +278,8 @@ export class Player {
     const manual=this.game.app?.input?.manualAim;
     if(manual){this.faceX=manual.x;this.faceY=manual.y;}
     this.game.useSkill(this, def, rank,manual);
+    onBlessingSkillCast(this.game, this, def);
+    onLegendarySkillCast(this.game, this, manual);
     if(this.char.mastery){
       const echo=castMastery(this.char,this,this.game.floor,this.game.enemies,
         (e,power,kind)=>this.game.damageEnemy(e,power,{kind,silat:true}),this.game.kumRoom);
@@ -289,6 +311,7 @@ export class Player {
         this.perfectWindow = 0;
         this.game.perfectDodgeT = .62;
         this.char.perfectDodges=(this.char.perfectDodges||0)+1;
+        onBlessingPerfectDodge(this.game, this);
         this.game.combatVfx.emit('ring', this.x, this.y, {radius: 1.45, color: '#96faf3', life: .42});
         this.game.audio.play('perfect');
       }
@@ -307,9 +330,8 @@ export class Player {
       guardHit(this);
       return false;
     }
-    if(this.game.trial){
-      if(this.game.depth===4)amount*=1.25;
-      if(this.char.runUpgrades.includes('ward'))amount*=.8;
+    if(this.game.trial || (this.char.runUpgrades && this.char.runUpgrades.length)){
+      amount *= blessingTakenMult(this.game);
     }
     const mitigation = 100 / (100 + this.stats.armor);
     const taken = Math.max(1, Math.round(amount * mitigation * (1 - this.stats.resAll / 100)));
@@ -331,6 +353,7 @@ export class Player {
       this.game.moveEntity(this, (dx / len) * 0.35, (dy / len) * 0.35);
     }
     if (this.hp <= 0) { this.hp = 0; this.dead = true; }
+    else onBlessingHurt(this.game, this, taken);
     return taken;
   }
 

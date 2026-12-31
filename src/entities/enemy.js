@@ -75,6 +75,10 @@ export class Enemy {
     this.slowT = 0;
     this.slowAmt = 0;
     this.rootT = 0;
+    this.staggerT = 0;
+    this.burnT = 0;
+    this.burnDps = 0;
+    this.burnTick = 0;
     this.doomed = false;
     this.cast = null;
     this.castCount = 0;
@@ -142,6 +146,20 @@ export class Enemy {
     this.hurtT = Math.max(0, this.hurtT - dt * 60);
     this.slowT = Math.max(0, this.slowT - dt);
     this.rootT = Math.max(0, this.rootT - dt);
+    if (this.burnT > 0) {
+      this.burnT = Math.max(0, this.burnT - dt);
+      this.burnTick = (this.burnTick || 0) + dt;
+      if (this.burnTick >= 0.5) {
+        this.burnTick -= 0.5;
+        this.damage(Math.max(1, (this.burnDps || 3) * 0.5), { kind: 'fire' });
+        if (this.dead) return;
+      }
+    }
+    if (this.staggerT > 0) {
+      this.staggerT = Math.max(0, this.staggerT - dt);
+      this.anim = 'hurt';
+      return;
+    }
 
     const hero = this.game.player;
     if (!hero || hero.dead) { this.anim = 'idle'; return; }

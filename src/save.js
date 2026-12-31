@@ -6,6 +6,7 @@
 // (items only) and the Cakra ledger (honour only — it grants no power).
 
 import { SAVE_KEY, SETTINGS_KEY } from './config.js';
+import { ensureProgression } from './progression.js';
 
 export const SAVE_VERSION = 1;
 
@@ -51,7 +52,7 @@ export function load() {
         return {
           v: SAVE_VERSION,
           character: o.character && typeof o.character==='object'
-            ? {...o.character, gender:o.character.gender==='female'?'female':'male'} : null,
+            ? (()=>{const c={...o.character, gender:o.character.gender==='female'?'female':'male'};ensureProgression(c);return c;})() : null,
           stash: Array.isArray(o.stash) ? o.stash : [],
           defeated: Array.isArray(o.defeated) ? [...new Set(o.defeated.filter(id=>typeof id==='string'))] : [],
           encounters: Array.isArray(o.encounters) ? [...new Set(o.encounters.filter(id => typeof id === 'string'))] : [],

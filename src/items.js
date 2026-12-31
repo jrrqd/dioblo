@@ -9,6 +9,8 @@ import { BLESSINGS } from './data/blessings.js';
 import { CLASSES } from './classes.js';
 import { nextUid } from './plain-item.js';
 import { clamp } from './config.js';
+import { applyBlessingStats } from './blessings-engine.js';
+import { applyProgressionStats } from './progression.js';
 
 // Stats that scale with item level as a flat amount.
 const FLAT_STATS = new Set([
@@ -179,6 +181,7 @@ export function generateChestDrop(ilvl, char, rng = Math.random) {
 // Prefix and suffix assemble into a Diablo-style item name.
 export function itemName(item) {
   if (!item) return '';
+  if (item.legendary && item.name) return item.name;
   const base = BASE_ITEMS[item.base];
   if (!base) return item.name || '?';
   if (item.rarity === 'putih' && !item.pamor) return base.name;
@@ -289,6 +292,8 @@ export function charStats(char) {
     if (!b || !b.mods) continue;
     for (const k in b.mods) if (k in out) out[k] += b.mods[k];
   }
+  applyBlessingStats(char, out);
+  applyProgressionStats(char, out);
 
   const maxHp = Math.round((cls.base.hp + g.hp * (lv - 1) + st.vitalitas * 6) * (1 + out.hpPct / 100) + out.hpFlat);
   const maxMana = Math.round((cls.base.mana + g.mana * (lv - 1) + st.fokus * 4) * (1 + out.manaPct / 100) + out.manaFlat);
