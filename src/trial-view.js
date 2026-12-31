@@ -1,5 +1,5 @@
 import {choose,draft,eventFor,giftText,newTrial,endTrial} from './trial.js';
-import {setSkillTile} from './skill-art.js';
+import {applyEmblem} from './legendary-art.js';
 import {getLanguage,t} from './i18n.js';
 
 function el(tag,text,cls){
@@ -8,6 +8,11 @@ function el(tag,text,cls){
   if(cls)n.className=cls;
   return n;
 }
+const RARITY_TAG={
+  blood:'biru',hunt:'biru',storm:'biru',ember:'biru',spring:'biru',ward:'biru',
+  wide:'biru',finisher:'biru',pierce:'biru',venom:'biru',bounce:'biru',thrift:'biru',
+  safe:'biru',wild:'kuning',gauntlet:'merah',altar:'kuning',merchant:'kuning',cache:'merah',rest:'biru',
+};
 export function showTrial(ui,g){
   const {app,panel}=ui,r=g.trial,ch=g.char,phase=r.phase;
   const en=getLanguage()==='en',say=(id,eng)=>en?eng:id;
@@ -17,7 +22,7 @@ export function showTrial(ui,g){
   if(r.pact)gifts.push(say('Sumpah Darah','Blood Oath'));
   if(r.haste)gifts.push(say('Selendang Angin','Wind Sash'));
   const head=(title,sub)=>{
-    panel.append(el('div',[say('Uji Pusaka','Relic Trial'),stage+' / 3',route].filter(Boolean).join('   ◆   '),'trial-kicker'),
+    panel.append(el('div',[say('Uji Pusaka','Relic Trial'),stage+' / 3',route].filter(Boolean).join('   ·   '),'trial-kicker'),
       el('h2',title),el('p',sub,'muted'));
   };
   const cards=el('div','','inheritance trial-cards');
@@ -32,8 +37,10 @@ export function showTrial(ui,g){
   };
   const card=(id,name,desc,index,caption)=>{
     const b=el('button'),icon=el('i');
-    setSkillTile(icon,ch.cls,index);
+    // Bespoke dark-fantasy medallion artwork per blessing/route/event ID (never generic reused icons).
+    applyEmblem(icon,id);
     b.dataset.pick=id;
+    b.dataset.rarity=RARITY_TAG[id]||'kuning';
     b.append(icon,el('strong',name),el('span',desc),el('b',caption));
     b.onclick=()=>{
       if(app.pending || app.scene!==g || !choose(g,phase,id))return;
@@ -53,7 +60,7 @@ export function showTrial(ui,g){
     if(stage===3 && ch.equipped.offhand?.trialRelic==='garuda')panel.append(el('div',
       say('Tameng Garuda · Tahan Diri tepat sebelum serangan menangkis 1 pukulan dan memulihkan 10 Roh.',
           'Garuda Shield · Cast Tahan Diri just before impact to block a hit and regain 10 spirit.'),'trial-tip'));
-    if(stage===1)panel.append(el('div',say('5 dan 10 musuh → jurus baru   ·   3 beruntun → elakan siap, jeda jurus −3 dtk','5 and 10 kills → new skills   ·   3 in a row → dash ready, cooldowns −3s'),'trial-tip'));
+    if(stage===1)panel.append(el('div',say('5 dan 10 musuh → jurus baru   ·   3 beruntun → elakan siap, jeda jurus -3 dtk','5 and 10 kills → new skills   ·   3 in a row → dash ready, cooldowns -3s'),'trial-tip'));
   }else if(phase==='route'){
     head(say('Simpang Hutan','Forest Crossroads'),say('Darah tersisa ','Health remaining ')+Math.ceil(g.player.hp)+' / '+g.player.stats.maxHp);
     card('safe',say('Jalur Teduh','Sheltered Path'),say('Pulihkan 50% Darah maksimum dan dapatkan 1 obat.','Restore 50% max health and gain a potion.'),2,say('Lantai 2 · Aman','Floor 2 · Safe'));
@@ -63,7 +70,7 @@ export function showTrial(ui,g){
     const [title,name,desc,cost]={
       altar:[say('Altar Terkutuk','Cursed Altar'),say('Sumpah Darah','Blood Oath'),say('Serangan +30% melawan pasukan Buto Ijo.','Deal 30% more damage in the final stage.'),say('Bayar 30% Darah saat ini','Pay 30% current health')],
       merchant:[say('Saudagar Gaib','Spirit Merchant'),say('Bekal Tabib','Healer’s Kit'),say('Beli 3 obat. Koinmu ','Buy 3 potions. Your gold ')+ch.gold,say('40 koin','40 gold')],
-      cache:[say('Ruang Rahasia','Hidden Vault'),say('Selendang Angin','Wind Sash'),say('Waktu tunggu elakan −30% dan 2 ramuan Roh.','Dash cooldown −30% and two spirit potions.'),say('Ambil','Claim')]
+      cache:[say('Ruang Rahasia','Hidden Vault'),say('Selendang Angin','Wind Sash'),say('Waktu tunggu elakan -30% dan 2 ramuan Roh.','Dash cooldown -30% and two spirit potions.'),say('Ambil','Claim')]
     }[kind];
     head(title,say('Perhentian terakhir sebelum Buto Ijo.','Last stop before Buto Ijo.'));
     card(kind,name,desc,4,cost).disabled=kind==='merchant' && ch.gold<40;
@@ -84,6 +91,6 @@ export function showTrial(ui,g){
     act(say('Menu utama','Title screen'),()=>app.go('title'));
   }
   if(cards.childElementCount)panel.append(cards);
-  if(gifts.length)panel.append(el('div',gifts.join('   ◆   '),'trial-gifts'));
+  if(gifts.length)panel.append(el('div',gifts.join('   ·   '),'trial-gifts'));
   if(actions.childElementCount)panel.append(actions);
 }
