@@ -16,7 +16,7 @@ export const STAGE_OBJECTIVES = [
   {
     id: 'elite_duel',
     name: ['Tantangan Elit', 'Elite Gauntlet'],
-    desc: ['Tumbangkan sasaran elit (atau 10 musuh) untuk bonus +15% kerusakan hingga akhir ujian.', 'Slay the elite target (or 10 foes) for +15% damage for the rest of the trial.'],
+    desc: ['Tumbangkan sasaran elit (atau 10 musuh) untuk memperkuat serangan.', 'Slay the elite target (or 10 foes) to boost your attacks.'],
     rewardText: ['+15% kerusakan + 45 koin', '+15% damage + 45 gold'],
     goldBonus: 45,
     dmgBonus: 0.15,
@@ -24,7 +24,7 @@ export const STAGE_OBJECTIVES = [
   {
     id: 'shrine_purge',
     name: ['Sucikan Altar Terkutuk', 'Purify Cursed Shrine'],
-    desc: ['Kalahkan penjaga altar (atau 10 musuh) untuk bonus 1 obat & 35 koin.', 'Slay the shrine warden (or 10 foes) for 1 bonus potion & 35 gold.'],
+    desc: ['Kalahkan penjaga altar (atau 10 musuh) untuk menyucikan altar.', 'Slay the shrine warden (or 10 foes) to purify the shrine.'],
     rewardText: ['+1 obat + 35 koin', '+1 potion + 35 gold'],
     goldBonus: 35,
     potionBonus: 1,

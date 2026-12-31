@@ -326,5 +326,21 @@ function integrationTrial(cls,upgrades=[]){
   onBlessingHit(g,g.enemies[0],100,{bounced:true});
   assert.deepEqual(damage,[[30,'spirit',true]]);
 }
+{
+  const {blessingAttackSpeed,blessingDamageMult}=await import('../src/blessings-engine.js');
+  const g=integrationTrial('satria',['berserker_stance']);
+  g.player.stats.maxHp=100;
+  g.player.hp=90;
+  assert.equal(blessingAttackSpeed(g.player),1.04);
+  assert.equal(blessingDamageMult(g,null),1.12);
+}
+{
+  const g=integrationTrial('pesilat',['thunder_fists','extended_combo']);
+  g.player.pendingAttack={beat:4};
+  assert.equal((await import('../src/blessings-engine.js')).blessingDamageMult(g,null),1.48);
+  g.damageEnemy=()=>1;
+  for(const e of g.enemies.slice(0,2))onBlessingHit(g,e,40,{isFinisher:true});
+  assert.equal(g.gameplayEvents.filter(e=>e.type==='blessing.fourth_shock').length,1);
+}
 console.log('6. Safe gear rewards, forge guards, summons, resource cost and bounce synergy: PASS');
 console.log('\nALL PHASE 2 GAMEPLAY REGRESSION TESTS PASSED.');

@@ -10,6 +10,8 @@ function el(tag,text,cls){
   if(cls)n.className=cls;
   return n;
 }
+const CATEGORIES_ID={offensive:'Serang',defensive:'Bertahan',mobility:'Gerak',resource:'Roh',
+  class:'Kelas',elemental:'Unsur',summoning:'Panggilan',cursed:'Kutukan',legendary:'Legenda'};
 const RARITY_TAG={
   blood:'biru',hunt:'biru',storm:'biru',ember:'biru',spring:'biru',ward:'biru',
   wide:'biru',finisher:'biru',pierce:'biru',venom:'biru',bounce:'biru',thrift:'biru',
@@ -71,7 +73,7 @@ export function showTrial(ui,g){
     ][stage-1]);
     draft(r).forEach((id,i)=>{
       const info=blessingInfo(ch.cls,id,en);
-      const tag=info?info.cat.toUpperCase():'';
+      const tag=info?(en?info.cat:CATEGORIES_ID[info.cat]||info.cat).toUpperCase():'';
       card(id,...giftText(ch,id,en),[0,3,5][i],tag?tag+' · '+say('Ambil','Take'):say('Ambil berkah','Take blessing'));
     });
     if(obj?.grantRelic && ch.cls==='pesilat'){

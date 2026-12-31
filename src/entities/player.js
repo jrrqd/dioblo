@@ -5,7 +5,7 @@ import { advanceHeroPose, advanceHeroCast, beginHeroCast, releaseHeroCast } from
 import { startBeat, updateSilat, guardHit, resetSilat, visibleSilatTarget } from '../pesilat.js';
 import { upgradeValue } from '../run-upgrades.js';
 import {
-  blessingDashCdMult, blessingTakenMult, onBlessingDash,
+  blessingAttackSpeed, blessingDashCdMult, blessingTakenMult, onBlessingDash,
   onBlessingPerfectDodge, onBlessingHurt, onBlessingSkillCast,
 } from '../blessings-engine.js';
 import { onLegendarySkillCast } from '../legendaries.js';
@@ -191,7 +191,7 @@ export class Player {
     if ((input.isDown('attack') || this.attackBuffer > 0) && this.attackCd === 0 && !this.pendingAttack) {
       this.attackBuffer = 0;
       this.char.tutorial.attack = true;
-      this.attackCd = this.primary.cd / Math.max(0.3, this.stats.atkSpeed);
+      this.attackCd = this.primary.cd / Math.max(0.3, this.stats.atkSpeed * blessingAttackSpeed(this));
       this.anim = 'attack';
       this.animT = 0;
       const aim = input.manualAim || this.bufferedAim?.vector || this.aimDir(input);

@@ -170,6 +170,15 @@ export function applyBlessingStats(char, out) {
   }
 }
 
+function missingHealthSteps(p) {
+  const max=p.stats.maxHp;
+  return max>0 ? Math.floor(10*Math.max(0,max-p.hp)/max) : 0;
+}
+
+export function blessingAttackSpeed(p) {
+  return p.char.runUpgrades?.includes('berserker_stance') ? 1+.04*missingHealthSteps(p) : 1;
+}
+
 // Damage multiplier applied in game.damageEnemy().
 export function blessingDamageMult(game, enemy) {
   const ch = game.char;
@@ -196,10 +205,10 @@ export function blessingDamageMult(game, enemy) {
     else if (id === 'glass_pamor') bonus += 0.30;
     else if (id === 'pusaka_echo') bonus += 0.25;
     else if (id === 'berserker_stance') {
-      const missing10 = Math.floor(Math.max(0, 1 - hpFrac) * 10);
+      const missing10 = missingHealthSteps(p);
       bonus += missing10 * 0.12;
-    } else if (id === 'extended_combo' && p.combo > 0) {
-      bonus += Math.min(4, p.combo) * 0.12;
+    } else if (id === 'extended_combo' && p.pendingAttack?.beat) {
+      bonus += Math.min(4, p.pendingAttack.beat) * 0.12;
     }
   }
   return 1 + bonus;
@@ -321,6 +330,17 @@ export function onBlessingHit(game, enemy, dealt, opts = {}) {
     appliedShock = true;
   }
 
+  // Each beat may hit multiple enemies. Discharge once for the entire finisher.
+  if (opts.isFinisher && list.includes('thunder_fists') && readyCd(game,'fourth_shock',.35)) {
+    const radius=2.6;
+    emitGameplayEvent(game,'blessing.fourth_shock',{x:p.x,y:p.y,radius});
+    for(const other of game.enemies){
+      if(other.dead || other===enemy)continue;
+      if((other.x-p.x)**2+(other.y-p.y)**2<=radius*radius)
+        procDamage(game,other,dealt*.25,'shock');
+    }
+  }
+
   // Pemburu: Explosive Arrows
   if (list.includes('explosive_arrows') && opts.fromProjectile && readyCd(game, 'explosive_' + enemy.x.toFixed(1), 0.15)) {
     const r = 1.9;
@@ -372,7 +392,7 @@ export function onBlessingHit(game, enemy, dealt, opts = {}) {
   // Satria: Execution threshold on non-boss
   if (!enemy.dead && !enemy.isBoss && list.includes('execution') && enemy.hp / enemy.maxHp <= 0.25) {
     enemy._executed = true;
-    enemy.damage(enemy.hp + 10, { kind: 'physical' });
+    enemy.damage(Math.ceil(enemy.hp * (100 + enemy.armor) / 100) + 1, { kind: 'physical' });
     for (const k in p.skillCds) p.skillCds[k] = Math.max(0, p.skillCds[k] - 2.0);
     emitGameplayEvent(game, 'blessing.execute', { id: 'execution', x: enemy.x, y: enemy.y });
   }

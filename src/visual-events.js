@@ -25,6 +25,7 @@ export const ELEMENT_PALETTES = {
 const BURSTS = Object.freeze({
   'blessing.pusaka_echo': ['rise','#65ffe1','blessing_pick',1.4],
   'blessing.aegis_pulse': ['ring','#a8daff','mat_metal',2.4],
+  'blessing.fourth_shock': ['ring','#a1edff','leg_guntur',2.6],
   'blessing.shockwave': ['ring','#78f5e8','leg_guntur',1.8],
   'blessing.explosion': ['ring','#ff8a3d','leg_naga',2],
   'blessing.whirlwind': ['ring','#ffd480','mat_metal',2],
