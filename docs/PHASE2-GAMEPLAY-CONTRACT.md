@@ -7,7 +7,7 @@ This contract defines the boundary between **Phase 2 Gameplay Systems** (`featur
 All Phase 2 combat, blessing, synergy, legendary, and trial events are emitted through `emitGameplayEvent(game, type, payload)` in `src/blessings-engine.js`.
 
 - **Ring buffer:** `game.gameplayEvents` (capped at 64 entries, oldest evicted).
-- **Live listener hook:** assign `game.onGameplayEvent = (evt) => { ... }` to react on the exact simulation tick.
+- **Live listener hook** — Keep the scene adapter attached. For diagnostics, chain the existing listener or read the event ring. Replacing the listener suppresses visual and sound feedback.
 - **Base envelope:** `{ type: string, t: number, ...payload }` where `t` is `game.floorT` in seconds. `type` is guaranteed never to be overwritten by payload keys.
 
 ## 2. Legendary Item Identifiers & Contracts
@@ -47,16 +47,20 @@ Defined in `src/legendaries.js`. All five map onto existing `BASE_ITEMS` bases s
 | `blessing.afterimage` | `{ x, y, radius }` | Pesilat `afterimage_strike` on dash | Translucent cyan shadow strike |
 | `blessing.perfect_dodge_burst` | `{ x, y, radius }` | Pesilat `dodge_retaliation` | Cyan shockwave ring |
 | `blessing.retaliation` | `{ x, y, radius }` | Satria `retaliation` on hurt | Amber counter-wave |
+| `blessing.fourth_shock` | `{ x, y, radius }` | Thunder Fists fourth beat | Lightning ring and thunder cue |
+| `blessing.shockwave` | `{ x, y, radius }` | Shockwave Punch finisher | Jade shock ring and thunder cue |
+| `blessing.aegis_pulse` | `{ x, y, radius }` | Reactive ward | Blue ring and metal cue |
+| `blessing.pusaka_echo` | `{ x, y }` | Every third kill with Echo | Healing flare and chime |
 | `blessing.summon` | `{ kind, x, y, dur }` | `wisp_pact`, `summon_spirits`, `reaper_host` | Spirit spawn shimmer |
 | `trial.blessing_picked` | `{ id, cls, count }` | Player picks a draft blessing | Golden rise aura + `treasure` |
 | `trial.legendary_granted` | `{ itemId, cls }` | Vault / Gauntlet / Forge awards Pusaka | Relic fanfare + `levelup` |
-| `trial.objective_claimed` | `{ id, depth }` | Stage objective reward claimed (1x) | Objective completion toast |
-| `trial.ended` | `{ won, cls, route, kills, time }` | Trial victory or defeat | Summary banner & music cue |
+| `trial.objective_claimed` | `{ id, depth }` | Stage objective reward claimed (1x) | Gold flare and chime on the transition |
+| `trial.ended` | `{ won, cls, route, kills, time }` | Trial victory or defeat | Summary panel and outcome cue |
 
 ## 4. Blessing & Synergy Identifiers (`src/data/blessings-v2.js`)
 
 - **9 Categories (`BLESSING_CATEGORIES`):** `offensive`, `defensive`, `mobility`, `elemental`, `summoning`, `resource`, `cursed`, `legendary`, `class`.
-- **Shared Pool (16 IDs):** `hunt`, `ember`, `keen_edge`, `ward`, `blood`, `aegis_pulse`, `storm`, `wind_stride`, `cinder_brand`, `storm_spark`, `wisp_pact`, `spring`, `ritual_flow`, `blood_frenzy`, `glass_pamor`, `pusaka_echo`, `celestial_ward`.
+- **Shared Pool (17 IDs):** `hunt`, `ember`, `keen_edge`, `ward`, `blood`, `aegis_pulse`, `storm`, `wind_stride`, `cinder_brand`, `storm_spark`, `wisp_pact`, `spring`, `ritual_flow`, `blood_frenzy`, `glass_pamor`, `pusaka_echo`, `celestial_ward`.
 - **Satria (8 IDs):** `wide`, `finisher`, `flaming_blade`, `retaliation`, `shield_reflect`, `whirlwind`, `execution`, `berserker_stance`.
 - **Pemburu (8 IDs):** `pierce`, `venom`, `splitting_arrows`, `explosive_arrows`, `poison_spread`, `monkey_pack`, `spectral_tiger`, `ricochet_shot`.
 - **Dukun (8 IDs):** `bounce`, `thrift`, `chain_lightning`, `spirit_mult`, `life_drain`, `summon_spirits`, `elemental_storm`, `curse_explosion`.

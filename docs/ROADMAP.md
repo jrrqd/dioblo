@@ -2,6 +2,16 @@
 
 **Prioritas 1.6 Pusaka Hidup adalah roguelike single player di web dan Android.** Pemain memilih hadiah, mengubah strategi, lalu mencoba lagi dengan kombinasi berbeda. Multiplayer web masuk fase terakhir. Mode beta yang ada tetap terpisah dan tidak menjadi syarat rilis solo. **2.0 Kebangkitan Pusaka** menjadi arah pengembangan berikutnya. Versi dan harga di sini masih usulan.
 
+## Phase 2 · RC1 lokal untuk pengujian internal
+
+[Keputusan rilis dan bukti QA](PHASE2-RC.md) · [Aturan Uji Pusaka](UJI-PUSAKA.md) · [Inventaris hak media](PHASE2-ASSET-PROVENANCE.md)
+
+- **Sudah bisa diuji** — tiga jalur, empat variasi hadiah penjaga, lima pusaka, sinergi, pilihan permanen kampanye, serta respons visual dan suara. Kode kandidat ada di `integration/phase2-rc` pada `bac06ee`.
+- **S4 dan Q1** — ukur waktu run, kegagalan, keputusan pemain dan keinginan untuk mengulang. Periksa khususnya kemudahan boss dan frekuensi sinergi Dukun. Validasi animasi, keterbacaan dan suara di perangkat nyata.
+- **A1 dan A2** — ukur frame lambat, memori, suhu dan pemasangan OTA di Android. Uji target API 36 dengan konfigurasi rilis. APK uji API 35 memakai ID aplikasi tersendiri.
+- **I1** — tahan publikasi. Ganti narasi Free, selesaikan izin rupa tokoh dan audit gambar lainnya. Siapkan ekspor demo solo terpisah saat hak aset selesai.
+- **Masih terbuka** — variasi mekanik objektif, reaksi lingkungan air dan petir, aura set lengkap, validasi S4 dan persetujuan pemilik untuk rilis. Multiplayer beta web tetap di fase akhir.
+
 ## Cara membagi pekerjaan
 
 Ambil satu ID, isi PIC dan ubah status di tabel. **Siap** bisa dimulai sekarang. **Menunggu** perlu hasil dari ID di kolom Prasyarat. Lanjutkan ke **Dikerjakan → Ditinjau → Selesai**. Saat ditinjau, tautkan PR dan bukti uji pada ID terkait. PIC kosong berarti belum ditugaskan.
@@ -18,7 +28,7 @@ Ambil satu ID, isi PIC dan ubah status di tabel. **Siap** bisa dimulai sekarang.
 
 Gunakan sistem yang sudah ada untuk hadiah, jurus, ruangan, encounter dan boss. Angka di bawah adalah sasaran awal playtest.
 
-**Build lokal · Uji Pusaka** — [Aturan, hasil tes dan lembar playtest](UJI-PUSAKA.md). S1–S3 tersedia untuk dicoba. G1 menggunakan sprite modular Satria. C1 mencakup jeda benturan, rangkaian kill dan tangkisan Garuda. W1 memakai Hutan Larangan yang sudah ada dan tiga peristiwa di antara tahap. Biome Alas Purwo khusus, reaksi pukulan per material dan evaluasi pemain masih terbuka.
+**Build lokal · Uji Pusaka** — S1–S3 dan perluasan RC1 tersedia di [panduan playtest](UJI-PUSAKA.md). Target 10–15 menit masih perlu diuji pada pemain.
 
 | ID | Tim / PIC | Status | Prasyarat | Hasil dan kriteria selesai |
 |---|---|---|---|---|
@@ -35,14 +45,14 @@ Gunakan sistem yang sudah ada untuk hadiah, jurus, ruangan, encounter dan boss. 
 | A1 | Android / — | Siap | — | Rekam waktu frame p50/p95/p99, memori dan suhu di perangkat fisik saat jelajah dan boss selama 15 menit. Catat model, refresh rate dan pengaturan. |
 | G1 | Art dan animasi / Codex | Ditinjau | — | Buat prototipe Keris Naga Sasra dan Tameng Garuda dengan titik genggam dan lapisan depan/belakang. Periksa tangan, siluet dan clipping di wardrobe dan dunia, 8 arah, idle, jalan, serang dan cast. |
 | C1 | Combat dan audio / Codex | Dikerjakan | — | Prototipe hit stop singkat khusus solo, reaksi arah pukulan, perfect dodge/block dan suara per material. Uji timing input, peringatan boss dan keterbacaan di layar kecil. |
-| D1 | Desain sistem / — | Siap | — | Tentukan biaya, pilihan, efek dan migrasi poin hingga Lv.60. Simulasikan dua build berbeda per kelas. Simpan enam poin lama dan bedakan bonus run dari poin permanen. |
+| D1 | Desain sistem / — | Dikerjakan | — | Tentukan biaya, pilihan, efek dan migrasi poin hingga Lv.60. Simulasikan dua build berbeda per kelas. Simpan enam poin lama dan bedakan bonus run dari poin permanen. |
 | W1 | Level design / Codex | Dikerjakan | — | Prototipe Alas Purwo dengan altar terkutuk, pedagang dan ruang rahasia. Seed sama menghasilkan encounter sama. Jalur keluar, arena boss dan spawn harus tetap valid. |
-| G2 | Gameplay dan art / — | Menunggu | S4 | Implementasikan lima pusaka di bawah, animasi idle, aura set dan efek upgrade. Uji dua gender dan seluruh kelas yang kompatibel. Pesilat tetap tangan kosong. |
-| D2 | Gameplay dan UI / — | Menunggu | D1, S4 | Implementasikan spesialisasi dan preview sebelum memilih. Uji save lama, reset bonus run, kematian dan pemulihan sesi solo. |
-| W2 | Gameplay dan VFX / — | Menunggu | S4 | Prototipe air + petir dan racun + api. Batasi reaksi berantai. Uji damage hanya sekali per pemicu, objek pecah dan jalur aman untuk menghindar. |
-| A2 | Rendering / — | Menunggu | A1, G2, W2 | Optimalkan hambatan terukur dengan atlas, batching, pool partikel, cache gear terbatas dan kualitas adaptif. Ulangi skenario A1 dan lampirkan hasil sebelum/sesudah. |
+| G2 | Gameplay dan art / — | Dikerjakan | S4 | Implementasikan lima pusaka di bawah, animasi idle, aura set dan efek upgrade. Uji dua gender dan seluruh kelas yang kompatibel. Pesilat tetap tangan kosong. |
+| D2 | Gameplay dan UI / — | Dikerjakan | D1, S4 | Implementasikan spesialisasi dan preview sebelum memilih. Uji save lama, reset bonus run, kematian dan pemulihan sesi solo. |
+| W2 | Gameplay dan VFX / — | Dikerjakan | S4 | Prototipe air + petir dan racun + api. Batasi reaksi berantai. Uji damage hanya sekali per pemicu, objek pecah dan jalur aman untuk menghindar. |
+| A2 | Rendering / — | Dikerjakan | A1, G2, W2 | Optimalkan hambatan terukur dengan atlas, batching, pool partikel, cache gear terbatas dan kualitas adaptif. Ulangi skenario A1 dan lampirkan hasil sebelum/sesudah. |
 | A3 | Platform / — | Siap | — | Uji OTA terputus, pembaruan inkremental, backup/restore save dan bermain offline. Target APK awal di bawah 5 MB. Uji Analytics opt-in dan opt-out tanpa mengirim nama hero. |
-| Q1 | QA / — | Menunggu | R1, S4, A2, A3, D2 | Verifikasi empat kelas, bahasa ID/EN, touch landscape, mouse dan gamepad. Lampirkan hasil per platform, risiko tersisa dan rekomendasi rilis. |
+| Q1 | QA / — | Dikerjakan | R1, S4, A2, A3, D2 | Verifikasi empat kelas, bahasa ID/EN, touch landscape, mouse dan gamepad. Lampirkan hasil per platform, risiko tersisa dan rekomendasi rilis. |
 
 ### Acuan desain
 
@@ -56,7 +66,7 @@ Gunakan sistem yang sudah ada untuk hadiah, jurus, ruangan, encounter dan boss. 
 
 | ID | Tim / PIC | Status | Prasyarat | Hasil dan kriteria selesai |
 |---|---|---|---|---|
-| I1 | Produksi / — | Siap | — | Inventarisasi hak setiap aset termasuk suara, musik, font, rupa tokoh, nama dan materi promosi. Rekam bukti izin atau ganti aset. Keluarkan [narasi Free](CINEMATIC-AUDIO.md) dari build komersial termasuk demo promosinya. Perbarui kredit dan deklarasi AI. |
+| I1 | Produksi / — | Dikerjakan | — | Inventarisasi hak setiap aset termasuk suara, musik, font, rupa tokoh, nama dan materi promosi. Rekam bukti izin atau ganti aset. Keluarkan [narasi Free](CINEMATIC-AUDIO.md) dari build komersial termasuk demo promosinya. Perbarui kredit dan deklarasi AI. |
 | I2 | Web / — | Siap | — | Paket HTML5 solo dengan index.html di akar ZIP. Hilangkan panggilan API multiplayer dan file privat. Uji iframe, fullscreen, audio, save setelah reload dan mobile landscape. Periksa [batas upload](https://itch.io/docs/creators/html5). |
 | I3 | Produk dan QA / — | Menunggu | I1, I2, S4 | Siapkan demo 10–15 menit dengan empat kelas, satu pusaka dan satu boss. Uji tertutup, catat penyelesaian, replay, masalah teknis dan minat membeli. Pisahkan hasil per perangkat. |
 | I4 | Produk / — | Menunggu | I3 | Bandingkan dukungan sukarela dengan paket unduhan berbayar berisi konten tambahan. Tentukan harga uji, biaya dan pembeda dari RADR gratis. Putuskan lanjut atau revisi sebelum publikasi. |

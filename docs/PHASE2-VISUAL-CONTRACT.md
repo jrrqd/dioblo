@@ -19,6 +19,12 @@ Consumed gameplay events:
 - `trial.legendary_granted` -> golden relic rise pillar + `leg_discovery` gamelan chime
 - `trial.blessing_picked` -> golden rise aura + `blessing_pick` bronze chime
 
+### RC1 coverage
+
+The integrated adapter also handles every `blessing.*` trigger, chain lightning, objective claims and both outcomes in [the gameplay contract](PHASE2-GAMEPLAY-CONTRACT.md). The adapter owns generic bursts and uses the SFX mixer. Gameplay retains target-specific bolts, projectiles and damage. Event listeners must avoid dispatching a second damage effect. Passive stat bonuses use card descriptions and existing stat or hit feedback.
+
+Run `node tools/rc-browser.cjs` with a local `BASE_URL`. The test discovers emitted literal event types and checks Web Audio connections and VFX requests. This supplements the original ten mocked fixtures. Perceptual quality, cue audibility under load and overlay visibility still require playtesting.
+
 ## 2. Five Legendary Pusaka Art Keys (`src/held-gear.js`)
 
 `held-gear.js` accepts **either** `item.trialRelic` or `item.legendary` so both Phase 1 trial relics and Phase 2 legendary drops render with bespoke silhouettes in 8 directions and in the rotatable wardrobe:
