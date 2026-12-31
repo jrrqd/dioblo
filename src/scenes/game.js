@@ -32,6 +32,7 @@ import { awardRelic, drawRelicNotice } from '../boss-relics.js';
 import { drawCast, releaseCast } from '../encounter.js';
 import { CombatHud } from '../combat-hud.js';
 import { CONSUMABLES } from '../data/items.js';
+import {claimObjectiveReward} from '../trial-encounters.js';
 import {checkpoint, endTrial, trialDamage, trialKill} from '../trial.js';
 import {
   modifyPrimaryVolley, onBlessingHit, onBlessingKill,
@@ -41,6 +42,7 @@ import {
 } from '../legendaries.js';
 import { applyEnemyStagger, hitstopFrames } from '../combat-feel.js';
 import { ensureProgression } from '../progression.js';
+import {attachVisualEventAdapter} from '../visual-events.js';
 import { BASE_POISON_SECONDS, upgradeValue } from '../run-upgrades.js';
 // DIOBLO — Loka Kadhaton · the dungeon scene.
 //
@@ -84,6 +86,7 @@ export class Game {
   constructor(app, payload) {
     this.app = app;
     this.trial=payload.trial;
+    attachVisualEventAdapter(this);
     this.char = this.trial?.hero || app.character;
     this.char.runUpgrades ||= [];
     this.audio = app.audio;
@@ -156,6 +159,9 @@ export class Game {
   // ── setup ────────────────────────────────────────────────────────────────
 
   spawnFloor() {
+    this._legCds?.clear();
+    this._blessingCds?.clear();
+    this.packVolley = 0;
     if(this.player.isPesilat)resetSilat(this.player);
     const f = this.floor;
     this.enemies = [];
@@ -391,7 +397,7 @@ export class Game {
 
     if (cls.primary.type === 'melee') {
       this.audio.play('swing');
-      const reach = (cls.base.reach + 0.45 + st.radius * 0.1) * (1+upgradeValue(this.char,'wide'));
+      const reach = (cls.base.reach + 0.45 + st.radius * 0.1) * (1+st.aoePct/100) * (1+upgradeValue(this.char,'wide'));
       const arc = cls.primary.arc;
       const direction = Math.atan2(aim.y, aim.x);
       const wide = p.combo === 0 ? arc * 1.25 : arc;
@@ -447,12 +453,13 @@ export class Game {
   damageEnemy(e, amount, opts = {}) {
     const p = this.player;
     const st = p.stats;
-    let dmg = this.trial ? amount*trialDamage(this,e) : amount;
+    let dmg = this.trial && !opts.isProc ? amount*trialDamage(this,e) : amount;
     let crit = false;
-    if (Math.random() * 100 < st.critChance) {
+    if (!opts.isProc && Math.random() * 100 < st.critChance) {
       crit = true;
       dmg *= (1 + st.critDamage / 100);
     }
+    if (this.char.runUpgrades?.includes('curse_explosion')) e._cursed = true;
     const dealt = e.damage(dmg, opts);
     if(dealt>0)this.combatVfx.emit('impact',e.x,e.y,{radius:crit?.7:.4,color:ELEMENT_COLORS[opts.kind]||ELEMENT_COLORS.physical,life:crit?.35:.22});
     const pp = this.cam.project(e.x, e.y);
@@ -472,8 +479,10 @@ export class Game {
       onBlessingHit(this, e, dealt, { ...opts, crit });
       onLegendaryHit(this, e, dealt, opts);
       applyEnemyStagger(this, e, { ...opts, crit });
+      if (!e.dead && st.burnFlat > 0) e.damage(st.burnFlat, {kind:'fire'});
+      if (!e.dead && st.shockFlat > 0) e.damage(st.shockFlat, {kind:'shock'});
     }
-    if (st.lifeOnHit > 0) p.heal(st.lifeOnHit);
+    if (!opts.isProc && st.lifeOnHit > 0) p.heal(st.lifeOnHit);
     if (opts.poison && e.slowT <= 0) { /* poison DoT handled below */ }
     return dealt;
   }
@@ -483,7 +492,7 @@ export class Game {
     const p = this.player;
     const opts = {
       kind: proj.kind, kx: proj.dx, ky: proj.dy, knockback: proj.knockback,
-      fromProjectile: true, pierced: proj.hitSet.size > 1, poisoned: proj.poison > 0,
+      fromProjectile: true, bounced: !!proj.bounced, pierced: proj.hitSet.size > 1, poisoned: proj.poison > 0,
     };
     this.damageEnemy(e, proj.dmg, opts);
     onLegendaryProjectileImpact(this, proj, e);
@@ -495,8 +504,7 @@ export class Game {
       e.poisonDps = proj.poison;
       e.poisonTick = 0;
     }
-    if (st.burnFlat > 0) e.damage(st.burnFlat, { kind: 'fire' });
-    if (st.shockFlat > 0) e.damage(st.shockFlat, { kind: 'shock' });
+
 
     // The Kera companion picks loot up for you.
     for (const a of this.allies) {
@@ -566,7 +574,7 @@ export class Game {
     switch (def.id) {
       case 'sabet_ganda': {
         this.audio.play('swing');
-        const reach = CLASSES[p.char.cls].base.reach + 0.8;
+        const reach = (CLASSES[p.char.cls].base.reach + 0.8)*(1+st.aoePct/100);
         this.breakArea(p,reach);
         this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,angle:Math.atan2(aim.y,aim.x),radius:reach,color:'#eee0c0',life:.38});
         for (const e of this.enemies) {
@@ -599,7 +607,7 @@ export class Game {
         break;
       }
       case 'tahan_diri': {
-        if(this.trial && p.char.equipped.offhand?.trialRelic==='garuda')this.guardUntil=this.floorT+.25;
+        if(this.trial && (p.char.equipped.offhand?.trialRelic==='garuda' || p.char.runUpgrades.includes('shield_reflect')))this.guardUntil=this.floorT+.25;
         this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,angle:Math.atan2(aim.y,aim.x),radius:1.2,color:'#d8b671',life:.7});
         this.audio.play('equip');
         p.effects.push({ id: 'tahan_diri', t: def.dur, dur: def.dur, mods: def.mods, reflect: def.reflect });
@@ -680,7 +688,7 @@ export class Game {
       }
       case 'kembang_api': {
         this.audio.play('fire');
-        const range = def.cone * scale;
+        const range = def.cone * scale * (1+st.aoePct/100);
         this.breakArea(p,range,aim,.55);
         this.combatVfx.emit('cone',p.x,p.y,{skill:def.id,radius:range,angle:Math.atan2(aim.y,aim.x),arc:Math.acos(.55),color:ELEMENT_COLORS.fire,life:.6});
         for (const e of this.enemies) {
@@ -911,6 +919,7 @@ export class Game {
         }
         return;
       }
+      claimObjectiveReward(this,this.depth);
       this.trial.phase=this.depth===1?'route':'event';
       checkpoint(this);
       return;
@@ -1095,6 +1104,15 @@ export class Game {
         a.orbit += dt * 1.6;
         a.x = this.player.x + Math.cos(a.orbit) * 1.6;
         a.y = this.player.y + Math.sin(a.orbit) * 1.6;
+        if (a.dmg && a.cd <= 0) {
+          const target = this.nearestEnemy(a.x,a.y,5);
+          a.cd = target ? 1 : .2;
+          if (target) {
+            this.combatVfx.emit('bolt',a.x,a.y,{tx:target.x,ty:target.y,color:'#8affed',life:.22});
+            this.audio.play('spirit');
+            target.damage(a.dmg,{kind:'spirit',isProc:true});
+          }
+        }
       } else {
         a.anim=a.cd>.68?'attack':'idle';
         const e = this.nearestEnemy(a.x, a.y, 8);
@@ -1108,7 +1126,7 @@ export class Game {
             a.cd = 0.9;
             a.anim='attack';
             this.combatVfx.emit('dart',a.x,a.y,{to:e,life:.16,color:'#ebd294'});
-            e.damage(3 + this.depth * 0.6, { kind: 'physical' });
+            e.damage(a.dmg ?? (3 + this.depth * 0.6), { kind: 'physical' });
           }
         }else{
           // An idle companion yields when its owner approaches a narrow passage.

@@ -1,5 +1,6 @@
 // Browser-only integration probe. Open a local capture with ?shot=1, then
 // run proveHeroRendering(). Practice owns its character and persistence.
+import {dress} from '../src/wardrobe.js';
 import {drawPainted} from '../src/painted.js';
 import {app} from '../src/main.js';
 import {Practice} from '../src/practice.js';
@@ -63,12 +64,12 @@ export async function proveHeroRendering(){
     checkAttacks(cls,gender);
     const g=new Practice(app,{cls,gender,id:'pocong',returnTo:'title'});
     const p=g.player,face={x:p.faceX,y:p.faceY};
-    const idle=heroFrame(cls,'idle',0,face,p);
+    const idle=dress(heroFrame(cls,'idle',0,face,p),p.char);
     const hub={char:p.char,cam:g.cam,px:p.x,py:p.y,anim:'idle',animT:0,faceX:face.x,faceY:face.y};
     observed=null;Hub.prototype.drawPlayer.call(hub,ctx);
     check(observed?.[0]===idle.sheet,cls+' '+gender+' wrong hub idle');
     check(p.useSkill(0),cls+' first skill refused');
-    const pose=heroFrame(cls,'cast',p.frame,{x:p.faceX,y:p.faceY},p);
+    const pose=dress(heroFrame(cls,'cast',p.frame,{x:p.faceX,y:p.faceY},p),p.char);
     check(pose.key.startsWith('cast-'+cls+(gender==='female'?'-female':'')+':'),pose.key);
     observed=null;p.draw(ctx,g.cam);
     check(observed?.[0]===pose.sheet && observed[1]===pose.sourceX && observed[2]===pose.sourceY,pose.key+' Canvas rectangle');

@@ -10,7 +10,7 @@ import {
   emitGameplayEvent,
 } from './blessings-engine.js';
 import {rollLegendary} from './legendaries.js';
-import {stageObjectiveFor, grantClassLegendary, claimObjectiveReward} from './trial-encounters.js';
+import {canForge,stageObjectiveFor, grantClassLegendary, claimObjectiveReward} from './trial-encounters.js';
 
 const key=SAVE_KEY+'.trial.1';
 const floors=[1,2,4,5];
@@ -130,7 +130,6 @@ export function choose(g,phase,id){
     ch.runUpgrades.push(id);
     p.refreshStats?.(false);
     r.phase=null;
-    g.combatVfx.emit('rise',p.x,p.y,{radius:1.6,color:'#ffdb81',life:.7});
     emitGameplayEvent(g,'trial.blessing_picked',{id,cls:ch.cls,count:ch.runUpgrades.length});
   }else if(phase==='route'){
     if(!['safe','wild','gauntlet'].includes(id))return false;
@@ -139,22 +138,24 @@ export function choose(g,phase,id){
     if(id==='safe'){p.heal(p.stats.maxHp*.5);ch.potions.obat++;}
     else if(id==='gauntlet'){
       grantClassLegendary(g);
-      r.challengeDmgBonus=(r.challengeDmgBonus||0)+.2;
+      r.challengeDmgBonus=Math.min(.45,(r.challengeDmgBonus||0)+.2);
     }
     advance(g,id==='safe'?2:4);
   }else if(phase==='event'){
     const event=eventFor(r);
+    if(id!=='rest' && id!==event && id!=='relic_forge')return false;
+    if(id==='relic_forge' && (event!=='merchant' || !canForge(ch) || ch.gold<60 ||
+        r.claimed.includes('relic_forge')))return false;
+    if(id==='merchant' && ch.gold<40)return false;
     claimObjectiveReward(g,g.depth);
     if(id==='rest')p.heal(p.stats.maxHp*.35);
     else if(id==='relic_forge'){
-      if(ch.gold<60 || r.claimed.includes('relic_forge'))return false;
       ch.gold-=60;
       r.claimed.push('relic_forge');
       grantClassLegendary(g);
     }else if(id!==event)return false;
     else if(id==='altar'){p.hp=Math.max(1,Math.ceil(p.hp*.7));r.pact=true;}
     else if(id==='merchant'){
-      if(ch.gold<40)return false;
       ch.gold-=40;ch.potions.obat+=3;
     }else {ch.potions.bai+=2;r.haste=true;grantClassLegendary(g);}
     advance(g,5);

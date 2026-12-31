@@ -133,7 +133,7 @@ export class Projectile {
     const distance = Math.sqrt(bestSq) || 1;
     this.dx = (nearest.x-this.x) / distance;
     this.dy = (nearest.y-this.y) / distance;
-    this.bounces--;
+    this.bounces--; this.bounced = true;
     this.homing = false;
     return true;
   }

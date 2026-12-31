@@ -16,7 +16,7 @@ export const STAGE_OBJECTIVES = [
   {
     id: 'elite_duel',
     name: ['Tantangan Elit', 'Elite Gauntlet'],
-    desc: ['Tumbangkan sasaran elit (atau 10 musuh) untuk bonus +15% kerusakan tahap berikut.', 'Slay the elite target (or 10 foes) for +15% damage next stage.'],
+    desc: ['Tumbangkan sasaran elit (atau 10 musuh) untuk bonus +15% kerusakan hingga akhir ujian.', 'Slay the elite target (or 10 foes) for +15% damage for the rest of the trial.'],
     rewardText: ['+15% kerusakan + 45 koin', '+15% damage + 45 gold'],
     goldBonus: 45,
     dmgBonus: 0.15,
@@ -40,7 +40,7 @@ export const STAGE_OBJECTIVES = [
 ];
 
 export const CLASS_LEGENDARY_MAP = {
-  satria: 'keris_naga_sasra',
+  satria: 'tombak_guntur',
   pemburu: 'busur_alas_purwo',
   dukun: 'tongkat_nyai_roro_kidul',
   pesilat: null, // Pesilat stays strictly unarmed
@@ -50,6 +50,12 @@ export function stageObjectiveFor(trial, depth) {
   if (!trial || depth === 5) return null;
   const rng = mulberry32(((trial.seed || 1) ^ (depth * 0x45d9f3b)) >>> 0);
   return STAGE_OBJECTIVES[Math.floor(rng() * STAGE_OBJECTIVES.length)];
+}
+
+export function canForge(ch) {
+  const id=CLASS_LEGENDARY_MAP[ch.cls];
+  return !!id && ch.equipped.weapon?.legendary!==id && !ch.inv.some(it=>it.legendary===id)
+    && ch.inv.length<20;
 }
 
 export function grantClassLegendary(game) {
@@ -63,7 +69,13 @@ export function grantClassLegendary(game) {
   }
   const item = rollLegendary(legId, Math.max(5, game.depth || 5));
   if (!item) return null;
-  ch.equipped.weapon = item;
+  if (ch.equipped.weapon?.legendary === legId || ch.inv.some(it=>it.legendary===legId) ||
+      ch.inv.length >= 20) {
+    ch.gold += 60;
+    return null;
+  }
+  if (ch.equipped.weapon || (legId==='tombak_guntur' && ch.equipped.offhand)) ch.inv.push(item);
+  else ch.equipped.weapon = item;
   game.player?.refreshStats?.(false);
   emitGameplayEvent(game, 'trial.legendary_granted', { itemId: legId, cls: ch.cls });
   return item;

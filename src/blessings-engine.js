@@ -164,7 +164,7 @@ export function applyBlessingStats(char, out) {
     if (m.critChance) out.critChance += m.critChance;
     if (m.critDamage) out.critDamage += m.critDamage;
     if (m.moveSpeedPct) out.moveSpeed += m.moveSpeedPct;
-    if (m.manaCostPct) out.manaCost = Math.min(60, out.manaCost + m.manaCostPct);
+    if (m.manaCostPct && def.id!=='thrift') out.manaCost = Math.min(60, out.manaCost + m.manaCostPct);
     if (m.cdrPct) out.cdr = Math.min(60, out.cdr + m.cdrPct);
     if (m.atkSpeedPct) out.atkSpeed += m.atkSpeedPct;
   }
@@ -229,6 +229,10 @@ export function blessingDashCdMult(game) {
 // Modifies primary projectile volley config safely within hard caps.
 export function modifyPrimaryVolley(game, baseCount, baseDmg, basePierce, baseBounce) {
   const ch = game.char;
+  if (hasBlessing(ch, 'monkey_pack')) {
+    game.packVolley = ((game.packVolley || 0) + 1) % 6;
+    if (!game.packVolley) spawnTempSpirit(game, game.player.x, game.player.y, 12, 2);
+  }
   let count = baseCount;
   let dmg = baseDmg;
   let pierce = basePierce;
@@ -283,6 +287,10 @@ export function onBlessingHit(game, enemy, dealt, opts = {}) {
   if (!list || !list.length) return;
   const synIds = activeSynergies(ch).map(s => s.id);
 
+  if (opts.bounced && synIds.includes('spirit_barrage') && !enemy.dead) {
+    procDamage(game, enemy, dealt * .30, 'spirit');
+    emitGameplayEvent(game, 'synergy.trigger', {id:'spirit_barrage', x:enemy.x, y:enemy.y});
+  }
   // Resource: Wellspring
   if (list.includes('spring')) {
     p.mana = Math.min(p.stats.maxMana, p.mana + 2);
@@ -317,7 +325,6 @@ export function onBlessingHit(game, enemy, dealt, opts = {}) {
   if (list.includes('explosive_arrows') && opts.fromProjectile && readyCd(game, 'explosive_' + enemy.x.toFixed(1), 0.15)) {
     const r = 1.9;
     appliedFire = true;
-    game.combatVfx?.emit('ring', enemy.x, enemy.y, { radius: r, color: '#ff8a3d', life: 0.3 });
     emitGameplayEvent(game, 'blessing.explosion', { id: 'explosive_arrows', x: enemy.x, y: enemy.y, radius: r });
     for (const other of game.enemies) {
       if (other.dead || other === enemy) continue;
@@ -342,7 +349,6 @@ export function onBlessingHit(game, enemy, dealt, opts = {}) {
   // Satria: Whirlwind / Pesilat: Shockwave Punch on combo finisher
   if (opts.isFinisher && list.includes('whirlwind') && readyCd(game, 'whirlwind', 0.4)) {
     const r = 2.6;
-    game.combatVfx?.emit('ring', p.x, p.y, { radius: r, color: '#ffd480', life: 0.35 });
     emitGameplayEvent(game, 'blessing.whirlwind', { id: 'whirlwind', x: p.x, y: p.y, radius: r });
     for (const other of game.enemies) {
       if (other.dead || other === enemy) continue;
@@ -353,7 +359,7 @@ export function onBlessingHit(game, enemy, dealt, opts = {}) {
   }
   if (opts.isFinisher && list.includes('shockwave_punch') && readyCd(game, 'shockwave_punch', 0.35)) {
     const r = 3.4;
-    game.combatVfx?.emit('ring', p.x + p.faceX * 1.4, p.y + p.faceY * 1.4, { radius: 1.8, color: '#78f5e8', life: 0.35 });
+    emitGameplayEvent(game,'blessing.shockwave',{x:p.x+p.faceX*1.4,y:p.y+p.faceY*1.4,radius:1.8});
     for (const other of game.enemies) {
       if (other.dead || other === enemy) continue;
       const dx = other.x - p.x, dy = other.y - p.y;
@@ -377,7 +383,6 @@ export function onBlessingHit(game, enemy, dealt, opts = {}) {
     const key = 'syn_vi_' + (enemy._uid || (enemy._uid = Math.random()));
     if (readyCd(game, key, 1.2)) {
       const r = 2.6;
-      game.combatVfx?.emit('ring', enemy.x, enemy.y, { radius: r, color: '#ff6e2e', life: 0.4 });
       emitGameplayEvent(game, 'synergy.trigger', { id: 'venom_inferno', x: enemy.x, y: enemy.y, radius: r });
       for (const other of game.enemies) {
         if (other.dead) continue;
@@ -397,7 +402,6 @@ export function onBlessingHit(game, enemy, dealt, opts = {}) {
   // 7. Cyclone Cadence: Wind + Combo -> wide wind shockwave on finisher
   if (synIds.includes('cyclone_cadence') && opts.isFinisher && readyCd(game, 'syn_cc', 0.5)) {
     const r = 3.2;
-    game.combatVfx?.emit('ring', p.x, p.y, { radius: r, color: '#9cf5ff', life: 0.38 });
     emitGameplayEvent(game, 'synergy.trigger', { id: 'cyclone_cadence', x: p.x, y: p.y, radius: r });
     for (const other of game.enemies) {
       if (other.dead || other === enemy) continue;
@@ -434,10 +438,9 @@ export function onBlessingKill(game, enemy) {
   }
 
   // Curse Explosion (Dukun)
-  if (list.includes('curse_explosion') && enemy._cursed) {
+  if (list.includes('curse_explosion') && enemy._cursed && !game._synergyDepth) {
     const r = 2.5;
     const dmg = Math.max(12, enemy.maxHp * 0.35);
-    game.combatVfx?.emit('ring', enemy.x, enemy.y, { radius: r, color: '#c47dff', life: 0.42 });
     emitGameplayEvent(game, 'blessing.curse_explosion', { x: enemy.x, y: enemy.y, radius: r });
     for (const other of game.enemies) {
       if (other.dead || other === enemy) continue;
@@ -454,6 +457,7 @@ export function onBlessingKill(game, enemy) {
 
   // Echo of the High Relic: every 3 kills restore 10% HP & Spirit
   if (list.includes('pusaka_echo') && ch.kills % 3 === 0) {
+    emitGameplayEvent(game,'blessing.pusaka_echo',{x:p.x,y:p.y});
     p.heal(p.stats.maxHp * 0.10);
     p.mana = Math.min(p.stats.maxMana, p.mana + p.stats.maxMana * 0.10);
   }
@@ -482,7 +486,6 @@ export function onBlessingSkillCast(game, player, def) {
   }
   if (list.includes('spectral_tiger') && readyCd(game, 'spectral_tiger', 3.0)) {
     const dx = player.faceX, dy = player.faceY;
-    game.combatVfx?.emit('wake', player.x, player.y, { angle: Math.atan2(dy, dx), radius: 5.0, color: '#8effc8', life: 0.45 });
     emitGameplayEvent(game, 'blessing.spectral_tiger', { x: player.x, y: player.y, dx, dy });
     for (const e of game.enemies) {
       if (e.dead) continue;
@@ -498,7 +501,6 @@ export function onBlessingSkillCast(game, player, def) {
     if (game._stormCastCount % 3 === 0) {
       const target = game.nearestEnemy(player.x, player.y, 7) || player;
       const r = 3.2;
-      game.combatVfx?.emit('ring', target.x, target.y, { radius: r, color: '#ff9642', life: 0.45 });
       emitGameplayEvent(game, 'blessing.elemental_storm', { x: target.x, y: target.y, radius: r });
       for (const e of game.enemies) {
         if (e.dead) continue;
@@ -516,7 +518,6 @@ export function onBlessingDash(game, player) {
   if (!hasBlessing(ch, 'afterimage_strike') || !readyCd(game, 'afterimage', 0.7)) return;
   const avgDmg = (player.stats.dmgMin + player.stats.dmgMax) * 0.5 * (1 + player.stats.dmgPct / 100);
   const r = 2.6;
-  game.combatVfx?.emit('ring', player.x, player.y, { radius: r, color: '#6ff7e8', life: 0.35 });
   emitGameplayEvent(game, 'blessing.afterimage', { x: player.x, y: player.y, radius: r });
   for (const e of game.enemies) {
     if (e.dead) continue;
@@ -541,7 +542,6 @@ export function onBlessingPerfectDodge(game, player) {
   if (list.includes('dodge_retaliation')) {
     player.mana = Math.min(player.stats.maxMana, player.mana + 15);
     const r = 3.0;
-    game.combatVfx?.emit('ring', player.x, player.y, { radius: r, color: '#70f8ff', life: 0.42 });
     emitGameplayEvent(game, 'blessing.perfect_dodge_burst', { x: player.x, y: player.y, radius: r });
     for (const e of game.enemies) {
       if (e.dead) continue;
@@ -572,7 +572,6 @@ export function onBlessingHurt(game, player, taken) {
 
   if (list.includes('retaliation') && readyCd(game, 'retaliation', 1.0)) {
     const r = 2.8;
-    game.combatVfx?.emit('ring', player.x, player.y, { radius: r, color: '#ffad54', life: 0.35 });
     emitGameplayEvent(game, 'blessing.retaliation', { x: player.x, y: player.y, radius: r });
     for (const e of game.enemies) {
       if (e.dead) continue;
@@ -582,6 +581,7 @@ export function onBlessingHurt(game, player, taken) {
     }
   }
   if (list.includes('aegis_pulse') && readyCd(game, 'aegis_pulse', 0.5)) {
+    emitGameplayEvent(game,'blessing.aegis_pulse',{x:player.x,y:player.y,radius:2.4});
     const r = 2.4;
     for (const e of game.enemies) {
       if (e.dead) continue;
@@ -592,7 +592,6 @@ export function onBlessingHurt(game, player, taken) {
   }
   if (synIds.includes('aegis_tempest') && readyCd(game, 'syn_at', 0.6)) {
     const r = 3.0;
-    game.combatVfx?.emit('ring', player.x, player.y, { radius: r, color: '#87e5ff', life: 0.4 });
     emitGameplayEvent(game, 'synergy.trigger', { id: 'aegis_tempest', x: player.x, y: player.y, radius: r });
     for (const e of game.enemies) {
       if (e.dead) continue;
@@ -638,8 +637,17 @@ function spawnTempSpirit(game, x, y, dur, cap) {
   }
   if (active >= cap) return;
   const kind = game.char.cls === 'pemburu' ? 'kera' : 'penanggalan';
+  if (kind === 'kera' && game.canStand) {
+    let place = false;
+    for (let i=0; i<8; i++) {
+      x = game.player.x + Math.cos(i*Math.PI/4);
+      y = game.player.y + Math.sin(i*Math.PI/4);
+      if (game.canStand(x,y,{kind,radius:.19})) {place=true;break;}
+    }
+    if (!place) return;
+  }
   game.allies.push({
-    kind, x, y, t: dur, atkCd: 0.4,
+    kind, x, y, t: dur, dur, cd: .4, orbit: active*2.4, radius: kind==='kera' ? .19 : 0,
     dmg: Math.max(6, (game.player.stats.dmgMin + game.player.stats.dmgMax) * 0.4),
   });
   emitGameplayEvent(game, 'blessing.summon', { kind, x, y, dur });

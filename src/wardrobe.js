@@ -1,7 +1,7 @@
 import {loadout,equipLayer} from './held-gear.js';
 // Composite in pose space, before the Canvas mirror or WebGL billboard.
-// Each character owns only the current loadout. Never read pixels back
-// from the GPU, or add another draw call for each garment.
+// Each character owns only the current loadout, bounded for mobile memory.
+const MAX_POSE_CACHE=48;
 const looks=new WeakMap();
 const colors={putih:'#89a4b8',biru:'#4895ed',kuning:'#efb34c',merah:'#ec4931'};
 const sets={baju_gelap:'#9b3051',baju_rimba:'#319768',sandal_rimba:'#478551'};
@@ -64,6 +64,10 @@ export function dress(p,ch){
     }
     if(e.helm)panel(e.helm,2,9,8,1.8);
     layer={original:p.sheet,frame:equipLayer(p,canvas,loadout(p,ch))};
+    if(state.frames.size>=MAX_POSE_CACHE){
+      const oldest=state.frames.keys().next().value;
+      if(oldest!==undefined)state.frames.delete(oldest);
+    }
     state.frames.set(p.key,layer);
   }
   return {...p,...layer.frame};

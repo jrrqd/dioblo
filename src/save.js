@@ -52,7 +52,7 @@ export function load() {
         return {
           v: SAVE_VERSION,
           character: o.character && typeof o.character==='object'
-            ? (()=>{const c={...o.character, gender:o.character.gender==='female'?'female':'male'};ensureProgression(c);return c;})() : null,
+            ? (()=>{const c={...o.character, gender:o.character.gender==='female'?'female':'male'};if(c.level>=15 || c.progression) ensureProgression(c);return c;})() : null,
           stash: Array.isArray(o.stash) ? o.stash : [],
           defeated: Array.isArray(o.defeated) ? [...new Set(o.defeated.filter(id=>typeof id==='string'))] : [],
           encounters: Array.isArray(o.encounters) ? [...new Set(o.encounters.filter(id => typeof id === 'string'))] : [],

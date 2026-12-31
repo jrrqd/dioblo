@@ -271,4 +271,60 @@ console.log('4. Lv.60 progression milestones & legacy v1 save migration: PASS');
   assert.ok(resumeTrial().claimed.includes('obj_1'));
 }
 console.log('5. Uji Pusaka procedural objectives, gauntlet route & exploit resistance: PASS');
+
+// Integration checks run with the actual scene adapter left attached.
+const {grantClassLegendary,canForge}=await import('../src/trial-encounters.js');
+const {onBlessingSkillCast,onBlessingHit}=await import('../src/blessings-engine.js');
+function integrationTrial(cls,upgrades=[]){
+  const trial=newTrial({cls,name:'Integration'},17);
+  trial.phase=null;
+  trial.hero.runUpgrades=upgrades;
+  app.goNow('game',{trial});
+  return app.scene;
+}
+{
+  const g=integrationTrial('satria');
+  const weapon=g.char.equipped.weapon;
+  grantClassLegendary(g);
+  assert.equal(g.char.equipped.weapon,weapon);
+  assert.equal(g.char.inv.at(-1).legendary,'tombak_guntur');
+  assert.equal(canForge(g.char),false);
+  const before=g.char.gold;
+  grantClassLegendary(g);
+  assert.equal(g.char.gold,before+60);
+  assert.equal(g.char.inv.length,1);
+}
+{
+  const g=integrationTrial('pemburu',['monkey_pack']);
+  for(let i=0;i<18;i++)modifyPrimaryVolley(g,1,10,0,0);
+  assert.equal(g.allies.length,2);
+  assert.ok(g.allies.every(a=>a.kind==='kera' && Number.isFinite(a.cd)));
+  assert.ok(g.gameplayEvents.some(e=>e.type==='blessing.summon'));
+  g.trial.phase='event';
+  g.trial.seed=3;
+  g.char.gold=80;
+  assert.equal(choose(g,'event','relic_forge'),false);
+  assert.equal(g.char.gold,80);
+  assert.deepEqual(g.trial.claimed,[]);
+  g.trial.seed=4;
+  assert.equal(choose(g,'event','relic_forge'),true);
+  assert.equal(g.char.equipped.weapon.legendary,'busur_alas_purwo');
+  const gold=g.char.gold;
+  assert.equal(choose(g,'event','relic_forge'),false);
+  assert.equal(g.char.gold,gold);
+}
+{
+  const g=integrationTrial('dukun',['thrift','summon_spirits']);
+  assert.equal(g.player.skillCost({mana:100}),80);
+  for(let i=0;i<5;i++)onBlessingSkillCast(g,g.player,{});
+  assert.equal(g.allies.length,3);
+  for(let i=0;i<30;i++)g.update(app.input);
+  assert.ok(g.allies.every(a=>[a.x,a.y,a.cd,a.orbit].every(Number.isFinite)));
+  g.char.runUpgrades=['bounce','spirit_mult'];
+  const damage=[];
+  g.damageEnemy=(_e,d,o)=>damage.push([d,o.kind,o.isProc]);
+  onBlessingHit(g,g.enemies[0],100,{bounced:true});
+  assert.deepEqual(damage,[[30,'spirit',true]]);
+}
+console.log('6. Safe gear rewards, forge guards, summons, resource cost and bounce synergy: PASS');
 console.log('\nALL PHASE 2 GAMEPLAY REGRESSION TESTS PASSED.');

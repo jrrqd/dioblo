@@ -29,6 +29,7 @@
     "test:trial": "node tools/trial-test.mjs && node tools/trial-playtest.mjs",
     "test:phase2": "node tools/phase2-gameplay-test.mjs",
     "sim:balance": "node tools/phase2-balance-sim.mjs",
+    "test:visuals": "node tools/phase2-visual-test.mjs",
     "test:expedition": "node tools/skill-tree-test.mjs && node tools/fractures-test.mjs && node tools/hazards-test.mjs && node tools/floor-journey-test.mjs && node tools/projectile-path-test.mjs && node tools/reward-progression-test.mjs && node tools/scenery-route-test.mjs && node tools/actor-collision-test.mjs && node tools/hub-contact-test.mjs && node tools/release-surfaces-test.mjs && node tools/forest-edge-test.mjs && node tools/terrain-journey-test.mjs && node tools/expedition-routes-test.mjs && node tools/expedition-controls-test.mjs",
     "serve:online": "node tools/serve-online.mjs",
     "test:online": "node server/test.mjs && node server/wire-test.mjs && node server/wire-wait-test.mjs && node server/quiet-test.mjs && node tools/online-transport-test.mjs",

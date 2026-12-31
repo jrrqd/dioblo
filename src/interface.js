@@ -1,3 +1,4 @@
+import {SPECIALIZATIONS, SKILL_MUTATIONS, chooseSpecialization, chooseMutation} from './progression.js';
 import {showTrial} from './trial-view.js';
 import {SkillTreeView} from './skill-tree-view.js';
 import { showCakra } from './cakra-report.js';
@@ -12,6 +13,7 @@ import { SKILL_TEXT } from './data/skills_text.js';
 import { MOVE } from './config.js';
 import { navigationIcon } from './navigation-icons.js';
 import { itemName, charStats, canEquip } from './items.js';
+import { legendaryPowerText } from './legendaries.js';
 import { equipmentChanges } from './inventory-view.js';
 import { CLASSES } from './classes.js';
 import { offers, grantUpgrade, upgradePreview } from './run-upgrades.js';
@@ -530,6 +532,8 @@ export class Interface {
       row.appendChild(node('p',[rarity[item.rarity]||item.rarity,t(slots[item.slot]||item.slot),'Lv. '+item.ilvl].join(' · '),'gear-meta'));
       const name=itemName(item);
       row.appendChild(node('h3',name));
+      const power=legendaryPowerText(item,en);
+      if(power)row.appendChild(node('p',power));
       const action=(label,fn,key)=>{
         const el=button(label,fn);
         el.dataset.focusKey=key+'-'+item.uid;
@@ -538,7 +542,10 @@ export class Interface {
         return el;
       };
       const wearable=Object.hasOwn(ch.equipped,item.slot) && canEquip(ch,item);
-      if (wearable || worn) {
+      const handsBusy=!worn && ((item.legendary==='tombak_guntur' && ch.equipped.offhand) ||
+        (item.slot==='offhand' && ch.equipped.weapon?.legendary==='tombak_guntur'));
+      if(handsBusy)row.appendChild(node('p',en?'Thunderclap Spear needs both hands. Stow the other item first.':'Tombak Guntur perlu dua tangan. Simpan perlengkapan lain dahulu.','gear-restriction'));
+      else if (wearable || worn) {
         const current=ch.equipped[item.slot];
         row.appendChild(node('p',worn?(en?'If removed':'Jika dilepas'):
           t('Terpasang')+' · '+(current?itemName(current):t('Kosong')),'gear-compare'));
@@ -615,6 +622,51 @@ export class Interface {
     }
     list.append(slots,detail);
     inspect(Math.max(0,ids.indexOf(this.inspectedSkill)));
+    if(g.trial || g.practice || this.app.sceneName!=='game' || ch!==this.app.character)return;
+    for(const [level,key,title,options,choose] of [
+      [15,'specialization',en?'Specialization':'Spesialisasi',SPECIALIZATIONS,chooseSpecialization],
+      [25,'mutation',en?'Mutation':'Mutasi',SKILL_MUTATIONS,chooseMutation]
+    ]){
+      if(ch.level<level)continue;
+      const chosen=ch.progression?.[key];
+      const section=node('section',undefined,'pack-sets');
+      section.append(node('h3','Lv '+level+' · '+title));
+      if(!chosen)section.append(node('p',en?'Permanent for this hero. Select once to preview, again to confirm.':'Permanen untuk hero ini. Pilih dua kali untuk mengunci.'));
+      const labels={burnFlat:['Api','Fire'],shockFlat:['Petir','Shock'],poisonFlat:['Racun','Poison'],
+        cdr:['Pengurangan jeda','Cooldown reduction'],critChance:['Kritik','Critical chance'],
+        dmgPct:['Kerusakan','Damage'],aoePct:['Jangkauan','Reach']};
+      let pending;
+      for(const option of options[ch.cls]){
+        if(chosen && chosen!==option.id)continue;
+        const name=option.name[+en];
+        const desc=option.desc?.[+en] || Object.entries(option.mods).map(([stat,value])=>
+          labels[stat][+en]+' +'+value+(stat.endsWith('Flat')?'':'%')).join(' · ');
+        const row=node('p');
+        if(chosen)row.append(node('strong',name));
+        else {
+          const pick=button(name,()=>{
+            if(pending!==pick){
+              if(pending)pending.textContent=pending.dataset.name;
+              pending=pick;
+              pick.textContent=(en?'Confirm ':'Kunci ')+name;
+              return;
+            }
+            if(this.app.scene!==g || !g.showInv || !choose(ch,option.id))return;
+            g.player.refreshStats(false);
+            this.app.audio.play('levelup');
+            this.app.persist();
+            this.signature='';
+          });
+          delete pick.dataset.i18n;
+          pick.dataset.name=name;
+          pick.dataset.focusKey=option.id;
+          row.append(pick);
+        }
+        row.append(node('span',desc));
+        section.append(row);
+      }
+      list.append(section);
+    }
 
   }
   upgrade(g) {

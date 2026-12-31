@@ -118,5 +118,24 @@ export function drawBiomeAir(ctx, scene) {
       ctx.drawImage(bank.light, x + width * .12, y - zoom * 2, width * .76, height * .85);
     }
   }
+  // Alas Purwo / Nusantara atmospheric fireflies & ember dust motes (zero allocations,
+  // auto-disabled on lowQuality and frozen under reducedMotion).
+  if (!simple) {
+    const bio = floor.biome?.id;
+    const isForest = bio === 'hutan_larangan' || bio === 'akar_prahara';
+    const isLava = bio === 'kawah_bara';
+    const moteCol = isForest ? '#d6ff8a' : isLava ? '#ff9d42' : '#ebd9a8';
+    const moteCount = mobile ? 8 : 16;
+    ctx.fillStyle = moteCol;
+    for (let i = 0; i < moteCount; i++) {
+      const seed = (floor.seed + i * 7919) % 1000;
+      const fx = ((seed * 1.37 + t * (isForest ? 9 : 5)) % W + W) % W;
+      const fy = ((seed * 0.73 - t * (isLava ? 14 : 6) + Math.sin(t * 1.8 + i) * 10) % H + H) % H;
+      const pulse = 0.28 + 0.52 * (0.5 + 0.5 * Math.sin(t * (isForest ? 3.4 : 2.1) + i * 1.9));
+      ctx.globalAlpha = pulse * (isForest ? 0.72 : 0.42);
+      const sz = isForest ? 1.7 : 1.3;
+      ctx.fillRect(fx, fy, sz, sz);
+    }
+  }
   ctx.restore();
 }

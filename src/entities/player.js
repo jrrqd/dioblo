@@ -219,13 +219,18 @@ export class Player {
 
     for (let i = 0; i < 5; i++) {
       if (input.pressed('skill' + (i + 1))) {
-        if (!this.useSkill(i)) {
+        const id=CLASSES[this.char.cls].skills[i];
+        this.skillBuffer=-1;
+        if (!this.useSkill(i) && this.char.skills[id]>0 && this.skillCds[id]>0 &&
+            this.skillCds[id]<=COMBAT_FEEL.skillBufferSec && this.mana>=this.skillCost(SKILLS[id])) {
           this.skillBuffer = i;
           this.skillBufferT = COMBAT_FEEL.skillBufferSec;
         }
       }
     }
-    if (this.skillBuffer >= 0 && !this.pendingAttack && this.useSkill(this.skillBuffer)) {
+    if (this.skillBuffer >= 0 && !this.pendingAttack &&
+        !(this.skillCds[CLASSES[this.char.cls].skills[this.skillBuffer]]>0)) {
+      this.useSkill(this.skillBuffer);
       this.skillBuffer = -1;
       this.skillBufferT = 0;
     }

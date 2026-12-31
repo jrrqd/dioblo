@@ -80,7 +80,6 @@ export function applyEnemyStagger(game, enemy, opts = {}) {
   if (enemy.isChampion && !enemy._eliteFury && enemy.hp > 0 && enemy.hp / enemy.maxHp <= 0.55) {
     enemy._eliteFury = true;
     enemy.speed *= 1.15;
-    game.combatVfx?.emit('ring', enemy.x, enemy.y, { radius: 2.0, color: '#ff5d47', life: 0.4 });
     emitGameplayEvent(game, 'enemy.elite_fury', {
       enemyType: enemy.type, x: enemy.x, y: enemy.y,
     });

@@ -214,7 +214,6 @@ export function onLegendaryPrimaryStrike(game, player, aim, baseDmg) {
   });
   proj.legendarySource = 'keris_naga_sasra';
   game.projectiles.push(proj);
-  game.combatVfx?.emit('wake', player.x, player.y, { angle: Math.atan2(dy, dx), radius: 2.4, color: '#ff8a36', life: 0.4 });
   game.audio?.play('magic');
   emitGameplayEvent(game, 'legendary.naga_serpent', {
     itemId: 'keris_naga_sasra', x: player.x, y: player.y, dx, dy,
@@ -265,9 +264,6 @@ export function onLegendarySkillCast(game, player, aim) {
   const avgDmg = (player.stats.dmgMin + player.stats.dmgMax) * 0.5 * (1 + player.stats.dmgPct / 100);
   let hitCount = 0;
 
-  game.combatVfx?.emit('wake', player.x, player.y, {
-    angle: Math.atan2(ny, nx), radius: m.waveRange, color: '#58e4d8', life: 0.5,
-  });
   for (const e of game.enemies) {
     if (e.dead) continue;
     const ex = e.x - player.x, ey = e.y - player.y;
@@ -299,7 +295,7 @@ export function tryGarudaReflect(game, player, incomingProj) {
   const m = LEGENDARIES.tameng_garuda.mechanic;
   game.guardUntil = 0;
   player.iframes = Math.max(player.iframes || 0, 12);
-  player.mana = Math.min(player.stats.maxMana, player.mana + m.spiritRestore);
+  player.mana = Math.min(player.stats.maxMana, player.mana + (hasReflectBlessing ? 12 : m.spiritRestore));
 
   // Reflect projectile back toward its origin (or nearest enemy along reverse vector).
   const rx = -incomingProj.dx;
@@ -320,7 +316,6 @@ export function tryGarudaReflect(game, player, incomingProj) {
   });
   reflected.legendarySource = 'tameng_garuda';
   game.projectiles.push(reflected);
-  game.combatVfx?.emit('ring', player.x, player.y, { radius: 2.2, color: '#ffcf62', life: 0.42 });
   game.audio?.play('perfect');
   game.say?.('Garuda · Pantul!', '#ffcf62');
   emitGameplayEvent(game, 'legendary.garuda_reflect', {

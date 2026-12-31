@@ -45,7 +45,7 @@ function damage(p,mult) {
 
 // Each stage samples living targets exactly once, including in dense packs.
 // Block diagonal cracks as well as solid walls. An echo stays in its own room.
-function area(p,center,radius,power,aim=null,arc=Math.PI,kind='physical') {
+function area(p,center,radius,power,aim=null,arc=Math.PI,kind='physical',isFinisher=false) {
   const g=p.game,base=damage(p,power);
   const threshold=Math.cos(arc);
   let hits=0;
@@ -55,7 +55,7 @@ function area(p,center,radius,power,aim=null,arc=Math.PI,kind='physical') {
     if(d2>radius*radius)continue;
     if(aim && arc<Math.PI && dx*aim.x+dy*aim.y<threshold*Math.sqrt(d2))continue;
     if(!clearLane(g.floor,center.x,center.y,e.x,e.y))continue;
-    if(g.damageEnemy(e,base,{kind,silat:true})>0)hits++;
+    if(g.damageEnemy(e,base,{kind,silat:true,isFinisher})>0)hits++;
   }
   g.breakArea?.(center,radius,aim,threshold);
   return hits>0;
@@ -64,9 +64,9 @@ function area(p,center,radius,power,aim=null,arc=Math.PI,kind='physical') {
 export function strike(p,aim) {
   const stage=p.pendingAttack?.beat || p.combo+1;
   const beat=BEATS[stage-1],last=stage===4;
-  const radius=(beat.radius+p.stats.radius*.1)*(1+upgradeValue(p.char,'wide'));
+  const radius=(beat.radius+p.stats.radius*.1)*(1+(p.stats.aoePct||0)/100)*(1+upgradeValue(p.char,'wide'));
   const power=beat.power*(last?1+upgradeValue(p.char,'finisher'):1);
-  const hit=area(p,p,radius,power,aim,beat.arc);
+  const hit=area(p,p,radius,power,aim,beat.arc,'physical',last);
   cue(p,'strike',stage,p,radius,beat.color,last?.38:.24,hit,aim,beat.arc);
   if(!hit)return;
   p.combo=stage%4;
@@ -188,8 +188,9 @@ export function guardHit(p) {
   p.attackCd=0;
   p.combo=3;p.comboT=1.12;
   spirit(p,4);
+  const counter=p.char.runUpgrades?.includes('counter_strike');
   p.silatQueue.push({move:'cermin_batin',stage:2,center:{x:p.x,y:p.y},t:0,
-    radius:1.85,power:2.25*p.guardScale,color:SKY});
+    kind:counter?"shock":"spirit",radius:counter?2.8:1.85,power:(2.25+(counter?1.6:0))*p.guardScale,color:SKY});
 }
 
 export function updateSilat(p,dt) {
@@ -205,7 +206,7 @@ export function updateSilat(p,dt) {
     if(q.move==='cermin_batin' && (!p.heroCast || p.heroCast.id===q.move))
       beginHeroCast(p,q.move);
     else releaseHeroCast(p,q.move);
-    const hit=area(p,q.center,q.radius,q.power,null,Math.PI,'spirit');
+    const hit=area(p,q.center,q.radius,q.power,null,Math.PI,q.kind||'spirit');
     cue(p,q.move,q.stage,q.center,q.radius,q.color,.4,hit);
     if(hit && q.move==='gong_langit')p.game.fx.shake(q.stage*.75);
   }

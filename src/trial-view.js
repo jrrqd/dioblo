@@ -1,6 +1,7 @@
+import {canForge} from './trial-encounters.js';
 import {choose,draft,eventFor,giftText,newTrial,endTrial,currentObjective} from './trial.js';
 import {blessingInfo,activeSynergies} from './blessings-engine.js';
-import {setSkillTile} from './skill-art.js';
+import {applyEmblem} from './legendary-art.js';
 import {getLanguage,t} from './i18n.js';
 
 function el(tag,text,cls){
@@ -9,6 +10,11 @@ function el(tag,text,cls){
   if(cls)n.className=cls;
   return n;
 }
+const RARITY_TAG={
+  blood:'biru',hunt:'biru',storm:'biru',ember:'biru',spring:'biru',ward:'biru',
+  wide:'biru',finisher:'biru',pierce:'biru',venom:'biru',bounce:'biru',thrift:'biru',
+  safe:'biru',wild:'kuning',gauntlet:'merah',altar:'kuning',merchant:'kuning',cache:'merah',rest:'biru',
+};
 export function showTrial(ui,g){
   const {app,panel}=ui,r=g.trial,ch=g.char,phase=r.phase;
   const en=getLanguage()==='en',say=(id,eng)=>en?eng:id;
@@ -36,8 +42,18 @@ export function showTrial(ui,g){
   };
   const card=(id,name,desc,index,caption)=>{
     const b=el('button'),icon=el('i');
-    setSkillTile(icon,ch.cls,index);
+    // Bespoke dark-fantasy medallion artwork per blessing/route/event ID (never generic reused icons).
+    applyEmblem(icon,id);
     b.dataset.pick=id;
+    b.dataset.rarity=blessingInfo(ch.cls,id,en)?.rarity||RARITY_TAG[id]||'kuning';
+    if(ch.cls==='pesilat'){
+      if(id==='gauntlet')desc=say('Terima +25% kerusakan di lantai 4. +20% serangan, 60 koin dan 2 ramuan Roh.','Take +25% damage on floor 4. Gain +20% damage, 60 gold and 2 spirit potions.');
+      if(id==='cache')desc=say('Jeda elakan -30%, 4 ramuan Roh dan 60 koin.','Dash cooldown -30%, 4 spirit potions and 60 gold.');
+    }
+    if(ch.cls!=='pesilat' && !canForge(ch)){
+      if(id==='gauntlet')desc=say('Terima +25% kerusakan di lantai 4. +20% serangan dan 60 koin.','Take +25% damage on floor 4. Gain +20% damage and 60 gold.');
+      if(id==='cache')desc=say('Jeda elakan -30%, 2 ramuan Roh dan 60 koin.','Dash cooldown -30%, 2 spirit potions and 60 gold.');
+    }
     b.append(icon,el('strong',name),el('span',desc),el('b',caption));
     b.onclick=()=>{
       if(app.pending || app.scene!==g || !choose(g,phase,id))return;
@@ -58,7 +74,9 @@ export function showTrial(ui,g){
       const tag=info?info.cat.toUpperCase():'';
       card(id,...giftText(ch,id,en),[0,3,5][i],tag?tag+' · '+say('Ambil','Take'):say('Ambil berkah','Take blessing'));
     });
-    if(obj && stage<3){
+    if(obj?.grantRelic && ch.cls==='pesilat'){
+      panel.append(el('div',say('Penjaga harta atau 10 musuh · 110 koin dan 2 ramuan Roh','Vault warden or 10 foes · 110 gold and 2 spirit potions'),'trial-tip'));
+    }else if(obj && stage<3){
       panel.append(el('div',obj.name[en?1:0]+' · '+obj.desc[en?1:0]+' ('+obj.rewardText[en?1:0]+')','trial-tip'));
     }
     if(stage===3 && ch.equipped.offhand?.trialRelic==='garuda')panel.append(el('div',
@@ -79,7 +97,7 @@ export function showTrial(ui,g){
     }[kind];
     head(title,say('Perhentian terakhir sebelum Buto Ijo.','Last stop before Buto Ijo.'));
     card(kind,name,desc,4,cost).disabled=kind==='merchant' && ch.gold<40;
-    if(kind==='merchant'){
+    if(kind==='merchant' && canForge(ch)){
       card('relic_forge',say('Tempa Pusaka','Relic Forge'),say('Tempa Pusaka Legendaris untuk kelasmu. Koinmu ','Forge a Legendary Relic for your class. Your gold ')+ch.gold,5,say('60 koin','60 gold')).disabled=ch.gold<60;
     }
     card('rest',say('Mata Air','Sacred Spring'),say('Pulihkan 35% Darah maksimum.','Restore 35% of maximum health.'),2,say('Beristirahat','Rest'));
