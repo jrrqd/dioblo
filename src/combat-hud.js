@@ -278,6 +278,16 @@ export class CombatHud {
       ctx.globalAlpha=Math.min(1,g.messageT/30);
       label(ctx,t(g.message),MID,38,172,g.messageColor||IVORY,8);
       ctx.globalAlpha=1;
+    } else if(g.trial && g.chainUntil>g.floorT && g.chain>0) {
+      const time=(g.chainUntil-g.floorT)/6;
+      label(ctx,g.chain+'×  ·  '+(getLanguage()==='en'?'Chain':'Beruntun'),MID,37,108,'#ffdb8f',8);
+      ctx.fillStyle='#38261d';ctx.fillRect(MID-24,43,48,1);
+      ctx.fillStyle='#ffca65';ctx.fillRect(MID-24,43,48*time,1);
+    } else if(g.trial && g.depth!==5) {
+      const en=getLanguage()==='en';
+      const locked=g.hunt && !g.hunt.target.dead && g.sealKills<10;
+      label(ctx,locked?(en?'Hunt ':'Buru ')+t(g.hunt.target.def.name)+(en?' or ':' atau ')+g.sealKills+'/10':
+        (en?'Seal broken · Find the stairs':'Segel pecah · Cari tangga'),MID,37,162,locked?'#ffcc88':'#9df8ce',8);
     } else if(g.discovery?.until>g.floorT) {
       ctx.globalAlpha=Math.min(1,(g.discovery.until-g.floorT)*2.5);
       label(ctx,t('Catatan baru')+'  ·  '+g.discovery.name,MID,36,164,'#ffda96',8);
@@ -288,7 +298,8 @@ export class CombatHud {
   drawProgress(ctx,g,boss) {
     const ch=g.char, f=g.floor;
     const need=g.own?.xpNext || xpForLevel(ch.level);
-    const place=t('Lantai')+' '+g.depth+'  ·  '+t(ZONE_LORE[f.biome.id]?.name || f.biome.name);
+    const place=g.trial?(getLanguage()==='en'?'Trial ':'Ujian ')+(g.depth===1?1:g.depth===5?3:2)+'/3  ·  '+
+      (g.depth===5?'Buto Ijo':t(ZONE_LORE[f.biome.id]?.name || f.biome.name)):t('Lantai')+' '+g.depth+'  ·  '+t(ZONE_LORE[f.biome.id]?.name || f.biome.name);
     const heading=boss?(boss.title?boss.title+' · ':'')+boss.def.name:place;
     label(ctx,heading,MID,11,176,boss?'#ffe2b1':IVORY,10,'center',true);
     const width=132, x=MID-width/2, y=20;

@@ -955,3 +955,22 @@ html, body { touch-action:auto; }
 .game-interface .game-panel .hero-stage .hero-turn:is(:hover,:focus-visible) {background:radial-gradient(ellipse,#d8964226,transparent 72%);outline-offset:-2px}
 .game-interface .game-panel .hero-stage .hero-turn:hover:not(:focus-visible) {outline:none}
 .game-panel .hero-stage .hero-turn:focus-visible {outline:1px solid #d0ad78}
+
+/* Relic Trial */
+.game-panel[data-mode=trial]{width:min(870px,96vw);max-height:96dvh;text-align:center;padding:clamp(12px,3vh,32px);overflow:auto}
+.trial-kicker,.trial-gifts{color:#edc781;font:600 clamp(12px,1.6vw,15px) Georgia,serif}
+.trial-kicker{letter-spacing:.13em;text-transform:uppercase;margin-bottom:6px}
+.trial-gifts{padding-top:12px;margin-top:12px;border-top:1px solid #bc894959}
+.trial-cards{grid-template-columns:repeat(auto-fit,minmax(27%,1fr));margin-top:14px}
+.trial-cards i{display:block;width:clamp(44px,13vh,90px);aspect-ratio:1;background:var(--skill-image) var(--icon-x) var(--icon-y)/var(--skill-size);filter:drop-shadow(0 4px 5px #000)}
+.trial-cards b{margin-top:auto;color:#a6e5ce;font:600 14px Georgia,serif}
+.trial-cards button:disabled{opacity:.55}
+.trial-actions{display:flex;justify-content:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+.trial-actions button:first-child{background:linear-gradient(#813e20,#41180d);border-color:#d9a564}
+@media(max-height:480px){
+ .game-panel[data-mode=trial] h2{font-size:21px;margin:0}
+ .game-panel[data-mode=trial] p,.trial-gifts{font-size:12px;margin:5px 0;padding-top:3px}
+ .trial-cards{margin-top:7px}
+ .trial-cards b{font-size:12px}
+}
+.trial-tip{color:#f2ce8a;font:clamp(11px,1.6vw,14px) Georgia,serif}

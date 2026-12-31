@@ -70,7 +70,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     await scene('title');
     assert.equal(await page.evaluate(()=>window.diobloBack()),false);
     assert.deepEqual(await page.evaluate(()=>qa.scene.buttons.map(b=>b.id)),
-      ['mulai','kelas','pengaturan','intro','kredit','gema']);
+      ['mulai','kelas','trial','pengaturan','intro','kredit','gema']);
     assert(await page.evaluate(()=>{
       const b=qa.scene.buttons[0];
       qa.scene.activate({id:'online'});qa.go('onlineLobby');qa.goNow('online');

@@ -60,6 +60,18 @@ const {chromium}=require('playwright');
           });
           ch.equipped[item.slot]=null;
         }
+        if(cls==='satria'){
+          const {newTrial}=await import('./src/trial.js');
+          const relics=newTrial({cls,gender,name:'QA'}).hero.equipped;
+          for(const slot of ['weapon','offhand']){
+            ch.equipped[slot]=relics[slot];
+            samples.forEach((args,i)=>{
+              if(pixels(actor,...args)===base[i])throw Error([cls,gender,slot,...args,'invisible relic'].join(' '));
+              gearChecks++;
+            });
+            ch.equipped[slot]=null;
+          }
+        }
         if(cls!=='pesilat'){
           ch.equipped.weapon=plainItem(({satria:'keris',pemburu:'panah',dukun:'tongkat'})[cls]);
           ch.equipped.offhand=plainItem('tameng');
@@ -73,7 +85,7 @@ const {chromium}=require('playwright');
     });
     assert.deepEqual(errors,[]);
     assert.equal(count.n,320);
-    assert.equal(count.gearChecks,1024);
+    assert.equal(count.gearChecks,1152);
     console.log(count,'equipped pose checks passed across four classes, both genders and eight directions.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

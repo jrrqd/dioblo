@@ -2,7 +2,11 @@
 
 An isometric dark-fantasy action RPG set beneath a Javanese Kraton. Choose a Satria, Pemburu, Dukun or Pesilat, collect heirlooms and face the spirits guarding the lower courts.
 
-[Play on RADR](https://radr.nxtdev.xyz/gameradr/dioblo/) · [Choose a character](https://radr.nxtdev.xyz/gameradr/dioblo/?scene=classSelect) · [About the game](docs/ABOUT.md)
+[Play on RADR](https://radr.nxtdev.xyz/gameradr/dioblo/) · [Choose a character](https://radr.nxtdev.xyz/gameradr/dioblo/?scene=classSelect) · [About the game](docs/ABOUT.md) · [Roadmap dan pembagian kerja](docs/ROADMAP.md)
+
+## Relic Trial · Single-player prototype
+
+Choose **Uji Pusaka / Relic Trial** on the title screen. Draft three blessings, break the seals by hunting marked enemies or clearing groups, choose shelter or wrath and face Buto Ijo. Your campaign hero stays separate. [Playtest guide and results](docs/UJI-PUSAKA.md).
 
 ## Kumbookarno and hero skill trees · 14 December 2026
 

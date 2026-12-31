@@ -30,7 +30,7 @@ export function awardRelic(game,enemy) {
   // The ordinary loot remains on the floor. A trophy is secured immediately,
   // even when the last bag slot fills on the same tick as the kill.
   const stashed=game.char.inv.length>=20;
-  const destination=stashed ? game.app.data.stash : game.char.inv;
+  const destination=stashed ? (game.trial ? (game.trial.stash ||= []) : game.app.data.stash) : game.char.inv;
   destination.unshift(item);
   enemy.relicAwarded=true;
   game.app.persist();

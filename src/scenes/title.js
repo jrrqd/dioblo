@@ -1,3 +1,4 @@
+import { resumeTrial } from '../trial.js';
 import { OnlineLobby } from '../game-mode.js';
 import { maximizeCharacter } from '../character-boost.js';
 import { setLanguage, getLanguage, t } from '../i18n.js';
@@ -23,6 +24,9 @@ export class Title {
     this.sel=0;
     this.settingsOpen=false;
     this.buttons=menu.map(([id,label],i)=>({id,label,x:177,y:113+i*19,w:126,h:19}));
+    this.savedTrial=resumeTrial();
+    Object.assign(this.buttons[1],{x:88,w:153});
+    this.buttons.splice(2,0,{id:'trial',x:241,y:132,w:151,h:19});
     if(OnlineLobby){
       Object.assign(this.buttons[0],{x:88,w:153});
       this.buttons.push({id:'online',label:'Online',x:241,y:113,w:151,h:19});
@@ -60,6 +64,10 @@ export class Title {
       case 'gema': void this.app.assetsLoaded; this.panel='gema'; break;
       case 'mulai': this.app.go(this.app.character?.kumLock?'game':this.app.character?'hub':'classSelect'); break;
       case 'online': if(OnlineLobby)this.app.go('onlineLobby'); break;
+      case 'trial':
+        if(this.savedTrial)this.app.go('game',{trial:this.savedTrial});
+        else this.app.go('classSelect',{trial:true});
+        break;
       case 'kelas': this.app.go('classSelect'); break;
       case 'kredit': this.app.go('credits'); break;
       case 'intro': this.app.go('intro'); break;
@@ -170,6 +178,7 @@ export class Title {
     if(OnlineLobby && (this.sel===0 || this.buttons[this.sel].id==='online') && (input.pressed('left') || input.pressed('right'))) {
       this.sel=this.sel===0?this.buttons.length-1:0;
     }
+    if((this.sel===1 || this.sel===2) && (input.pressed('left') || input.pressed('right')))this.sel=3-this.sel;
     if(this.sel!==previous)au.play('hover');
     if(input.clicked && hot>=0)this.activate(this.buttons[hot]);
     else if(input.pressed('confirm'))this.activate(this.buttons[this.sel]);
@@ -182,7 +191,8 @@ export class Title {
     for(const x of [81,399])torchlight(ctx,x,188,this.t,still);
     const character=this.app.character;
     const en=getLanguage()==='en';
-    this.buttons[5].label=en?'Bestiary':'Primbon Roh';
+    this.buttons[2].label=this.savedTrial?(en?'Resume trial':'Lanjut ujian'):(en?'Relic Trial':'Uji Pusaka');
+    this.buttons[6].label=en?'Bestiary':'Primbon Roh';
     logo(ctx,75);
     rule(ctx,182,107,116);
     if(!OnlineLobby)this.buttons[0].label=character?(en?'Continue':'Lanjutkan'):(en?'Play':'Mulai');
@@ -203,7 +213,7 @@ export class Title {
         diamond(ctx,cx-gap,y,3);
         diamond(ctx,cx+gap,y,3);
       }
-      lettering(ctx,t(b.label),cx,y,active?12:10.8,active?IVORY:'#dfd5c7',{serif:true,width:b.id==='online'?124:86});
+      lettering(ctx,t(b.label),cx,y,active?12:10.8,active?IVORY:b.id==='trial'?GOLD:'#dfd5c7',{serif:true,width:b.id==='online'?124:86});
     }
     if(character) {
       const role=CLASSES[character.cls]?.name||character.cls;

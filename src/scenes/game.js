@@ -14,7 +14,7 @@ import { drawBiomeAir } from '../biome-air.js';
 import { drawBiomeDetails } from '../biome-details.js';
 import { drawTirta, placeTirta, tirtaArt } from '../tirta.js';
 import { floorHunt, claimHunt, drawHunt } from '../kraton-hunt.js';
-import { drawFloorChart, routeDescription, updateChart } from '../floor-chart.js';
+import { drawFloorChart, routeDescription, selectRoute, updateChart } from '../floor-chart.js';
 import { strike, castSilat, resetSilat } from '../pesilat.js';
 import { drawForestCasts } from '../forest-cast-art.js';
 import { drawFarewell } from '../guardian-farewell.js';
@@ -32,6 +32,7 @@ import { awardRelic, drawRelicNotice } from '../boss-relics.js';
 import { drawCast, releaseCast } from '../encounter.js';
 import { CombatHud } from '../combat-hud.js';
 import { CONSUMABLES } from '../data/items.js';
+import {checkpoint, endTrial, trialDamage, trialKill} from '../trial.js';
 import { BASE_POISON_SECONDS, upgradeValue } from '../run-upgrades.js';
 // DIOBLO — Loka Kadhaton · the dungeon scene.
 //
@@ -74,11 +75,12 @@ const SLOT_Y = H - 44;
 export class Game {
   constructor(app, payload) {
     this.app = app;
-    this.char = app.character;
+    this.trial=payload.trial;
+    this.char = this.trial?.hero || app.character;
     this.char.runUpgrades ||= [];
     this.audio = app.audio;
     this.depth = payload.depth || this.char.floor || 1;
-    this.seed = (payload.seed !== undefined ? payload.seed : (Date.now() >>> 0)) >>> 0;
+    this.seed = this.trial?.seed ?? (payload.seed !== undefined ? payload.seed : (Date.now() >>> 0)) >>> 0;
 
     const lock=!payload.online && !app.practiceId && this.char.kumLock;
     if(lock && Number.isInteger(lock.depth) && lock.depth>=3 && Number.isInteger(lock.seed)){
@@ -137,7 +139,8 @@ export class Game {
 
     this.difficulty = DIFFICULTIES[this.app.data.settings.difficulty] || DIFFICULTIES.biasa;
     this.spawnFloor();
-    if(!payload.online && !app.practiceId)app.analytics?.event('floor_entered',this.char,this.depth);
+    if(this.trial)checkpoint(this);
+    if(!this.trial && !payload.online && !app.practiceId)app.analytics?.event('floor_entered',this.char,this.depth);
 
     this.audio.setMusic('dungeon', this.floor.kind === 'lord' ? 2 : 1, this.floor.biome.id);
   }
@@ -183,8 +186,16 @@ export class Game {
       this.enemies.push(new Enemy(this, m));
     }
     this.hunt=floorHunt(this);
+    if(this.trial && this.hunt){
+      const guard=this.hunt.target;
+      guard.maxHp=guard.hp=Math.round(guard.maxHp*2);
+      guard.isChampion=true;
+      this.hunt.accepted=true;
+      this.sealKills=this.sealWarning=0;
+    }
     this.settleEntity(this.player);
     for (const enemy of this.enemies) this.settleEntity(enemy);
+    if(this.trial && this.hunt)selectRoute(this,'hunt');
     // Fetch only the active cast near spawn and the guardian on this floor.
     if(!this.app.data.settings.reducedMotion)for(const e of this.enemies)if(e.isBoss)loadSorcery(e.type);
     warmFloor(this.enemies.filter(e=>e.isBoss || (e.x-this.player.x)**2+(e.y-this.player.y)**2<100));
@@ -417,7 +428,7 @@ export class Game {
   damageEnemy(e, amount, opts = {}) {
     const p = this.player;
     const st = p.stats;
-    let dmg = amount;
+    let dmg = this.trial ? amount*trialDamage(this,e) : amount;
     let crit = false;
     if (Math.random() * 100 < st.critChance) {
       crit = true;
@@ -432,8 +443,12 @@ export class Game {
     this.fx.blood(pp.x, pp.y - 10, crit ? 12 : 6, (pp.x-attacker.x)/distance, (pp.y-attacker.y)/distance);
     if(crit && !e.dead)this.fx.decal(e.x,e.y,3);
     if(crit || !opts.silat)this.audio.play(crit ? 'crit' : 'hit');
-    if (crit) this.fx.shake(2.2);
+    if (crit) {
+      this.fx.shake(2.2);
+      if(this.trial && !this.app.data.settings.reducedMotion)this.hitStop=2;
+    }
 
+    if(this.trial && dealt>0 && this.char.runUpgrades.includes('spring'))p.mana=Math.min(st.maxMana,p.mana+2);
     if (st.lifeOnHit > 0) p.heal(st.lifeOnHit);
     if (opts.poison && e.slowT <= 0) { /* poison DoT handled below */ }
     return dealt;
@@ -555,6 +570,7 @@ export class Game {
         break;
       }
       case 'tahan_diri': {
+        if(this.trial && p.char.equipped.offhand?.trialRelic==='garuda')this.guardUntil=this.floorT+.25;
         this.combatVfx.emit('ring',p.x,p.y,{skill:def.id,angle:Math.atan2(aim.y,aim.x),radius:1.2,color:'#d8b671',life:.7});
         this.audio.play('equip');
         p.effects.push({ id: 'tahan_diri', t: def.dur, dur: def.dur, mods: def.mods, reflect: def.reflect });
@@ -734,6 +750,14 @@ export class Game {
     this.fx.shake(e.isBoss ? 6 : 2);
     this.audio.play('die');
 
+    if(this.trial){
+      trialKill(this);
+      if(this.hunt && !this.hunt.target.dead && ++this.sealKills===10){
+        this.routeStop=null;
+        this.say(getLanguage()==='en'?'Seal broken · Find the stairs':'Segel pecah · Cari tangga','#8affed');
+        this.audio.play('treasure');
+      }
+    }
     if (p.stats.lifeOnKill > 0) p.heal(p.stats.lifeOnKill);
 
     // A ranged kill can precede aggro. The first victory still earns a seal.
@@ -743,6 +767,7 @@ export class Game {
       defeated.push(e.type);
       if(!e.isBoss)this.app.persist();
     }
+    if (e.isBoss && this.trial && this.depth===5)return;
     if (e.isBoss) awardRelic(this, e);
     else claimHunt(this,e);
 
@@ -825,6 +850,7 @@ export class Game {
   }
 
   finishDeath() {
+    if(this.trial)return endTrial(this,false);
     if (this.deathSummary) return;
     const ch = this.char;
     // The Kraton gate can take a hero directly to their next unexplored floor.
@@ -844,6 +870,20 @@ export class Game {
 
   nextFloor() {
     if (this.pendingFloor || this.kumRoom) return;
+    if(this.trial){
+      if(this.trial.phase || this.player.dead || this.depth===5)return;
+      if(this.hunt && !this.hunt.target.dead && this.sealKills<10){
+        if(this.floorT>=(this.sealWarning||0)){
+          this.sealWarning=this.floorT+2;
+          selectRoute(this,'hunt');
+          this.say(getLanguage()==='en'?'Sealed · Hunt the marked foe or defeat 10':'Terkunci · Buru sasaran atau kalahkan 10 musuh','#ffe2a1');
+        }
+        return;
+      }
+      this.trial.phase=this.depth===1?'route':'event';
+      checkpoint(this);
+      return;
+    }
     this.pendingFloor = true;
     const completed = this.depth;
     if (completed >= 2 && (completed-2)%3 === 0 && this.char.runUpgrades.length < 3 && !(this.char.upgradeFloors||[]).includes(completed)) {
@@ -854,6 +894,10 @@ export class Game {
     this.char.floor = this.depth;
     this.char.deepest = Math.max(this.char.deepest || 0, this.depth);
     this.seed = (this.seed * 1103515245 + 12345) >>> 0;
+    this.enterFloor(completed);
+  }
+
+  enterFloor(completed) {
     this.floor = generateFloor(this.depth, this.seed);
     this.player.x = this.floor.entrance.x + 0.5;
     this.player.y = this.floor.entrance.y + 0.5;
@@ -861,7 +905,7 @@ export class Game {
     this.cam.y = this.player.y;
     this.spawnFloor();
     this.app.persist();
-    if(!this.practice){
+    if(!this.practice && !this.trial){
       this.app.analytics?.event('floor_cleared',this.char,completed);
       this.app.analytics?.event('floor_entered',this.char,this.depth);
     }
@@ -874,6 +918,12 @@ export class Game {
   // ── update ───────────────────────────────────────────────────────────────
 
   update(input) {
+    if(this.trial?.phase)return;
+    // A fresh input cancels the two-frame impact pause.
+    if(this.hitStop>0){
+      if(!input.clicked && !input.justPressed.size){this.hitStop--;return;}
+      this.hitStop=0;
+    }
     const dt = 1 / 60;
     this.combatVfx.update(dt);
 
@@ -907,6 +957,7 @@ export class Game {
         this.say(getLanguage()==='en'?'Defeat Kumbookarno to break the seal':'Kalahkan Kumbookarno untuk membuka segel','#ffb072');
         return;
       }
+      if(this.trial){this.trial.phase='pause';return;}
       this.app.go('hub');
       return;
     }
@@ -1095,6 +1146,10 @@ export class Game {
 
     // A dodge or a knockback onto the stairs must not end an active duel.
     if (p.dead) return this.die();
+    if(this.trial && this.depth===5){
+      if(!this.enemies.some(e=>e.isBoss && !e.dead))endTrial(this,true);
+      return;
+    }
     if (this.nearStairs(.8) && !this.engagedLord()) this.nextFloor();
   }
 
@@ -1110,7 +1165,7 @@ export class Game {
   // Context action for keyboard, controller and touch. Ordinary floors and
   // defeated lords retain automatic descent. Practice cannot enter a floor.
   canDescend() {
-    return !this.kumRoom && !this.practice && !this.pendingFloor && !this.player.dead && !this.showMap &&
+    return !this.trial && !this.kumRoom && !this.practice && !this.pendingFloor && !this.player.dead && !this.showMap &&
       !this.showInv && !this.char.pendingUpgrade && this.nearStairs(1.1) && this.engagedLord();
   }
 

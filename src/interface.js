@@ -1,3 +1,4 @@
+import {showTrial} from './trial-view.js';
 import {SkillTreeView} from './skill-tree-view.js';
 import { showCakra } from './cakra-report.js';
 import { rhythmValue, rhythmText } from './pesilat-hud.js';
@@ -134,6 +135,15 @@ export class Interface {
     // The grimoire owns its keyboard index, study controls and Escape route.
     if (mode==='bestiary') return;
     e.stopPropagation();
+    if(mode==='trial' && e.key==='Escape'){
+      e.preventDefault();
+      const g=this.app.scene;
+      if(!e.repeat && g.trial?.phase==='pause'){
+        g.trial.phase=null;
+        this.app.input.reset();
+      }
+      return;
+    }
     if(mode==='tree' && (e.key==='Escape' || e.code==='KeyT') && !e.repeat){
       this.tree.close();e.preventDefault();return;
     }
@@ -184,7 +194,7 @@ export class Interface {
     const practice=game && !!g.practice;
     const dead = (game && !practice || a.sceneName==='online') && !!g.deathSummary;
     const bestiary = (a.sceneName === 'hub' || a.sceneName === 'title') && g.panel === 'gema';
-    const blocked = this.settingsOpen ? 'settings' : bestiary ? 'bestiary' : dead ? 'death' : game && g.char.pendingUpgrade ? 'upgrade' : game && g.showInv ? 'inventory' : '';
+    const blocked = this.settingsOpen ? 'settings' : bestiary ? 'bestiary' : game && g.trial?.phase ? 'trial' : dead ? 'death' : game && g.char.pendingUpgrade ? 'upgrade' : game && g.showInv ? 'inventory' : '';
     this.tree.update(g,blocked);
     const mode=this.treeOpen?'tree':blocked;
     if(combat)this.prepareEmblems();
@@ -202,15 +212,6 @@ export class Interface {
       const directions=mapOpen && g.mapDirections?.();
       if(directions)mapButton.setAttribute('aria-description',directions);
       else mapButton.removeAttribute('aria-description');
-    }
-    if(this.onlineTools!==onlineTouch || this.toolsLang!==getLanguage()){
-      this.onlineTools=onlineTouch;this.toolsLang=getLanguage();
-      const en=getLanguage()==='en';
-      for(const [base,label] of [['Tas',en?'Party':'Grup'],['Kraton',en?'Leave':'Keluar']]){
-        const el=this.tools.querySelector('[data-label="'+base+'"]');
-        const caption=onlineTouch?label:t(base);
-        el.querySelector('.nav-label').textContent=caption;el.title=caption;el.setAttribute('aria-label',caption);
-      }
     }
     this.exitPractice.hidden=!practice || !!mode;
     this.controls.hidden = !combat || !!mode || g.showMap || !touch || (onlineTouch && (g.player.dead || g.controls.expired));
@@ -270,17 +271,19 @@ export class Interface {
       this.controls.setAttribute('aria-label',this.language==='en'?'Combat actions':'Aksi pertempuran');
       for(const el of this.controls.querySelectorAll('[data-label]'))el.setAttribute('aria-label',t(el.dataset.label));
     }
-    if(this.onlineTools!==onlineTouch || this.toolsLang!==getLanguage()){
-      this.onlineTools=onlineTouch;this.toolsLang=getLanguage();
-      const en=getLanguage()==='en';
+    const trialTools=game && !!g.trial;
+    if(this.onlineTools!==onlineTouch || this.toolsLang!==this.language || this.trialTools!==trialTools){
+      this.trialTools=trialTools;
+      this.onlineTools=onlineTouch;this.toolsLang=this.language;
+      const en=this.language==='en';
       for(const [base,label] of [['Tas',en?'Party':'Grup'],['Kraton',en?'Leave':'Keluar']]){
         const el=this.tools.querySelector('[data-label="'+base+'"]');
-        const caption=onlineTouch?label:t(base);
+        const caption=onlineTouch?label:trialTools && base==='Kraton'?(en?'Pause':'Jeda'):t(base);
         el.querySelector('.nav-label').textContent=caption;el.title=caption;el.setAttribute('aria-label',caption);
       }
     }
     const sig = mode==='tree'?this.tree.signature():mode ? [mode,this.language,
-      ...(g.char?.inv || []).map(x=>x.uid),g.char?.pendingUpgrade].join(':') : 'play';
+      ...(g.char?.inv || []).map(x=>x.uid),g.char?.pendingUpgrade,g.trial?.phase].join(':') : 'play';
     if (sig !== this.signature) {
       const currentFocus=document.activeElement;
       const focusKey=mode===previousMode && currentFocus?.dataset.focusKey;
@@ -291,6 +294,7 @@ export class Interface {
       this.signature = sig; if(mode) a.input.reset(); this.panel.replaceChildren();
       if (mode === 'tree') this.tree.draw(this.panel);
       if (mode === 'inventory') this.inventory(g);
+      if (mode === 'trial') showTrial(this,g);
       if (mode === 'death') showCakra(this,g.deathSummary);
       if (mode === 'upgrade') this.upgrade(g);
       if (mode === 'settings') this.settings();

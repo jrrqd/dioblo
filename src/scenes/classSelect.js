@@ -1,3 +1,4 @@
+import { newTrial } from '../trial.js';
 import { maximizeCharacter } from '../character-boost.js';
 import { charStats } from '../items.js';
 import { warmHeroTravel } from '../hero-motion.js';
@@ -101,8 +102,9 @@ function preview(id,boost) {
 }
 
 export class ClassSelect {
-  constructor(app,{online=false,profile=null}={}) {
+  constructor(app,{trial=false,online=false,profile=null}={}) {
     this.app=app;
+    this.trial=trial;
     this.online=online;
     this.onlineProfile=profile;
     this.customName=false;
@@ -112,7 +114,7 @@ export class ClassSelect {
     const previous=online?profile:app.character;
     this.setSelection(previous?.cls,previous?.gender);
     if(online && profile?.name){this.name=profile.name;this.customName=true;}
-    this.stats=ORDER.map(id=>preview(id,!online && app.data.settings.unlockMaxStats));
+    this.stats=ORDER.map(id=>preview(id,!online && !trial && app.data.settings.unlockMaxStats));
     this.buttons=[
       {...FIELD,action:()=>this.editName()},
       {x:138,y:220,w:69,h:38,label:'Acak Nama',action:()=>this.rollName()},
@@ -291,6 +293,10 @@ export class ClassSelect {
       this.app.go('onlineLobby',{profile});
       return;
     }
+    if(this.trial){
+      this.app.go('game',{trial:newTrial({cls:ORDER[this.sel],name:this.name,gender:this.gender})});
+      return;
+    }
     if(this.app.character && !this.confirming) {
       this.confirming=true;
       this.confirmIndex=0;
@@ -364,6 +370,7 @@ export class ClassSelect {
     for(const [i,card] of CARDS.entries())this.drawPortrait(ctx,card,i);
     this.drawDetails(ctx,en);
     const labels=en?['','Random name','Random class','Back','Descend']:['','Acak Nama','Acak Kelas','Kembali','Mulai Turun'];
+    if(this.trial)labels[4]=en?'Start trial':'Uji Pusaka';
     if(this.online)labels[4]=en?'Use this hero':'Pilih pahlawan';
     if(pad){labels[1]='X  '+labels[1];labels[4]='START   '+labels[4];}
     this.buttons.forEach((b,i)=>this.button(ctx,b,labels[i],i===4,this.row===2 && this.footer===i));

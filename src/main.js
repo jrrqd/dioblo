@@ -142,7 +142,7 @@ class App {
       case 'loading': return new Loading(this);
       case 'intro': return new Intro(this);
       case 'title': return new Title(this);
-      case 'classSelect': return new ClassSelect(this,OnlineLobby?payload:undefined);
+      case 'classSelect': return new ClassSelect(this,payload?.trial || OnlineLobby ? payload : undefined);
       case 'onlineLobby': return new OnlineLobby(this,payload);
       case 'online': return new this.onlineScene(this,payload);
       case 'hub': return new Hub(this);
@@ -368,8 +368,8 @@ class App {
 
     this.input.hubWalk = this.sceneName==='hub' && !this.scene.panel && !this.interface.blocking;
     this.input.fullWorldInput = this.sceneName==='online' && !this.scene.showMap;
-    this.input.gameplay = this.sceneName==='online' && !this.scene.showMap && !this.scene.player?.dead || this.sceneName === 'game' && !this.scene.showInv && !this.scene.showMap && !this.scene.char.pendingUpgrade && !this.scene.player.dead && !this.interface.blocking;
-    this.audio.setPaused?.(this.sceneName==='game' && !!(this.interface.blocking || this.scene.showInv || this.scene.showMap || this.scene.char.pendingUpgrade));
+    this.input.gameplay = this.sceneName==='online' && !this.scene.showMap && !this.scene.player?.dead || this.sceneName === 'game' && !this.scene.showInv && !this.scene.showMap && !this.scene.trial?.phase && !this.scene.char.pendingUpgrade && !this.scene.player.dead && !this.interface.blocking;
+    this.audio.setPaused?.(this.sceneName==='game' && !!(this.interface.blocking || this.scene.showInv || this.scene.showMap || this.scene.trial?.phase || this.scene.char.pendingUpgrade));
     if (this.scene && !this.interface.blocking) this.scene.update(this.input);
     this.input.endFrame();
   }

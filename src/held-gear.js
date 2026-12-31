@@ -45,6 +45,18 @@ function shield(g,gear){
     path(g,[0,-12,2,-7,0,-4,-2,-7],i%2?brass:'#986630');
     disc(g,0,-14,.7,ivory);
   }
+  if(gear.trialRelic==='garuda'){
+    // Swept feathers stay inside the shield bounds even in profile.
+    for(const side of [-1,1]){
+      g.save();g.scale(side,1);
+      for(let i=0;i<4;i++){
+        const y=i*2.7-10;
+        path(g,[2,3+i,12-i,y,10-i,y+4,3,7+i],i%2?gold:ivory);
+      }
+      g.restore();
+    }
+    path(g,[-3,2,0,13,3,2],'#e9a53a');
+  }
   disc(g,0,0,6,dark);disc(g,0,0,5,brass);disc(g,0,0,3,'#192931');
   path(g,[0,-3,2.3,0,0,3,-2.3,0],jewel);disc(g,-.7,-1,.7,'#ffffef');
 }
@@ -59,6 +71,16 @@ function paint(g,item,active){
   };
   g.lineJoin=g.lineCap='round';
   if(id==='tameng'){shield(g,item);return;}
+  if(item.trialRelic==='naga'){
+    shaft(-6,5);
+    const edge=[5,0,10,-5,15,-1,20,-3,25,0,35,-2,26,3,19,1,14,4,10,1,6,5];
+    path(g,edge,dark,3);path(g,edge,'#b33b19');
+    path(g,edge.slice(0,12),'#ffdd80',1.6);
+    path(g,[5,0,10,-2,15,1,20,-1,25,1,34,-2],'#ff8f35',1.5);
+    path(g,[3,-7,9,-1,4,6,6,0],gold,2);
+    disc(g,6,0,1.6,ivory);
+    return;
+  }
   if(id.startsWith('panah')){
     const curve=[-9,-25,-7,-21,-1,-18,2,-10,0,0,2,10,-1,18,-7,21,-9,25];
     path(g,[-9,-25,active?-19:-9,0,-9,25],'#e6cda6',.65);

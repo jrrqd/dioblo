@@ -154,7 +154,8 @@ export class Player {
         this.faceX = wx; this.faceY = wy;
       }
       this.char.tutorial.dash = true;
-      this.dashCd = MOVE.dashCooldown;
+      this.dashCd = MOVE.dashCooldown * (this.game.trial?.haste ? .7 : 1);
+      if(this.game.trial && this.char.runUpgrades.includes('storm'))this.game.stormUntil=this.game.floorT+2;
       this.dashT = MOVE.dashFrames;
       this.game.combatVfx?.emit('wake',this.x,this.y,{angle:Math.atan2(this.faceY,this.faceX),radius:this.stats.moveSpeed * MOVE.dashSpeed * MOVE.dashFrames / 60,color:'#8bddd6',life:.36});
       const step=dashMastery(this.char,this.skillCds);
@@ -293,9 +294,22 @@ export class Player {
       }
       return false;
     }
+    if(this.game.trial && this.game.guardUntil>this.game.floorT && this.char.equipped.offhand?.trialRelic==='garuda'){
+      this.game.guardUntil=0;
+      this.iframes=12;
+      this.mana=Math.min(this.stats.maxMana,this.mana+10);
+      this.game.combatVfx.emit('ring',this.x,this.y,{radius:2,color:'#ffcf62',life:.4});
+      this.game.audio.play('perfect');
+      this.game.say('Garuda  +10', '#ffcf62');
+      return false;
+    }
     if(this.isPesilat && this.silatGuard>0) {
       guardHit(this);
       return false;
+    }
+    if(this.game.trial){
+      if(this.game.depth===4)amount*=1.25;
+      if(this.char.runUpgrades.includes('ward'))amount*=.8;
     }
     const mitigation = 100 / (100 + this.stats.armor);
     const taken = Math.max(1, Math.round(amount * mitigation * (1 - this.stats.resAll / 100)));
