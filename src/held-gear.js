@@ -45,7 +45,7 @@ function shield(g,gear){
     path(g,[0,-12,2,-7,0,-4,-2,-7],i%2?brass:'#986630');
     disc(g,0,-14,.7,ivory);
   }
-  if(gear.trialRelic==='garuda'){
+  if(gear.trialRelic==='garuda'||gear.legendary==='tameng_garuda'){
     // Swept feathers stay inside the shield bounds even in profile.
     for(const side of [-1,1]){
       g.save();g.scale(side,1);
@@ -70,15 +70,56 @@ function paint(g,item,active){
     for(const x of [a+1,a+3,b-4,b-2])path(g,[x,-w*.54,x,w*.54],ivory,.85);
   };
   g.lineJoin=g.lineCap='round';
+  const relic=item.trialRelic||item.legendary;
   if(id==='tameng'){shield(g,item);return;}
-  if(item.trialRelic==='naga'){
-    shaft(-6,5);
-    const edge=[5,0,10,-5,15,-1,20,-3,25,0,35,-2,26,3,19,1,14,4,10,1,6,5];
-    path(g,edge,dark,3);path(g,edge,'#b33b19');
-    path(g,edge.slice(0,12),'#ffdd80',1.6);
-    path(g,[5,0,10,-2,15,1,20,-1,25,1,34,-2],'#ff8f35',1.5);
-    path(g,[3,-7,9,-1,4,6,6,0],gold,2);
-    disc(g,6,0,1.6,ivory);
+  if(relic==='naga'||relic==='keris_naga_sasra'){
+    // Keris Naga Sasra: ancient golden serpentine 7-luk blade with ember veins & Naga hilt.
+    shaft(-7,5);
+    const edge=[5,0,10,-5,15,-1,20,-4,25,0,30,-3,37,-1,28,3,22,1,16,4,11,1,6,5];
+    path(g,edge,dark,3.2);path(g,edge,'#a83214');
+    path(g,edge.slice(0,14),'#ffe38a',1.7);
+    path(g,[5,0,10,-2,15,1,20,-1,25,1,30,-1,36,-1],'#ff9638',1.6);
+    path(g,[3,-8,9,-1,4,7,6,0],gold,2.2);
+    disc(g,6,0,1.8,'#ff5e28');disc(g,5.5,-.6,.8,ivory);
+    return;
+  }
+  if(relic==='guntur'||relic==='tombak_guntur'){
+    // Tombak Guntur: engraved bronze & gold thunder spear with arcing lightning filaments.
+    shaft(-24,33,3.2);
+    path(g,[50,0,33,-5.5,29,0,33,5.5],dark,2.2);
+    path(g,[49,0,33,-4.5,30,0,33,4.5],'#c4923e');
+    path(g,[49,0,33,-4.5,30,0],'#ffe89c');
+    path(g,[31,-4,26,-8,22,-3,28,0,22,3,26,8,31,4],gold,1.6);
+    path(g,[2,3,8,-4,15,3,22,-4,29,2],'#7eefff',1.2);
+    path(g,[2,3,8,-4,15,3,22,-4,29,2],'#e8fcff',.55);
+    disc(g,31,0,1.9,'#63e6ff');
+    return;
+  }
+  if(relic==='purwo'||relic==='busur_alas_purwo'){
+    // Busur Alas Purwo: ancient twisting banyan-root bow with emerald spirit energy.
+    const curve=[-10,-26,-6,-20,-1,-17,3,-9,0,0,3,9,-1,17,-6,20,-10,26];
+    path(g,[-10,-26,active?-20:-10,0,-10,26],'#b8ffca',.85);
+    path(g,curve,dark,4.6);path(g,curve,'#3c5429',3.0);path(g,curve,'#7eff9b',1.2);
+    for(const sign of [-1,1]){
+      path(g,[-2,sign*6,5,sign*15,-1,sign*13],'#684323',1.6);
+      disc(g,1,sign*11,1.6,'#8affab');
+    }
+    if(active){
+      path(g,[-20,0,21,0],dark,2.2);path(g,[-20,0,21,0],'#caffd4',1.1);
+      path(g,[26,0,17,-2.6,19,0,17,2.6],'#68ff96');
+    }
+    return;
+  }
+  if(relic==='kidul'||relic==='tongkat_nyai_roro_kidul'){
+    // Tongkat Nyai Roro Kidul: oceanic royal staff with jade pearl & turquoise wave crown.
+    shaft(-40,23,3.1);
+    for(const d of [-1,1]){
+      path(g,[18,0,25,8*d,35,6*d,40,2*d,35,1*d],gold,2.1);
+      path(g,[22,3*d,29,6*d,36,4*d],'#5cf0e4',.95);
+    }
+    disc(g,31,0,6,'#0c333b');
+    disc(g,31,0,4.6,'#38d9cc');
+    disc(g,32,-1.2,1.9,'#d6fffa');
     return;
   }
   if(id.startsWith('panah')){
