@@ -91,8 +91,54 @@ export function paintGiant(ctx,e,cam,time){
   ctx.translate(0,-a.dh*(a.pivot-.5));
   ctx.rotate(a.spin);
   if(a.mirror)ctx.scale(-1,1);
-  if(e.healsUsed)ctx.filter='saturate(160%) brightness(115%)';
+  const rage=Math.min(3,e.healsUsed||0);
+  const steady=e.game?.app?.data?.settings?.reducedMotion;
+  const low=e.game?.app?.data?.settings?.lowQuality;
+  // 3-Stage Kumbookarno Rage Escalation (keeps attack telegraphs 100% readable):
+  // Stage 1: red skin undertones; Stage 2: stronger heat aura & ember rise;
+  // Stage 3: molten fissures, volcanic ground halo & intensified crimson light.
+  if(rage>=3 && !low){
+    const pulse=steady?.7:.62+.38*Math.sin(time*9.5);
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    const halo=ctx.createRadialGradient(0,a.dh*.26,a.dw*.08,0,a.dh*.26,a.dw*.62);
+    halo.addColorStop(0,`rgba(255,152,58,${(.28*pulse).toFixed(3)})`);
+    halo.addColorStop(.55,`rgba(220,42,22,${(.18*pulse).toFixed(3)})`);
+    halo.addColorStop(1,'rgba(120,10,8,0)');
+    ctx.fillStyle=halo;
+    ctx.beginPath();ctx.ellipse(0,a.dh*.28,a.dw*.6,a.dh*.22,0,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+  if(rage===1)ctx.filter='saturate(155%) brightness(108%) sepia(24%) hue-rotate(-14deg)';
+  else if(rage===2)ctx.filter='saturate(185%) brightness(116%) sepia(38%) hue-rotate(-20deg)';
+  else if(rage>=3)ctx.filter='saturate(220%) brightness(124%) contrast(108%) sepia(48%) hue-rotate(-24deg)';
   ctx.drawImage(a.sheet,a.sourceX,a.sourceY,a.sw,a.sh,-a.dw/2,-a.dh/2,a.dw,a.dh);
+  if(rage>=1 && !e.dead && !low){
+    // Subtle glowing fissures & rising embers scaled by rage stage (bounded, zero allocations).
+    ctx.filter='none';
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    const glow=steady?.55:.45+.45*Math.sin(time*(4+rage*2.2));
+    ctx.strokeStyle=rage>=3?`rgba(255,214,112,${(.75*glow).toFixed(3)})`:`rgba(255,108,48,${(.45*glow).toFixed(3)})`;
+    ctx.lineWidth=rage>=3?1.8:1.1;
+    ctx.beginPath();
+    ctx.moveTo(-a.dw*.14,-a.dh*.18);ctx.lineTo(-a.dw*.05,-a.dh*.04);ctx.lineTo(-a.dw*.11,a.dh*.1);
+    if(rage>=2){ctx.moveTo(a.dw*.12,-a.dh*.16);ctx.lineTo(a.dw*.04,0);ctx.lineTo(a.dw*.13,a.dh*.14);}
+    if(rage>=3){ctx.moveTo(-a.dw*.02,-a.dh*.26);ctx.lineTo(a.dw*.03,-a.dh*.09);ctx.lineTo(-a.dw*.04,a.dh*.08);}
+    ctx.stroke();
+    if(rage>=2 && !steady){
+      const sparks=rage>=3?6:3;
+      ctx.fillStyle=rage>=3?'#ffe28a':'#ff7d38';
+      for(let i=0;i<sparks;i++){
+        const u=(time*.9+i*1.37)%1;
+        const sx=Math.sin(i*2.4+time*2.1)*a.dw*.32;
+        const sy=a.dh*(.25-u*.72);
+        ctx.globalAlpha=(1-u)*.85;
+        ctx.fillRect(sx,sy,rage>=3?2.2:1.6,rage>=3?2.2:1.6);
+      }
+    }
+    ctx.restore();
+  }
   ctx.restore();
 }
 

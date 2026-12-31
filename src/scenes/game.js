@@ -33,6 +33,7 @@ import { drawCast, releaseCast } from '../encounter.js';
 import { CombatHud } from '../combat-hud.js';
 import { CONSUMABLES } from '../data/items.js';
 import {checkpoint, endTrial, trialDamage, trialKill} from '../trial.js';
+import {attachVisualEventAdapter} from '../visual-events.js';
 import { BASE_POISON_SECONDS, upgradeValue } from '../run-upgrades.js';
 // DIOBLO — Loka Kadhaton · the dungeon scene.
 //
@@ -76,6 +77,7 @@ export class Game {
   constructor(app, payload) {
     this.app = app;
     this.trial=payload.trial;
+    attachVisualEventAdapter(this);
     this.char = this.trial?.hero || app.character;
     this.char.runUpgrades ||= [];
     this.audio = app.audio;

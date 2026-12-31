@@ -79,7 +79,10 @@ export function frameGiant(g){
     stage.healsUsed=e.healsUsed;
     stage.phase=e.phase;
     announce(g,e,'heal');
-    g.combatVfx.emit('rise',e.x,e.y,{radius:2.6,color:'#ff3226',life:1.1});
+    const rage=Math.min(3,e.healsUsed);
+    g.combatVfx.emit('rise',e.x,e.y,{radius:2.4+rage*.45,color:rage>=3?'#ffaa38':'#ff3226',life:1.1});
+    if(rage>=2)g.combatVfx.emit('ring',e.x,e.y,{radius:2.8+rage*.55,color:rage>=3?'#ffd066':'#ff5a2e',life:.6});
+    if(rage>=3 && !steady)g.fx?.shake?.(4.5);
   }else if(e.phase!==stage.phase){
     stage.phase=e.phase;
     announce(g,e,'phase');

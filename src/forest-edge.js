@@ -73,8 +73,11 @@ export function drawBank(ctx,f,x,y,px,py){
   if(!foliage.complete || !foliage.naturalWidth)return;
   ctx.save();
   ctx.translate(px,py-WALL_H);
-  ctx.fillStyle='#0b190c67';
-  ctx.beginPath();ctx.ellipse(0,-1,9,3,0,0,Math.PI*2);ctx.fill();
+  // Layered dappled canopy & root-collar contact shade so trees feel deeply anchored.
+  ctx.fillStyle='#08140982';
+  ctx.beginPath();ctx.ellipse(0,0,12,4.2,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#0d1f0d52';
+  ctx.beginPath();ctx.ellipse(0,-1.5,17,5.6,0,0,Math.PI*2);ctx.fill();
   for(const p of parts){
     const [sx,sy,w,h]=frames[13][p.kind===0?1:3];
     const width=p.size*p.width*w/h;
