@@ -33,6 +33,14 @@ import { drawCast, releaseCast } from '../encounter.js';
 import { CombatHud } from '../combat-hud.js';
 import { CONSUMABLES } from '../data/items.js';
 import {checkpoint, endTrial, trialDamage, trialKill} from '../trial.js';
+import {
+  modifyPrimaryVolley, onBlessingHit, onBlessingKill,
+} from '../blessings-engine.js';
+import {
+  onLegendaryPrimaryStrike, onLegendaryHit, onLegendaryProjectileImpact, tryGarudaReflect,
+} from '../legendaries.js';
+import { applyEnemyStagger, hitstopFrames } from '../combat-feel.js';
+import { ensureProgression } from '../progression.js';
 import { BASE_POISON_SECONDS, upgradeValue } from '../run-upgrades.js';
 // DIOBLO — Loka Kadhaton · the dungeon scene.
 //
@@ -397,8 +405,12 @@ export class Game {
           const c = (dx / d) * aim.x + (dy / d) * aim.y;
           if (c < threshold) continue;
         }
-        this.damageEnemy(e, base * (p.combo===0?1+upgradeValue(this.char,'finisher'):1), { kind: 'physical' });
+        const isFinisher = p.combo === 0;
+        this.damageEnemy(e, base * (isFinisher ? 1 + upgradeValue(this.char, 'finisher') : 1), {
+          kind: 'physical', isFinisher,
+        });
       }
+      onLegendaryPrimaryStrike(this, p, aim, base);
       this.breakArea(p,reach,aim,threshold);
       this.combatVfx.emit('slash',p.x,p.y,{skill:'sabet',radius:reach,angle:direction,arc:Math.min(Math.PI, wide),life:.26,color:p.combo===0?'#ffc376':'#faebce'});
       // Swing arc visual.
@@ -406,7 +418,14 @@ export class Game {
       this.fx.sparks(pp.x, pp.y - 8, 3, '#d8d2c4');
     } else {
       this.audio.play(cls.primary.type === 'spell' ? 'magic' : 'bow');
-      const count = 1 + (st.projAdd || 0);
+      const volley = modifyPrimaryVolley(
+        this,
+        1 + (st.projAdd || 0),
+        base,
+        upgradeValue(this.char, 'pierce'),
+        upgradeValue(this.char, 'bounce')
+      );
+      const count = volley.count;
       const spread = cls.primary.type === 'spell' ? 0.10 : 0.16;
       for (let i = 0; i < count; i++) {
         const off = count === 1 ? 0 : (i - (count - 1) / 2) * spread;
@@ -416,10 +435,10 @@ export class Game {
         const color = cls.primary.type === 'spell' ? '#c9a0ff' : '#d8d2a0';
         this.projectiles.push(new Projectile(this, {
           x: p.x + dx * 0.5, y: p.y + dy * 0.5,
-          dx, dy, speed: cls.primary.speed, dmg: base,
+          dx, dy, speed: cls.primary.speed, dmg: volley.dmg,
           owner: 'player', color, homing: cls.primary.homing, castArt: cls.primary.type==='spell'?'panggil':null,
           poison: st.poisonFlat + (this.char.cls==='pemburu'?2:0),
-          pierceCount: upgradeValue(this.char,'pierce'), bounces: upgradeValue(this.char,'bounce'),
+          pierceCount: volley.pierce, bounces: volley.bounce,
         }));
       }
     }
@@ -443,12 +462,17 @@ export class Game {
     this.fx.blood(pp.x, pp.y - 10, crit ? 12 : 6, (pp.x-attacker.x)/distance, (pp.y-attacker.y)/distance);
     if(crit && !e.dead)this.fx.decal(e.x,e.y,3);
     if(crit || !opts.silat)this.audio.play(crit ? 'crit' : 'hit');
+    const hs = hitstopFrames(this, { crit, isFinisher: !!opts.isFinisher });
     if (crit) {
       this.fx.shake(2.2);
-      if(this.trial && !this.app.data.settings.reducedMotion)this.hitStop=2;
     }
+    if (hs > 0) this.hitStop = Math.max(this.hitStop || 0, hs);
 
-    if(this.trial && dealt>0 && this.char.runUpgrades.includes('spring'))p.mana=Math.min(st.maxMana,p.mana+2);
+    if (dealt > 0 && !opts.isProc) {
+      onBlessingHit(this, e, dealt, { ...opts, crit });
+      onLegendaryHit(this, e, dealt, opts);
+      applyEnemyStagger(this, e, { ...opts, crit });
+    }
     if (st.lifeOnHit > 0) p.heal(st.lifeOnHit);
     if (opts.poison && e.slowT <= 0) { /* poison DoT handled below */ }
     return dealt;
@@ -457,8 +481,12 @@ export class Game {
   playerHitEnemy(e, proj) {
     const st = this.player.stats;
     const p = this.player;
-    const opts = { kind: proj.kind, kx: proj.dx, ky: proj.dy, knockback: proj.knockback };
+    const opts = {
+      kind: proj.kind, kx: proj.dx, ky: proj.dy, knockback: proj.knockback,
+      fromProjectile: true, pierced: proj.hitSet.size > 1, poisoned: proj.poison > 0,
+    };
     this.damageEnemy(e, proj.dmg, opts);
+    onLegendaryProjectileImpact(this, proj, e);
 
     if (proj.poison > 0) {
       e.slowT = 2.5;
@@ -514,6 +542,7 @@ export class Game {
 
   enemyHitPlayer(proj) {
     const p = this.player;
+    if (tryGarudaReflect(this, p, proj)) return;
     const dealt=p.hurt(proj.dmg, proj.x, proj.y, proj.sourceName || 'Kutukan');
     if(dealt && proj.drillCast)this.recordHit(proj.drillCast);
   }
@@ -758,6 +787,7 @@ export class Game {
         this.audio.play('treasure');
       }
     }
+    onBlessingKill(this, e);
     if (p.stats.lifeOnKill > 0) p.heal(p.stats.lifeOnKill);
 
     // A ranged kill can precede aggro. The first victory still earns a seal.
@@ -830,6 +860,7 @@ export class Game {
       ch.xp -= xpForLevel(ch.level);
       ch.level++;
       ch.skillPoints += 1;
+      ensureProgression(ch);
       const p = this.player;
       p.refreshStats();
       p.hp = p.stats.maxHp;

@@ -1,35 +1,51 @@
 // Uji Pusaka is a short, isolated run. Persist the entrance snapshot, never
 // a live hero beside a freshly regenerated floor (which would duplicate loot).
 import {makeCharacter, CLASSES} from './classes.js';
-import {mulberry32} from './dungeon.js';
 import {UPGRADES} from './run-upgrades.js';
 import {getLanguage,t} from './i18n.js';
 import {SKILLS} from './skills.js';
-import {plainItem} from './plain-item.js';
 import {SAVE_KEY} from './config.js';
+import {
+  isValidBlessing, blessingText, draftBlessings, blessingDamageMult,
+  emitGameplayEvent,
+} from './blessings-engine.js';
+import {rollLegendary} from './legendaries.js';
+import {stageObjectiveFor, grantClassLegendary, claimObjectiveReward} from './trial-encounters.js';
 
 const key=SAVE_KEY+'.trial.1';
 const floors=[1,2,4,5];
-export function newTrial({cls,name,gender},seed=Math.floor(Math.random()*4294967296)){
+
+export function newTrial({cls,name,gender},seed=Math.floor(Math.random()*4294967296),opts={}){
   const hero=makeCharacter(cls,name,gender);
   if(cls==='satria'){
-    hero.equipped.weapon={...plainItem('keris'),trialRelic:'naga',rarity:'merah',
-      pamor:{name:'Naga Sasra',stat:'dmgFlat',value:4}};
-    hero.equipped.offhand={...plainItem('tameng'),trialRelic:'garuda',rarity:'merah',
-      pamor:{name:'Garuda',stat:'critChance',value:6}};
+    hero.equipped.weapon=rollLegendary('keris_naga_sasra',5);
+    hero.equipped.offhand=rollLegendary('tameng_garuda',5);
   }
-  return {hero,seed,phase:'draft',route:null};
+  return {
+    hero,
+    seed:seed>>>0,
+    phase:'draft',
+    route:null,
+    mode:opts.mode==='expedition'?'expedition':'standard',
+    claimed:[],
+    challengeDmgBonus:0,
+  };
 }
+
 export function resumeTrial(){
   try {
     const r=JSON.parse(localStorage.getItem(key));
     if(r && r.hero?.skills && Array.isArray(r.hero.inv) && Number.isInteger(r.seed) && Object.hasOwn(CLASSES,r.hero.cls) &&
        floors.includes(r.hero.floor) && Array.isArray(r.hero.runUpgrades) &&
-       r.hero.runUpgrades.every(id=>Object.hasOwn(gifts,id) || UPGRADES[r.hero.cls].some(u=>u.id===id)) &&
-       ['draft','route','event',null].includes(r.phase))return r;
+       r.hero.runUpgrades.every(id=>isValidBlessing(r.hero.cls,id) || UPGRADES[r.hero.cls].some(u=>u.id===id)) &&
+       ['draft','route','event',null].includes(r.phase)){
+      r.claimed=Array.isArray(r.claimed)?r.claimed:[];
+      return r;
+    }
   } catch {}
   return null;
 }
+
 export function checkpoint(g){
   const r=g.trial;
   Object.assign(r.hero,{hp:g.player.hp,mana:g.player.mana,hasSavedVitals:true});
@@ -38,6 +54,7 @@ export function checkpoint(g){
     g.unsaved=false;
   } catch {g.unsaved=true;}
 }
+
 export function endTrial(g,won){
   const r=g.trial;
   if(r.phase==='result')return;
@@ -56,38 +73,25 @@ export function endTrial(g,won){
     } catch { r.record=false; }
     g.audio.play('levelup');
   }
+  emitGameplayEvent(g,'trial.ended',{won,cls:g.char.cls,route:r.route,kills:g.char.kills,time:g.char.time});
 }
-const gifts={
-  blood:['Taring Kala','Kala’s Fang','Tiap musuh tumbang memulihkan 4% Darah.','Restore 4% health per kill.'],
-  hunt:['Mata Garuda','Garuda’s Eye','Serangan +50% saat Darah di atas 70%.','Deal 50% more damage above 70% health.'],
-  storm:['Kilat Balik','Storm Step','Selama 2 detik setelah elakan, serangan +65%.','Deal 65% more damage for 2s after a dash.'],
-  ember:['Bara Akhir','Last Ember','Serangan +80% ke musuh di bawah 35% Darah.','Deal 80% more damage to foes below 35% health.'],
-  spring:['Mata Air','Wellspring','Tiap serangan memulihkan 2 Roh.','Restore 2 spirit per hit.'],
-  ward:['Kulit Batu','Stone Skin','Terima 20% lebih sedikit kerusakan.','Take 20% less damage.'],
-};
-const english={
-  wide:['Steel Arc','Increase slash reach by 25%.'],finisher:['Sever','Third hit deals 60% more damage.'],
-  pierce:['Throughshot','Arrows pierce one more enemy.'],venom:['Lingering Venom','Poison lasts 2s longer.'],
-  bounce:['Soul Echo','Main shots bounce to another foe.'],thrift:['Ritual Breath','Skills cost 20% less spirit.']
-};
+
 export function giftText(ch,id,en){
-  if(gifts[id])return [gifts[id][+en],gifts[id][2+Number(en)]];
-  const def=UPGRADES[ch.cls].find(x=>x.id===id);
-  if(!en)return [def.name,def.desc];
-  if(ch.cls==='pesilat')return id==='wide'?['Mist Ring','Increase reach by 18%.']:['Fourth Bell','Fourth hit deals 45% more damage.'];
-  return english[id];
+  return blessingText(ch.cls,id,en);
 }
+
 export function draft(r){
-  const ch=r.hero,picked=ch.runUpgrades;
-  const rng=mulberry32(r.seed^0x2154);
-  const pool=Object.keys(gifts).filter(id=>!picked.includes(id));
-  const ids=UPGRADES[ch.cls].map(x=>x.id).filter(id=>!picked.includes(id));
-  while(ids.length<3)ids.push(pool.splice(Math.floor(rng()*pool.length),1)[0]);
-  return ids;
+  return draftBlessings(r,3);
 }
+
 export function eventFor(r){
   return ['altar','merchant','cache'][r.seed%3];
 }
+
+export function currentObjective(r,depth){
+  return stageObjectiveFor(r,depth);
+}
+
 // The first two lanterns earn the class's last two techniques. Fast kills
 // still pay off after both unlocks, including when the guardian has adds.
 export function trialKill(g){
@@ -101,7 +105,7 @@ export function trialKill(g){
     p.dashCd=0;
     for(const id in p.skillCds)p.skillCds[id]=Math.max(0,p.skillCds[id]-3);
     g.combatVfx.emit('ring',p.x,p.y,{radius:1.8,color:'#8affed',life:.4});
-    g.say(g.chain+'×  ·  '+(en?'Dash ready · Cooldowns −3s':'Elakan siap · Jeda jurus −3 dtk'),'#8affed');
+    g.say(g.chain+'×  ·  '+(en?'Dash ready · Cooldowns -3s':'Elakan siap · Jeda jurus -3 dtk'),'#8affed');
     g.audio.play('perfect');
   }
   if(ch.kills===5 || ch.kills===10){
@@ -112,43 +116,54 @@ export function trialKill(g){
     g.audio.play('levelup');
   }
 }
+
 export function trialDamage(g,e){
-  const a=g.char.runUpgrades,p=g.player;
-  let bonus=g.trial.route==='wild' ? .35 : 0;
-  if(a.includes('hunt') && p.hp>p.stats.maxHp*.7)bonus+=.5;
-  if(a.includes('storm') && g.stormUntil>g.floorT)bonus+=.65;
-  if(a.includes('ember') && e.hp<e.maxHp*.35)bonus+=.8;
-  if(g.trial.pact)bonus+=.3;
-  return 1+bonus;
+  return blessingDamageMult(g,e);
 }
+
 export function choose(g,phase,id){
   const r=g.trial,ch=g.char,p=g.player;
   if(!r || phase!==r.phase || p.dead)return false;
+  r.claimed ||= [];
   if(phase==='draft'){
     if(!draft(r).includes(id))return false;
     ch.runUpgrades.push(id);
+    p.refreshStats?.(false);
     r.phase=null;
     g.combatVfx.emit('rise',p.x,p.y,{radius:1.6,color:'#ffdb81',life:.7});
+    emitGameplayEvent(g,'trial.blessing_picked',{id,cls:ch.cls,count:ch.runUpgrades.length});
   }else if(phase==='route'){
-    if(!['safe','wild'].includes(id))return false;
+    if(!['safe','wild','gauntlet'].includes(id))return false;
+    claimObjectiveReward(g,1);
     r.route=id;
     if(id==='safe'){p.heal(p.stats.maxHp*.5);ch.potions.obat++;}
+    else if(id==='gauntlet'){
+      grantClassLegendary(g);
+      r.challengeDmgBonus=(r.challengeDmgBonus||0)+.2;
+    }
     advance(g,id==='safe'?2:4);
   }else if(phase==='event'){
     const event=eventFor(r);
+    claimObjectiveReward(g,g.depth);
     if(id==='rest')p.heal(p.stats.maxHp*.35);
-    else if(id!==event)return false;
+    else if(id==='relic_forge'){
+      if(ch.gold<60 || r.claimed.includes('relic_forge'))return false;
+      ch.gold-=60;
+      r.claimed.push('relic_forge');
+      grantClassLegendary(g);
+    }else if(id!==event)return false;
     else if(id==='altar'){p.hp=Math.max(1,Math.ceil(p.hp*.7));r.pact=true;}
     else if(id==='merchant'){
       if(ch.gold<40)return false;
       ch.gold-=40;ch.potions.obat+=3;
-    }else {ch.potions.bai+=2;r.haste=true;}
+    }else {ch.potions.bai+=2;r.haste=true;grantClassLegendary(g);}
     advance(g,5);
   }else return false;
   checkpoint(g);
   g.audio.play('treasure');
   return true;
 }
+
 function advance(g,depth){
   const r=g.trial;
   r.phase='draft';

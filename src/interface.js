@@ -426,7 +426,7 @@ export class Interface {
     turn.dataset.focusKey='turn';
     turn.ariaLabel=en?'Rotate character':'Putar karakter';
     turn.title=turn.ariaLabel;
-    turn.append(portrait,node('span','↻'));
+    turn.append(portrait,node('span','→'));
     const paint=()=>{
       const ctx=portrait.getContext('2d');
       ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,248,312);
