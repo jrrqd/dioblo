@@ -49,10 +49,10 @@ for(const boss of bosses) {
   app.data=saved;
   app.goNow('game',{depth:g.depth,seed:123});
   const before=charStats(app.character);
-  ui.panel=create('div');
+  ui.panel=document.createElement('div');
   ui.inventory(app.scene);
   const row=ui.panel.children.find(el=>el.className==='inventory-list').children[0];
-  row.children.find(el=>el.dataset.i18n==='Pasang').click();
+  row.children.find(el=>el.className==='item-actions').children.find(el=>el.dataset.i18n==='Pasang').click();
   const reloaded=load().character;
   assert.equal(reloaded.inv.length,0);
   assert.deepEqual(reloaded.equipped[item.slot],item);

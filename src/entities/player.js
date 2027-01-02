@@ -3,7 +3,7 @@ import {castMastery,dashMastery} from '../skill-tree-combat.js';
 import {showMastery,showStep} from '../skill-tree-vfx.js';
 import { advanceHeroPose, advanceHeroCast, beginHeroCast, releaseHeroCast } from '../hero-motion.js';
 import { startBeat, updateSilat, guardHit, resetSilat, visibleSilatTarget } from '../pesilat.js';
-import { upgradeValue } from '../run-upgrades.js';
+import { spiritCost } from '../run-upgrades.js';
 import {
   blessingAttackSpeed, blessingDashCdMult, blessingTakenMult, onBlessingDash,
   onBlessingPerfectDodge, onBlessingHurt, onBlessingSkillCast,
@@ -299,8 +299,7 @@ export class Player {
   }
 
   skillCost(def) {
-    const thrift=this.char.cls==='dukun' ? Math.min(.6,upgradeValue(this.char,'thrift')) : 0;
-    return (def.mana || 0)*(1-this.stats.manaCost/100)*(1-thrift);
+    return spiritCost(this.char,this.stats,def);
   }
 
   skillTerms(def,rank) {

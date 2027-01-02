@@ -25,12 +25,12 @@ const note = (m) => problems.push(m);
 // Characters we allow on purpose: ASCII plus the typography the game uses.
 const ALLOWED = new Set();
 for (let c = 0x20; c < 0x7f; c++) ALLOWED.add(String.fromCharCode(c));
-for (const c of '—–…‘’“”·©®°±×÷→←↑↓─│├└┌┐┘┬┴┼≈≤≥∞µ') ALLOWED.add(c);
+for (const c of '—–…‘’“”·©®°±×÷‹›−→←↑↓─│├└┌┐┘┬┴┼≈≤≥∞µ') ALLOWED.add(c);
 for (let c = 0x00a0; c < 0x0250; c++) ALLOWED.add(String.fromCharCode(c));
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+    if ((dir === root && e.name === 'output') || e.name === 'node_modules' || e.name.startsWith('.')) continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p, out);
     else out.push(p);

@@ -1,6 +1,6 @@
 import {getLanguage} from './i18n.js';
 import {portraitSource} from './hero-portraits.js';
-import {setSkillTile} from './skill-art.js';
+import {setSkillTile,skillMedal} from './skill-art.js';
 import {TREE,POINT_LEVELS,PATHS,HEAL,RECOVERY,mastery,earnedPoints,availablePoints,pathRank,mayLearn,learnNode} from './skill-tree.js';
 
 const roman=['I','II','III'];
@@ -17,8 +17,7 @@ function control(cls,text,key,click){
   return b;
 }
 function icon(cls,index){
-  const seal=el('span','tree-seal');
-  seal.setAttribute('aria-hidden','true');
+  const seal=skillMedal('tree-seal');
   setSkillTile(seal,cls,index);
   return seal;
 }
@@ -161,10 +160,11 @@ export class SkillTreeView {
       row.append(label);
       for(let j=0;j<3;j++){
         const id=path*3+j;
-        const node=control('tree-node',roman[j],'tree-'+id,()=>{this.selected=id;});
+        const node=control('tree-node','','tree-'+id,()=>{this.selected=id;});
         const state=rank>j?'known':mayLearn(hero,id)?'ready':'locked';
         const status=en?{known:'Learned',ready:'Available',locked:'Locked'}:{known:'Dikuasai',ready:'Tersedia',locked:'Terkunci'};
         node.dataset.state=state;
+        node.append(skillMedal('tree-tier',state,roman[j]));
         node.setAttribute('aria-pressed',String(this.selected===id));
         node.setAttribute('aria-label',name+' '+roman[j]+' · '+status[state]);
         const link=el('div','tree-link '+state);

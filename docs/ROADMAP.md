@@ -2,7 +2,11 @@
 
 **Prioritas 1.6 Pusaka Hidup adalah roguelike single player di web dan Android.** Pemain memilih hadiah, mengubah strategi, lalu mencoba lagi dengan kombinasi berbeda. Multiplayer web masuk fase terakhir. Mode beta yang ada tetap terpisah dan tidak menjadi syarat rilis solo. **2.0 Kebangkitan Pusaka** menjadi arah pengembangan berikutnya. Versi dan harga di sini masih usulan.
 
-## Phase 2 · RC1 lokal untuk pengujian internal
+## Konsistensi UI dan HUD setelah RC1
+
+[Audit visual dan tugas U01–U16](UI-HUD-AUDIT.md) · U01–[U15](u15/index.html) menjadi acuan. [U16 · Integrasi desktop dan mobile](u16/index.html) disetujui untuk [rilis web Radr](https://radr.nxtdev.xyz/gameradr/dioblo/). Layanan beta dan OTA Android tetap pada versi sebelumnya. Rilis Android menunggu uji perangkat fisik dan validasi distribusi media.
+
+## Phase 2 · Acuan pengujian RC1 sebelum U16
 
 [Keputusan rilis dan bukti QA](PHASE2-RC.md) · [Aturan Uji Pusaka](UJI-PUSAKA.md) · [Inventaris hak media](PHASE2-ASSET-PROVENANCE.md)
 
@@ -28,7 +32,7 @@ Ambil satu ID, isi PIC dan ubah status di tabel. **Siap** bisa dimulai sekarang.
 
 Gunakan sistem yang sudah ada untuk hadiah, jurus, ruangan, encounter dan boss. Angka di bawah adalah sasaran awal playtest.
 
-**Build lokal · Uji Pusaka** — S1–S3 dan perluasan RC1 tersedia di [panduan playtest](UJI-PUSAKA.md). Target 10–15 menit masih perlu diuji pada pemain.
+**Versi web · Uji Pusaka** — S1–S3 dan perluasan RC1 tersedia di [panduan playtest](UJI-PUSAKA.md). Target 10–15 menit masih perlu diuji pada pemain.
 
 | ID | Tim / PIC | Status | Prasyarat | Hasil dan kriteria selesai |
 |---|---|---|---|---|

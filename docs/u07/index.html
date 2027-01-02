@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dioblo · U07</title>
+<style>
+*{box-sizing:border-box}
+body{background:#100f0e;color:#feeacc;margin:0 auto;padding:18px;font:16px system-ui;max-width:1550px}
+h1{font:28px Georgia;margin:0 0 14px}nav{display:flex;gap:10px;flex-wrap:wrap}
+select{background:#1e1b18;color:#f3debb;border:1px solid #8d7047;padding:10px;font:inherit}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;min-width:0}figcaption{padding:14px 0;font:bold 18px Georgia;color:#e0b778}
+img{display:block;max-width:100%;height:auto}p{font-size:14px;color:#c8bda8}
+@media(max-width:970px){main{grid-template-columns:1fr}}
+</style>
+<h1>Dioblo · Panel Kraton · U07</h1>
+<nav>
+<select aria-label="Layar" id="mode"><option value="desktop">Desktop 1280 × 720</option><option value="wide">Mobile 900 × 450</option><option value="mobile">Mobile 844 × 390</option><option value="compact">Mobile 667 × 320</option><option value="small">Mobile 568 × 320</option></select>
+<select aria-label="Skenario" id="scene"><option value="kitab">Kitab · ID</option><option value="kiai">Kiai · ID</option><option value="lumbung">Lumbung · ID</option><option value="kitab-en">Kitab · EN 140%</option><option value="kiai-en">Kiai · EN 140%</option><option value="lumbung-en">Lumbung · EN 140%</option></select>
+</nav>
+<main>
+<figure><figcaption>Sebelum</figcaption><a><img alt="Sebelum U07"></a></figure>
+<figure><figcaption>Sesudah</figcaption><a><img alt="Sesudah U07"></a></figure>
+</main>
+<p>Klik gambar untuk ukuran asli. Pemburu Lv 10, seed 303. ID memakai 4 poin, 401 koin dan barang di kedua kolom. EN 140% menguji poin habis, koin kurang dan penyimpanan kosong.</p>
+<script>
+function show(){
+ const base=document.querySelector('#mode').value+'-'+document.querySelector('#scene').value;
+ document.querySelectorAll('img').forEach((img,i)=>img.parentElement.href=img.src=base+(i?'-after.png':'-before.png'));
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=show);show();
+</script></html>

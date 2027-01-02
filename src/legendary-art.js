@@ -1,5 +1,6 @@
+import {blessingArt} from './reward-art.js';
 // DIOBLO — Loka Kadhaton · Custom Dark-Fantasy Blessing Emblems & Legendary Icon Art.
-// Pure procedural SVG/Canvas artwork rooted in Javanese bronze, gold leaf, and wayang motifs.
+// Use the painted atlases for card art. Keep procedural SVGs for other IDs.
 // Zero external dependencies; MIT-licensed original artwork.
 
 const EMBLEM_PALETTES = {
@@ -174,8 +175,20 @@ export function emblemDataUri(id) {
   return uri;
 }
 
-export function applyEmblem(node, id) {
+export function applyEmblem(node,id,cls) {
   if (!node) return;
+  const tile=blessingArt(cls,id);
+  node.setAttribute('aria-hidden','true');
+  if(tile){
+    const cols=tile.cols??tile.n,rows=tile.rows??tile.n;
+    node.classList.add('blessing-medal');
+    node.style.backgroundImage='url("'+tile.url+'")';
+    node.style.backgroundSize=cols*100+'% '+rows*100+'%';
+    node.style.backgroundPosition=tile.col*100/(cols-1)+'% '+tile.row*100/(rows-1)+'%';
+    node.style.backgroundRepeat='no-repeat';
+    return;
+  }
+  node.classList.remove('blessing-medal');
   node.style.backgroundImage = `url("${emblemDataUri(id)}")`;
   node.style.backgroundSize = 'contain';
   node.style.backgroundPosition = 'center';

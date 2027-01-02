@@ -271,32 +271,16 @@ html, body { touch-action:auto; }
 .game-panel:not(.primbon) h2 { font:normal clamp(22px,3vw,34px) Georgia,serif;letter-spacing:.04em;color:#ffe1a5 }
 .game-panel:not(.primbon) button {border-radius:2px;background:linear-gradient(125deg,#372a1edb,#161919);border-color:#8f7448;font:normal 16px Georgia,serif}
 .game-panel:not(.primbon) button:is(:hover,:focus-visible) {background:#4b3923;color:#ffedc9;border-color:#f5ce81}
-.game-panel[data-mode=upgrade] {width:min(850px,95vw);text-align:center}
-.game-panel[data-mode=upgrade] h2 small{padding-left:1em;font:600 .56em Georgia,serif;color:#cea762;vertical-align:middle}
-.inheritance {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.5vw,20px);margin:20px auto 0}
-.game-interface .inheritance button {
-  --aura:#c18a35;display:flex;flex-direction:column;align-items:center;gap:12px;padding:clamp(10px,2vw,25px);
-  background:radial-gradient(ellipse at 50% 10%,color-mix(in srgb,var(--aura) 35%,transparent),transparent 66%),linear-gradient(#151819cf,#090f12ed),url('./assets/painted/andesite.webp') center/330px;
-  box-shadow:inset 0 0 0 3px #100f0b,inset 0 0 0 4px #ad80404d;
+/* Shared bronze mount, with a dark backing for cut-out reward art. */
+.inheritance .blessing-medal {
+  display:block;position:relative;flex:none;aspect-ratio:1;border-radius:50%;background-color:#1b1410;
+  box-shadow:0 0 0 1px #251809,0 0 0 2px #bb8c4b,0 0 0 3px #38250e,0 4px 9px #000c;
 }
-.inheritance button:nth-child(2){--aura:#9d5e92}
-.inheritance button:nth-child(3){--aura:#40977c}
-.game-interface .inheritance button:is(:focus-visible,:hover){outline:1px solid #e8bc72;outline-offset:2px;box-shadow:inset 0 0 22px #c89c4e35}
-.inheritance canvas {width:min(110px,13vmin);height:auto;filter:drop-shadow(0 4px 10px #0009)}
-.inheritance strong {font:normal clamp(16px,2vw,22px) Georgia,serif;color:#ffe2ab}
-.inheritance span {font:14px/1.5 system-ui;color:#cfc9bb}
-.legacy-change{margin-top:auto;width:100%;padding-top:8px;border-top:1px solid #b4925759;font:600 15px Georgia,serif;color:#9deaca}
-.legacy-change small{display:block;font:14px Georgia,serif;color:#e2c596}
-@media(max-height:520px), (max-width:760px){
- .game-interface .game-panel[data-mode=upgrade]{padding:12px;max-height:97dvh}
- .game-panel[data-mode=upgrade] p{font-size:12px;margin:3px auto}
- .inheritance {margin-top:8px}
- .game-interface .inheritance button {gap:5px;padding:10px 7px}
- .inheritance canvas {width:clamp(32px,12vh,65px)}
- .inheritance span,.legacy-change small {font-size:12px;line-height:1.2}
- .legacy-change {padding-top:4px;font-size:13px}
+.inheritance .blessing-medal::after {
+  content:"";position:absolute;inset:-2px;border:1px solid #b88950;border-radius:50%;
+  border-top-color:#ffe2a7;border-bottom-color:#725234;
+  box-shadow:inset 0 0 0 2px #26160799,inset 0 0 0 3px #ffe1a444;
 }
-
 .game-interface [hidden]{display:none!important}
 
 .sound-mix {display:grid;grid-template-columns:8em minmax(50px,1fr) 4em;align-items:center;gap:8px;color:#ead6af}
@@ -462,16 +446,50 @@ html, body { touch-action:auto; }
   background:var(--skill-image) var(--icon-x) var(--icon-y)/var(--skill-size) no-repeat;
 }
 
-.touch-controls button.locked:disabled,.touch-controls button.empty {opacity:.78}
-.touch-controls button.locked::before {opacity:.21;filter:grayscale(1)}
-.touch-controls .locked::after {
-  content:'';position:absolute;left:calc(50% - 4px);top:27%;width:6px;height:7px;
-  border:1.6px solid #e4d6b3;border-radius:5px 5px 1px 1px;box-shadow:0 4px 0 #d8c8a5;pointer-events:none;
+/* U04 · Match the recessed bronze desktop rail. The backing cannot
+   receive touches or change the controls' original grid tracks. */
+.touch-controls:has(.painted-skill:not([hidden]))::before {
+  content:"";position:absolute;pointer-events:none;
+  left:-3px;right:-3px;top:-3px;height:calc(var(--key) + 8px);
+  background:linear-gradient(#d0a567,#634128 22%,#8e6b42 73%,#d4aa6b);
+  clip-path:polygon(0 25%,5% 0,95% 0,100% 25%,100% 75%,95% 100%,5% 100%,0 75%);
 }
-.touch-controls button.low-spirit:disabled{opacity:1;border-color:#5581a3}
-.touch-controls .low-spirit::before{opacity:.34}
-.touch-controls .low-spirit.painted-skill .control-caption{
-  bottom:50%;transform:translate(-50%,50%);color:#bde4ff;background:#071b2ce8;border-color:#5581a3;font-size:13px;
+.touch-controls:has(.painted-skill:not([hidden]))::after {
+  content:"";position:absolute;pointer-events:none;
+  left:-1px;right:-1px;top:-1px;height:calc(var(--key) + 4px);
+  background:linear-gradient(#292622bd,#100f10e8),url('./assets/ui/kraton-bronze.webp') center/180px;
+  clip-path:polygon(0 25%,5% 0,95% 0,100% 25%,100% 75%,95% 100%,5% 100%,0 75%);
+}
+.touch-controls .painted-skill {z-index:1}
+/* U05 · Slot identifiers stay small. Requirements and timed states
+   share a bevel below the emblem, with the pointer target unchanged. */
+.touch-controls button[data-state] .control-caption {
+  position:absolute;z-index:2;left:50%;bottom:1px;transform:translateX(-50%);
+  border:1px solid #987044;border-radius:2px;background:#110f10;color:#edc787;
+  box-shadow:inset 0 1px #e4c48c38,0 1px 2px #000;
+  padding:1px 2px;font:650 clamp(10px,1.6vmin,12px)/1.12 system-ui;
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.touch-controls button[data-state=ready] .control-caption {
+  bottom:-1px;min-width:16px;color:#ffe3ad;
+}
+.touch-controls button[data-state=ready]::after {
+  content:"";position:absolute;bottom:14px;left:calc(50% - 2px);
+  width:4px;height:4px;transform:rotate(45deg);background:#8bddb6;box-shadow:0 0 0 1px #0d1615;
+}
+.touch-controls button.empty {opacity:.78}
+.touch-controls button.locked:disabled {opacity:1}
+.touch-controls button[data-state=spirit] .control-caption.compact {transform:translateX(-50%) scaleX(.82)}
+.touch-controls button.locked::before {opacity:.26;filter:grayscale(.75)}
+.touch-controls .locked::after {
+  content:"";position:absolute;left:calc(50% - 5px);top:16%;width:7px;height:8px;
+  border:1.5px solid #edc787;border-radius:5px 5px 1px 1px;box-shadow:0 4px 0 #cfa76a;
+  background:linear-gradient(transparent 50%,#cfa76a 50%);pointer-events:none;
+}
+.touch-controls button.low-spirit:disabled{opacity:1;border-color:#619fc2}
+.touch-controls .low-spirit::before{opacity:.54}
+.touch-controls button[data-state=spirit] .control-caption {
+  color:#99deff;background:#091c2b;border-color:#528ab1;letter-spacing:-.35px;
 }
 .touch-controls button.recovering {opacity:1}
 .touch-controls button.recovering::before,.touch-controls button.recovering .control-emblem {opacity:.38}
@@ -481,9 +499,7 @@ html, body { touch-action:auto; }
   -webkit-mask:radial-gradient(closest-side,transparent 83%,#000 87%);
   mask:radial-gradient(closest-side,transparent 83%,#000 87%);
 }
-.touch-controls button.recovering.painted-skill .control-caption {
-  bottom:50%;transform:translate(-50%,50%);color:white;border:none;background:transparent;font-size:15px;
-}
+.touch-controls button[data-state=cooldown] .control-caption {color:#ffedce}
 .touch-controls button:not(:disabled):active {filter:brightness(1.18);box-shadow:0 0 0 2px #f8ce87,0 0 8px #f0c79880}
 @media(max-height:490px),(max-width:760px){
   .game-interface {--hud-top:max(4px,env(safe-area-inset-top));--hud-left:max(5px,env(safe-area-inset-left))}
@@ -513,34 +529,76 @@ html, body { touch-action:auto; }
 /* The bag keeps its latch and two compartments in reach while loot scrolls.
    Only the item labels and actions change when the worn compartment opens. */
 .game-interface .game-panel[data-mode=inventory] {
-  --pack-rim:#90734c;
-  display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:0;
-  width:min(810px,94vw);max-height:min(86dvh,750px);
-  padding:clamp(13px,2vw,25px);overflow:hidden;
-  border:3px ridge #876c43;
-  background:linear-gradient(110deg,#14110cd9,#121313ee 48%,#0b0c0cde),
-    url('./assets/ui/kraton-bronze.webp') center/285px;
-  box-shadow:inset 0 0 0 1px #302418,inset 0 0 0 3px #836d474a,
-    0 5px 28px #000c,0 0 0 100vmax #050504aa;
+  --pack-rim:#9a784c;
+  --pack-metal:url('./assets/ui/kraton-bronze.webp');
+  display:grid;grid-template: auto minmax(0,1fr) / minmax(0,1fr);gap:10px;
+  width:min(940px,95vw);height:min(90dvh,750px);max-height:100dvh;
+  padding:16px 19px;overflow:hidden;border:3px ridge #b18a56;
+  background:linear-gradient(116deg,#191813cf,#101317eb 48%,#100e0dde),var(--pack-metal) center/230px;
+  box-shadow:inset 0 0 0 3px #100e0b,inset 0 0 0 4px #916d4299,
+    inset 0 0 26px #000,0 5px 28px #000c,0 0 0 100vmax #050504cc;
 }
 .pack-header {display:flex;align-items:center;gap:14px;min-width:0;padding:0 0 8px}
 .game-panel .pack-header h2 {margin:0 auto 0 0;letter-spacing:0;line-height:1.13}
 .pack-gold {color:#efc978;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pack-header button {flex:0 0 auto}
-.pack-views {display:flex;gap:5px;align-items:flex-end;border-bottom:1px solid var(--pack-rim);padding:0 2px}
-.game-panel .pack-views button {
-  min-width:94px;min-height:44px;padding:7px 13px;margin:0 0 -1px;
-  background:#151412a6;border-color:transparent;color:#d9c8ab;border-bottom-color:var(--pack-rim);
-  font-variant-numeric:tabular-nums;
+/* U08 · One fixed row for all three inventory views. */
+.game-panel[data-mode=inventory] .pack-header {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;
+  gap:0 18px;padding:0 3px 10px;position:relative;
 }
-.game-panel .pack-views button[aria-pressed=true] {
-  background:linear-gradient(#5b4329aa,#2c241bec);color:#fff0cf;
-  border-color:var(--pack-rim);box-shadow:inset 0 -3px #d1a15e;
+.game-panel[data-mode=inventory] .pack-header::after {
+  content:'';position:absolute;inset:auto 0 0;height:2px;
+  background:linear-gradient(90deg,transparent,#947146 12%,#efcf89 50%,#947146 88%,transparent);
 }
+.game-panel[data-mode=inventory] .pack-header h2 {
+  grid-area:1/1;align-self:end;position:relative;padding-left:54px;
+  font:bold clamp(18px,2.6vw,25px)/1.12 Georgia,serif;letter-spacing:0;
+}
+.game-panel[data-mode=inventory] .pack-header h2::before {
+  position:absolute;left:0;top:0;width:46px;height:46px;filter:drop-shadow(0 2px 2px #000);
+}
+.game-panel[data-mode=inventory] .pack-gold {
+  grid-area:2/1;padding-left:55px;font:600 13px/1.35 system-ui;color:#e4bd77;
+}
+.pack-views {grid-area:1/2/3/3;display:flex;gap:6px;align-self:center}
+.game-panel[data-mode=inventory] .pack-header>button {grid-area:1/3/3/4;align-self:center;width:clamp(66px,10vw,94px);padding-inline:6px}
+.game-panel[data-mode=inventory] :is(.pack-header,.item-actions) button {
+  --tint:#49321e9e;--deep:#120e0be8;
+  position:relative;padding:7px 18px;border:1px solid #aa8451;border-radius:1px;
+  background:linear-gradient(var(--tint),var(--deep)),var(--pack-metal) center/170px;
+  box-shadow:inset 0 0 0 2px #100d0b,inset 0 0 0 3px #c8a46a42,inset 0 4px 5px #ffc56f25,0 2px 4px #0009;
+  color:#f9e7c9;font:bold 16px/1.1 Georgia,serif;text-shadow:0 1px 2px #000;
+}
+.game-panel[data-mode=inventory] .pack-views button {
+  min-width:100px;--tint:#1e201fbc;--deep:#0b0e11e8;color:#e0ccad;
+}
+.game-panel[data-mode=inventory] .pack-views button[aria-pressed=true] {
+  --tint:#895326bc;--deep:#412414e8;color:#fff0ce;border-color:#f0cc87;
+}
+.game-panel[data-mode=inventory] .pack-views button[aria-pressed=true]::after {
+  content:'';position:absolute;bottom:-4px;left:calc(50% - 4px);width:6px;height:6px;
+  background:#9bd9bd;border:1px solid #ecca81;transform:rotate(45deg);box-shadow:inset 0 0 0 1px #3b2e1c;
+}
+.pack-scroll {min-height:0;min-width:0;position:relative;padding-right:15px}
+.pack-track {position:absolute;right:4px;top:0;bottom:0;width:4px;background:#08090a;box-shadow:0 0 0 1px #6b5136;pointer-events:none}
+.pack-track i {display:block;background:linear-gradient(90deg,#906336,#f3ce87,#bb9156)}
+.pack-track::before,.pack-track::after {
+  content:'';position:absolute;left:-3px;z-index:1;width:10px;height:10px;background:#d4aa6b;
+  clip-path:polygon(0 25%,50% 60%,100% 25%,100% 60%,50% 100%,0 60%);opacity:0;
+}
+.pack-track::before {top:0;transform:rotate(180deg)}
+.pack-track::after {bottom:0}
+.pack-track.more::after,.pack-track.above::before {opacity:1}
+.pack-scroll>.inventory-list {height:100%;box-sizing:border-box;align-content:start;touch-action:pan-y}
+@media(pointer:coarse){.pack-scroll>.inventory-list {scrollbar-width:none}}
+/* Leave the native mouse scrollbar available for dragging. Overlay
+   browsers get the same persistent marker as touch devices. */
+.pack-scroll.has-gutter .pack-track {display:none}
 .game-panel[data-mode=inventory] .inventory-list {
   grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-height:0;
   overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
-  scrollbar-color:#866940 #141111;margin:0;padding:10px 3px 4px;
+  scrollbar-color:#d5aa65 #141111;margin:0;padding:3px 5px 6px 3px;
 }
 .game-panel[data-mode=inventory] .item-row {
   --rarity:#a69b86;
@@ -576,9 +634,13 @@ html, body { touch-action:auto; }
   .game-interface .game-panel[data-mode=inventory] {
     max-height:calc(100dvh - 12px);width:min(780px,calc(100vw - 16px));padding:8px 12px;
   }
-  .pack-header {padding:0 1px 3px;gap:8px}
-  .game-panel .pack-header h2 {font-size:23px}
-  .game-panel .pack-views button {padding:4px 11px}
+  .game-interface .game-panel[data-mode=inventory] {height:calc(100dvh - 12px);gap:5px}
+  .game-panel[data-mode=inventory] .pack-header {gap:0 9px;padding:0 1px 7px}
+  .game-panel[data-mode=inventory] .pack-header h2 {font-size:20px;padding-left:45px}
+  .game-panel[data-mode=inventory] .pack-header h2::before {width:38px;height:38px}
+  .game-panel[data-mode=inventory] .pack-gold {padding-left:45px;font-size:12px}
+  .game-panel[data-mode=inventory] :is(.pack-header,.item-actions) button {padding:5px 11px;font-size:14px}
+  .game-panel[data-mode=inventory] .pack-views button {min-width:80px}
   .game-panel[data-mode=inventory] .item-row {padding:9px 9px 7px}
   .game-panel .item-row h3 {font-size:17px}
 }
@@ -644,45 +706,113 @@ html, body { touch-action:auto; }
 }
 /* Keep a pointer gesture outside a modal away from the game canvas. */
 .game-interface.has-dialog {pointer-events:auto}
-.game-panel[data-mode=inventory] .inventory-list.has-spells {display:block}
-.spell-slots {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 0 8px}
-.game-panel .spell-slots button {
-  min-width:0;display:grid;justify-items:center;align-content:start;gap:3px;padding:5px 3px;
-  position:relative;background:linear-gradient(#2b241bd4,#151615);font:13px/1.25 Georgia,serif;
+/* U09 · Raised bronze lip, inset face, and a separate tactile status stamp.
+   Keep the artwork's sprite coordinates untouched, including at small sizes. */
+.game-panel .jurus-medal {
+  position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:50%;
+  box-shadow:0 0 0 1px #1b130b,0 0 0 2px #c29b62,0 0 0 3px #50351f,0 3px 6px 2px #030201bd;
 }
-.game-panel .spell-slots button[aria-pressed=true] {
-  box-shadow:inset 0 -3px #e4c080;background:linear-gradient(#694b2c,#2e251b);border-color:#bd9f6e;
+.game-panel .jurus-medal::after {
+  content:'';position:absolute;inset:-2px;border-radius:50%;pointer-events:none;
+  border:1px solid #a47b45;border-top-color:#ffe2a7;border-bottom-color:#78552e;
+  box-shadow:inset 0 0 0 2px #271907a8,inset 0 0 0 3px #ffe1a44a;
+}
+.game-panel .jurus-medal[data-state=locked]::after {background:#080b105f;border-color:#988369}
+.jurus-medal .jurus-mark {
+  position:absolute;right:-5%;bottom:-6%;z-index:2;display:grid;place-items:center;
+  width:clamp(15px,2.5vmin,20px);aspect-ratio:1;pointer-events:none;
+  border:1px solid #e1bd85;border-radius:50%;background:#130f0b;box-shadow:0 1px 2px 1px #000;
+}
+.jurus-mark::before {content:'';width:68%;height:68%;background:#ffeabb}
+.jurus-medal[data-state=known] .jurus-mark {background:#174033}
+.jurus-medal[data-state=known] .jurus-mark::before {
+  background:#c3ffe1;clip-path:polygon(0 50%,17% 33%,40% 56%,83% 7%,100% 24%,41% 93%);
+}
+.jurus-medal[data-state=ready] .jurus-mark {background:#f4d398}
+.jurus-medal[data-state=ready] .jurus-mark::before {
+  background:#26170c;clip-path:polygon(37% 0,63% 0,63% 37%,100% 37%,100% 63%,63% 63%,63% 100%,37% 100%,37% 63%,0 63%,0 37%,37% 37%);
+}
+.jurus-medal[data-state=locked] .jurus-mark::before {width:57%;height:42%;border-radius:1px;margin-top:22%;background:#e6d6bf}
+.jurus-medal[data-state=locked] .jurus-mark::after {
+  content:'';position:absolute;top:12%;width:25%;height:30%;
+  border:2px solid #e6d6bf;border-bottom:0;border-radius:10px 10px 0 0;
+}
+.game-panel button[aria-pressed=true] .jurus-medal::before {
+  content:'';position:absolute;inset:50% -11px auto;height:12px;transform:translateY(-50%);
+  background:#ffe4a2;clip-path:polygon(0 0,7px 50%,0 100%,0 0,100% 0,100% 100%,calc(100% - 7px) 50%,100% 0);
+}
+.game-panel[data-mode=inventory] .inventory-list.has-spells {display:block;padding:5px}
+.spell-hero {
+  display:flex;align-items:center;gap:16px;padding:9px 17px;margin-bottom:15px;
+  color:#f6d599;font:600 20px/1.25 Georgia,serif;
+  border-block:1px solid #917143ad;
+  background:linear-gradient(90deg,#77502b54,#1316189c 52%,#19373057);
+}
+.spell-portrait {
+  flex:none;width:clamp(56px,10dvh,86px);aspect-ratio:1;border-radius:50%;
+  background-size:200% auto;border:2px ridge #c0975f;
+  box-shadow:0 0 0 2px #17120e,0 0 0 3px #81633b;
+}
+.spell-hero strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spell-hero span:last-child {margin-left:auto;white-space:nowrap;color:#b0e5c9;font:600 15px system-ui}
+.spell-pips {display:inline-flex;gap:7px;margin-left:14px;vertical-align:middle}
+.spell-pips i {width:6px;height:6px;border:1px solid #b18d56;transform:rotate(45deg);background:#0d0e10}
+.spell-pips .filled {background:#a7e4bf;border-color:#e4c68e}
+.spell-slots {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.game-panel[data-mode=inventory] .spell-slots button {
+  min-width:0;display:grid;justify-items:center;align-content:start;gap:13px;padding:17px 3px 10px;
+  position:relative;background:linear-gradient(#272119a8,#0e0e10ec),var(--pack-metal) center/180px;
+  border-color:#796041;box-shadow:inset 0 0 0 2px #0c0d0efe,inset 0 0 0 3px #735b384f;
+  font:bold 15px/1.2 Georgia,serif;touch-action:pan-y;
+}
+.game-panel[data-mode=inventory] .spell-slots button[aria-pressed=true] {
+  background:linear-gradient(#664521ad,#21190fde),var(--pack-metal) center/180px;
+  border-color:#ebc883;box-shadow:inset 0 0 0 2px #19120e,inset 0 -4px #d3aa60;
 }
 .spell-binding {
-  position:absolute;top:3px;right:4px;padding:0 4px;color:#f5e9cd;background:#171510e8;
-  border:1px solid #af8c4f8f;border-radius:2px;font:11px/1.4 system-ui,sans-serif;
+  position:absolute;top:5px;right:5px;min-width:15px;padding:1px 3px;color:#ffe8be;background:#100e0cef;
+  border:1px solid #ac8854;border-radius:2px;font:600 11px/1.25 system-ui,sans-serif;
 }
+.pack-spell-icon {width:clamp(54px,10vmin,80px);background:var(--skill-image) var(--icon-x) var(--icon-y)/var(--skill-size) no-repeat}
 .pack-spell {
-  min-width:0;display:grid;align-content:start;grid-template-columns:64px minmax(0,1fr);column-gap:13px;
-  border:1px solid #816b499c;padding:12px;color:#e7d8bb;
-  background:linear-gradient(130deg,#242116dc,#111413e8),url('./assets/ui/kraton-bronze.webp') center/190px;
+  min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 24px;
+  border:1px solid #9d7d50;padding:22px;color:#e7d8bb;
+  background:linear-gradient(120deg,#3e30209e,#101114ea 55%),var(--pack-metal) center/240px;
+  box-shadow:inset 0 0 0 3px #0e0d0b,inset 0 0 0 4px #886a394f;
 }
-.pack-spell-icon {
-  display:block;align-self:center;width:40px;height:40px;border-radius:50%;
-  background:var(--skill-image) var(--icon-x) var(--icon-y)/var(--skill-size) no-repeat;
-  box-shadow:0 2px 5px #050403;
-}
-.pack-spell>.pack-spell-icon {width:64px;height:64px;grid-row:1/4}
-.spell-rank {color:#d4b681;font:600 12px/1.4 system-ui,sans-serif}
-.pack-spell h3 {align-self:center}
-.game-panel .pack-spell .spell-desc {grid-column:2;margin:9px 0 6px;font:14px/1.45 system-ui,sans-serif}
+.pack-spell>.pack-spell-icon {width:clamp(76px,13vmin,100px);grid-row:1/5;align-self:center}
+.spell-rank {color:#f2cd8e;font:600 14px/1.35 system-ui,sans-serif}
+.pack-spell:has([data-state=known]) .spell-rank {color:#a9e3c3}
+.game-panel .pack-spell h3 {font:bold 24px/1.15 Georgia,serif;color:#ffebc6}
+.game-panel .pack-spell .spell-desc {grid-column:2;margin:2px 0 5px;font:16px/1.4 system-ui,sans-serif}
 .game-panel .pack-spell .spell-terms {
-  grid-column:2;display:flex;gap:10px;margin:0;padding-top:5px;border-top:1px solid #9c7c453e;
-  color:#dbcaac;font:12px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  grid-column:2;display:flex;flex-wrap:wrap;gap:3px 15px;margin:0;padding-top:7px;border-top:1px solid #aa895f80;
+  color:#f6d28b;font:600 14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;
 }
-@media(max-height:460px) and (orientation:landscape) {
-  .spell-slot-name {display:none}
-  .spell-slots {gap:4px;margin-bottom:5px}
-  .game-panel .spell-slots button {padding:3px 0}
-  .spell-slots .pack-spell-icon {width:36px;height:36px}
-  .pack-spell {padding:8px;grid-template-columns:52px minmax(0,1fr);column-gap:9px}
-  .pack-spell>.pack-spell-icon {width:52px;height:52px}
-  .game-panel .pack-spell .spell-desc {font-size:13px;margin-top:6px}
+.spell-terms span:first-child {color:#a8dafa}
+.has-spells .pack-sets {margin-top:10px}
+.has-spells .pack-sets button {touch-action:pan-y}
+@media(max-height:530px),(max-width:760px) {
+  .spell-hero {font-size:15px;gap:10px;padding:5px 9px;margin-bottom:8px}
+  .spell-portrait {width:35px}
+  .spell-hero span:last-child {font-size:13px}
+  .spell-slots {gap:5px;margin-bottom:8px}
+  .game-panel[data-mode=inventory] .spell-slots button {padding:9px 2px 7px;gap:9px;font-size:13px}
+  .spell-slots .pack-spell-icon {width:clamp(36px,11dvh,50px)}
+  .spell-binding {top:3px;right:3px;min-width:12px;padding:1px 2px;font-size:10px}
+  .pack-spell {padding:11px 13px;column-gap:17px;row-gap:2px}
+  .pack-spell>.pack-spell-icon {width:58px}
+  .game-panel .pack-spell h3 {font-size:18px}
+  .game-panel .pack-spell .spell-desc {font-size:13px;margin:2px 0}
+  .game-panel .pack-spell .spell-terms {font-size:12px;padding-top:4px}
+  .spell-rank {font-size:12px}
+}
+@media(max-height:350px),(max-width:700px) {
+  .spell-hero {font-size:13px;padding:3px 6px;margin-bottom:6px}
+  .spell-hero span:last-child {font-size:12px}
+  .spell-portrait,.spell-slot-name {display:none}
+  .game-panel[data-mode=inventory] .spell-slots button {padding:9px 0 10px}
+  .spell-slots .pack-spell-icon {width:36px}
 }
 
 .online-lobby {
@@ -817,32 +947,35 @@ html, body { touch-action:auto; }
   background:linear-gradient(#150f07,#87623a,#23170c);
 }
 .tree-link:nth-child(2):before {left:-8%}
-.tree-link.known:before {background:var(--aura);height:1px;box-shadow:0 0 6px var(--aura)}
+.tree-link.known:before {background:#ba975d;height:2px}
 .game-panel[data-mode=tree] .tree-node {
-  z-index:1;border-radius:50%;padding:0;position:relative;width:var(--tier);height:var(--tier);
-  font:normal clamp(18px,3vmin,26px) Georgia,serif;color:#c3af92;border:1px solid #755a3b;
-  background:radial-gradient(ellipse,#0b0e0d99,#1b141054),url('./assets/ui/kraton-bronze.webp') 0 0/165px,#15120f;
-  text-shadow:0 1px 3px #030100;
-  box-shadow:inset 0 0 0 3px #0c0d0b,inset 0 0 0 4px #6d593d,0 2px 4px #000;
+  z-index:1;display:grid;place-items:center;position:relative;
+  width:var(--tier);height:var(--tier);border-radius:3px;border:0;padding:0;
+  background:transparent;color:#ffe6ae;font:bold clamp(17px,3vmin,26px)/1 Georgia,serif;
+  text-shadow:0 2px 2px #000;
 }
-.game-panel[data-mode=tree] .tree-node[data-state=ready] {
-  color:#ffecbb;border-color:#ffcd6d;box-shadow:inset 0 0 0 3px #251808,inset 0 0 0 4px #e7b675,0 0 10px #ffba523d;
+.game-panel[data-mode=tree] .tree-tier {
+  width:calc(var(--tier) - 7px);
+  background:radial-gradient(#38271998,#0c0a08ee),url('./assets/ui/kraton-bronze.webp') center/145px;
 }
-.game-panel[data-mode=tree] .tree-node[data-state=known] {
-  color:#fff9d5;border-color:var(--aura);
-  background:radial-gradient(#140d0b,transparent 110%),url('./assets/ui/kraton-bronze.webp') 0 0/165px,var(--aura);
-  background-blend-mode:normal,luminosity,normal;
-  box-shadow:inset 0 0 0 3px #110a08,inset 0 0 0 4px #ffe6ba,0 0 9px var(--aura);
+.game-panel[data-mode=tree] .tree-tier[data-state=known] {
+  color:#fff4cd;background:linear-gradient(#1b4436ab,#0e2119de),url('./assets/ui/kraton-bronze.webp') center/160px;
 }
-.tree-link:last-child .tree-node {border-style:double;border-width:3px}
-.tree-node:after,.tree-node:before {
-  content:'';position:absolute;height:6px;width:6px;left:50%;transform:translate(-50%,-50%) rotate(45deg);
-  background:#514533;border:1px solid #ac8553;top:0;
+.game-panel[data-mode=tree] .tree-tier[data-state=locked] {color:#f7ead6}
+.game-panel[data-mode=tree] .tree-node[aria-pressed=true] .tree-tier {
+  box-shadow:0 0 0 3px #ffe4a2,0 0 0 5px #24180c,0 0 0 6px #d6aa63;
 }
-.tree-node:after {top:100%}
-.tree-node:not([data-state=locked]):before,.tree-node:not([data-state=locked]):after {background:#ffe7a0}
-.game-panel[data-mode=tree] .tree-node[aria-pressed=true] {outline:1px solid var(--aura);outline-offset:5px;color:var(--aura)}
-.game-panel[data-mode=tree] .tree-node:focus-visible {outline:2px solid #fff1c2;outline-offset:4px}
+.game-panel[data-mode=tree] .tree-node[aria-pressed=true] .tree-tier::before {inset-inline:-13px}
+.game-panel[data-mode=tree] .tree-node:hover .tree-tier {filter:brightness(1.16)}
+.game-interface .game-panel[data-mode=tree] .tree-node:focus-visible,
+.game-interface .game-panel[data-mode=inventory] .spell-slots button:focus-visible {
+  outline:2px dashed #fff4d4;outline-offset:2px;
+}
+.game-panel[data-mode=tree] .tree-close {
+  border:1px solid #bb9057;color:#ffe8bd;font-weight:bold;
+  background:linear-gradient(#49321e9e,#120e0be8),url('./assets/ui/kraton-bronze.webp') center/170px;
+  box-shadow:inset 0 0 0 2px #100d0b,inset 0 0 0 3px #c8a46a42;
+}
 .tree-detail {
   display:flex;position:relative;isolation:isolate;overflow:hidden;flex-direction:column;justify-content:flex-end;
   padding:16px;border:1px solid #967549;box-shadow:inset 0 0 0 2px #0c0907;background:#080a0b;
@@ -911,7 +1044,7 @@ html, body { touch-action:auto; }
 }
 
 /* Wardrobe and comparison cards scroll independently on short screens. */
-.armory {display:grid;grid-template-columns:46% minmax(0,1fr);min-height:0;gap:10px;height:min(58dvh,485px);margin-top:8px}
+.armory {display:grid;grid-template-columns:46% minmax(0,1fr);min-height:0;gap:10px;min-width:0;margin:0}
 .game-panel[data-mode=inventory] .armory .inventory-list {grid-template-columns:minmax(0,1fr);align-content:start;padding-top:0}
 .hero-mirror {display:flex;flex-direction:column;min-width:0;overflow:auto;overscroll-behavior:contain;padding:9px;border:1px solid #8e7348;background:linear-gradient(#0e1014e6,#211910bd,#090909f5),url('./assets/ui/kraton-bronze.webp') center/230px}
 .hero-mirror>strong,.slot-heading {color:#f3d69c;text-align:center;font:600 16px/1.3 Georgia,serif;overflow-wrap:anywhere}
@@ -927,7 +1060,7 @@ html, body { touch-action:auto; }
 .worn-stats div {display:flex;justify-content:space-between;gap:3px;color:#dcc8ad}
 .worn-stats b {color:#ffdf9d}
 @media(max-height:480px),(max-width:660px) {
-  .armory {height:auto;gap:5px}
+  .armory {gap:5px}
   .hero-mirror {padding:4px}
   .hero-stage {min-height:185px;margin:2px 0;grid-template-columns:26% 48% 26%}
   .gear-rail {gap:2px}
@@ -937,14 +1070,6 @@ html, body { touch-action:auto; }
   .worn-stats {font-size:11px}
 }
 @media(max-height:420px) and (orientation:landscape) {
-  .game-panel[data-mode=inventory]:has(.armory) {grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) auto}
-  .game-panel:has(.armory) .pack-header {grid-area:1/2}
-  .game-panel:has(.armory) .pack-header h2,.game-panel:has(.armory) .pack-gold {display:none}
-  .game-panel:has(.armory) .pack-views {grid-area:1/1}
-  .armory {grid-area:2/1/3/3;margin-top:1px}
-  .armory .hero-stage {min-height:182px;margin:0}
-  .armory .hero-mirror {padding:1px 4px}
-  .game-panel[data-mode=inventory]:has(.armory) {padding-block:4px}
   .worn-stats {padding-top:3px;gap:1px 8px}
 }
 .game-panel .hero-stage .hero-turn {
@@ -957,7 +1082,7 @@ html, body { touch-action:auto; }
 .game-panel .hero-stage .hero-turn:focus-visible {outline:1px solid #d0ad78}
 
 /* Relic Trial — Handcrafted weathered bronze, carved andesite & gold leaf */
-.game-panel[data-mode=trial]{
+.game-panel[data-mode=upgrade],.game-panel[data-mode=trial]{
   width:min(880px,96vw);max-height:96dvh;text-align:center;padding:clamp(12px,2.8vh,30px);overflow:auto;
   border-radius:2px;border:2px solid #9d7a42;
   background:radial-gradient(ellipse at 50% 0%,#b8732d26,transparent 56%),linear-gradient(155deg,#181410f7,#0b0d0ef9),url('./assets/painted/andesite.webp') center/420px;
@@ -969,24 +1094,6 @@ html, body { touch-action:auto; }
 .trial-kicker,.trial-gifts{color:#e6bc70;font:600 clamp(11px,1.5vw,14px) Georgia,serif}
 .trial-kicker{letter-spacing:.18em;text-transform:uppercase;margin-bottom:4px;padding-bottom:6px;border-bottom:1px solid #9e7b4152}
 .trial-gifts{padding-top:10px;margin-top:12px;border-top:1px solid #9e7b4152}
-.trial-cards{grid-template-columns:repeat(auto-fit,minmax(27%,1fr));gap:clamp(8px,1.4vw,14px);margin-top:14px}
-.trial-cards button{
-  border-radius:2px;border:1px solid #7f6239;
-  background:linear-gradient(165deg,#251d16f2,#12100ef5),url('./assets/ui/kraton-bronze.webp') center/200px;
-  box-shadow:inset 0 0 0 2px #0f0d0b,inset 0 1px 0 #d4ab6240,0 8px 20px #0009;
-  transition:transform .12s ease,border-color .14s ease,box-shadow .14s ease;
-}
-.trial-cards button[data-rarity=biru]{border-color:#6895c4}
-.trial-cards button[data-rarity=kuning]{border-color:#c89c48}
-.trial-cards button[data-rarity=merah]{border-color:#c8523c;box-shadow:inset 0 0 0 2px #140b09,inset 0 0 16px #a8321942,0 8px 20px #0009}
-.trial-cards button:hover,.trial-cards button:focus-visible{
-  transform:translateY(-2px);border-color:#f5ce7c;
-  box-shadow:inset 0 0 0 2px #1a120a,inset 0 0 18px #c8803240,0 10px 24px #000c;
-}
-.trial-cards i{display:block;width:clamp(42px,12vh,84px);aspect-ratio:1;margin:0 auto 4px;filter:drop-shadow(0 4px 6px #000c)}
-.trial-cards strong{color:#f9e2b0;font:600 clamp(14px,1.6vw,17px)/1.2 Georgia,serif}
-.trial-cards b{margin-top:auto;color:#b8e6cf;font:600 13px Georgia,serif;letter-spacing:.03em}
-.trial-cards button:disabled{opacity:.5;transform:none}
 .trial-actions{display:flex;justify-content:center;gap:10px;margin-top:14px;flex-wrap:wrap}
 .trial-actions button{border-radius:2px;border-color:#8f6d3b}
 .trial-actions button:first-child{background:linear-gradient(#7d3b1d,#3b150b);border-color:#e2ad63}
@@ -994,9 +1101,6 @@ html, body { touch-action:auto; }
  .game-panel[data-mode=trial]{padding:8px 12px}
  .game-panel[data-mode=trial] h2{font-size:20px;margin:0}
  .game-panel[data-mode=trial] p,.trial-gifts{font-size:12px;margin:4px 0;padding-top:3px}
- .trial-cards{margin-top:6px;gap:6px}
- .trial-cards i{width:38px}
- .trial-cards b{font-size:11px}
 }
 .trial-tip{color:#ecc882;font:clamp(11px,1.5vw,13px) Georgia,serif;margin-top:6px}
 
@@ -1004,6 +1108,381 @@ html, body { touch-action:auto; }
  .game-panel[data-mode=trial]{padding:6px 10px}
  .game-panel[data-mode=trial] .trial-kicker{padding-bottom:2px;margin-bottom:2px}
  .game-panel[data-mode=trial] .trial-tip,.game-panel[data-mode=trial] .trial-gifts{margin-top:3px}
- .game-panel[data-mode=trial] .trial-cards button{min-height:0;padding:5px;gap:3px}
- .game-panel[data-mode=trial] .trial-cards i{width:30px;margin-bottom:0}
+}
+
+/* U06 · The same interaction button serves loot outside Kraton. */
+.game-interface .recover-loot.hub-action {
+  bottom:max(6px,env(safe-area-inset-bottom));min-height:44px;min-width:112px;
+  padding:6px 18px;gap:12px;border:0;border-radius:0;
+  clip-path:polygon(0 9px,9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px));
+  background:
+    linear-gradient(135deg,#deb679 8px,transparent 8px) top left/12px 12px no-repeat,
+    linear-gradient(225deg,#deb679 8px,transparent 8px) top right/12px 12px no-repeat,
+    linear-gradient(45deg,#997045 8px,transparent 8px) bottom left/12px 12px no-repeat,
+    linear-gradient(315deg,#997045 8px,transparent 8px) bottom right/12px 12px no-repeat,
+    linear-gradient(#191816bb,#0a1016ef) center/calc(100% - 5px) calc(100% - 5px) no-repeat,
+    url('./assets/ui/kraton-bronze.webp') center/calc(100% - 5px) calc(100% - 5px) no-repeat,
+    linear-gradient(155deg,#81532c,#f2cf8a 28%,#67482f 60%,#d2ae74);
+  font:bold clamp(15px,3.2vmin,19px) Georgia,serif;color:#ffe5af;
+}
+.game-interface .hub-action::before,.game-interface .hub-action::after {
+  content:'';width:7px;height:7px;transform:rotate(45deg);border:1px solid #d9b977;
+  background:#93b7a7;box-shadow:inset 0 0 0 2px #211b19;
+}
+.game-interface .hub-action:active {filter:brightness(1.25)}
+
+/* U08 · Engraved item settings and separate handling for discard. */
+.game-panel[data-mode=inventory] .item-row {
+  padding:14px;display:flex;flex-direction:column;
+  background:linear-gradient(120deg,#28241dde,#111315f0 65%),var(--pack-metal) center/195px;
+  box-shadow:inset 0 0 0 2px #0d0c0c,inset 0 0 0 3px #97764942,0 3px 5px #0008;
+}
+.game-panel[data-mode=inventory] .item-row .reward-icon {
+  position:absolute;left:14px;top:13px;width:46px;height:46px;float:none;margin:0;
+  background-color:#0d0d0d;border:1px solid var(--rarity);border-radius:50%;
+  box-shadow:inset 0 0 0 2px #110e0a,0 0 0 2px #53391e,0 2px 6px #000;
+}
+.game-panel[data-mode=inventory] .item-row:has(.reward-icon) :is(.gear-meta,h3){margin-left:59px}
+.game-panel[data-mode=inventory] .item-row h3 {font-weight:bold;min-height:29px}
+.game-panel[data-mode=inventory] .item-row .gear-meta {font-size:12px}
+.game-panel[data-mode=inventory] .gear-compare {color:#e4cc9f}
+.game-panel[data-mode=inventory] .item-actions {
+  display:flex;align-items:end;gap:10px;margin-top:auto;padding:10px 1px 0;flex-wrap:wrap;
+}
+.game-panel[data-mode=inventory] .item-actions button {margin:0;touch-action:pan-y;min-width:94px}
+.game-panel[data-mode=inventory] .item-actions button[data-focus-key^='equip-'] {
+  --tint:#365b4dda;--deep:#0d2925ed;color:#d0ffe6;border-color:#91bea3;
+}
+.game-panel[data-mode=inventory] .item-actions button[data-focus-key^='drop-'] {
+  margin-left:auto;--tint:#3c1f18b5;--deep:#1a100feb;color:#ffb69a;border-color:#a96348;
+}
+.game-panel[data-mode=inventory] .item-actions button[data-focus-key^='drop-']::before {
+  content:'↓';margin-right:7px;color:#ffae86;
+}
+.game-panel[data-mode=inventory] .item-actions button:disabled {opacity:1;color:#cec1ad;--tint:#221f1ddd}
+.game-panel[data-mode=inventory] :is(.pack-header,.item-actions,.gear-rail) button:enabled:hover {filter:brightness(1.22)}
+.game-panel[data-mode=inventory] button:focus-visible {outline:2px solid #ffd996;outline-offset:-4px}
+.game-panel[data-mode=inventory] .hero-mirror {
+  background:radial-gradient(ellipse at 50% 53%,#6844245c,transparent 61%),linear-gradient(#101216b8,#100f0eee),var(--pack-metal) center/230px;
+  box-shadow:inset 0 0 0 2px #0b0a09,inset 0 0 0 3px #91714377;
+}
+.game-panel[data-mode=inventory] .hero-stage {min-height:228px;grid-template-rows:minmax(0,1fr)}
+.game-panel[data-mode=inventory] .gear-rail button {
+  background:linear-gradient(#382d20ba,#100e0ef0),var(--pack-metal) center/145px;
+  box-shadow:inset 0 0 0 2px #09090b,inset 0 0 0 3px #87653c77;
+  border:1px solid #95754c;touch-action:pan-y;color:#f7deb2;
+}
+.game-panel[data-mode=inventory] .gear-rail button[aria-pressed=true] {
+  border-color:#ffda91;box-shadow:inset 0 0 0 2px #0f1512,inset 0 0 16px #ac6e27,0 0 5px #c58841;
+}
+.game-panel[data-mode=inventory] .gear-rail small {font-weight:bold}
+.game-panel[data-mode=inventory] .slot-heading {padding:4px 0;border-bottom:1px solid #97724488}
+.game-panel[data-mode=inventory] .pack-empty {align-self:center;text-align:center}
+@media(max-height:480px),(max-width:700px) {
+  .game-panel[data-mode=inventory] .hero-stage {min-height:182px;margin:0}
+  .game-panel[data-mode=inventory] .hero-mirror {padding:3px 5px}
+  .game-panel[data-mode=inventory] .item-row {padding:10px}
+  .game-panel[data-mode=inventory] .item-row .reward-icon {width:38px;height:38px;left:11px;top:11px}
+  .game-panel[data-mode=inventory] .item-row:has(.reward-icon) :is(.gear-meta,h3){margin-left:48px}
+  .game-panel[data-mode=inventory] .item-row h3 {min-height:22px}
+  .game-panel[data-mode=inventory] .item-actions {padding-top:7px;gap:6px}
+  .game-panel[data-mode=inventory] .item-actions button {min-width:74px}
+  .game-panel[data-mode=inventory] .gear-compare,.game-panel[data-mode=inventory] .gear-restriction {padding-top:5px;margin:5px 0}
+}
+@media(max-width:700px) {
+  .game-panel[data-mode=inventory] .pack-header {gap:0 6px}
+  .game-panel[data-mode=inventory] .pack-header h2 {font-size:16px;padding-left:34px}
+  .game-panel[data-mode=inventory] .pack-header h2::before {width:30px;height:30px;top:2px}
+  .game-panel[data-mode=inventory] .pack-gold {padding-left:34px}
+  .game-panel[data-mode=inventory] :is(.pack-header,.item-actions) button {padding:5px 8px;font-size:13px}
+  .game-panel[data-mode=inventory] .pack-views button {min-width:58px}
+  .game-panel[data-mode=inventory] .pack-views {gap:4px}
+}
+@media(max-width:510px) {
+  .game-panel[data-mode=inventory] .pack-header {grid-template-columns:1fr auto;row-gap:3px}
+  .game-panel[data-mode=inventory] .pack-views {grid-area:3/1/4/3}
+  .game-panel[data-mode=inventory] .pack-header>button {grid-area:1/2/3/3}
+}
+
+/* An etched kayon behind the rotating hero, with a kawung rosette. */
+.game-panel[data-mode=inventory] .hero-stage {position:relative;isolation:isolate}
+.game-panel[data-mode=inventory] .hero-stage::before {
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 340' fill='none' stroke='%23d2a762' stroke-width='.9'%3E%3Cg opacity='.47'%3E%3Cpath d='M120 6 Q110 40 80 63 Q25 106 28 212 L47 233 V265 L120 308 L193 265 V233 L212 212 Q215 106 160 63 Q130 40 120 6Z'/%3E%3Cpath d='M120 20 Q107 49 83 68 Q32 111 34 209 L53 231 V261 L120 300 L187 261 V231 L206 209 Q208 111 157 68 Q133 49 120 20Z'/%3E%3Cpath d='M120 32l6 10-6 10-6-10Z M120 279l6 8-6 8-6-8Z' fill='%23966c34'/%3E%3Ccircle cx='120' cy='158' r='77' stroke-dasharray='1 5' stroke-width='3'/%3E%3Ccircle cx='120' cy='158' r='72'/%3E%3Ccircle cx='120' cy='158' r='66'/%3E%3Cpath d='M120 158Q65 154 75 113Q116 103 120 158Q124 103 165 113Q175 154 120 158Q175 162 165 203Q124 213 120 158Q116 213 75 203Q65 162 120 158Z'/%3E%3C/g%3E%3C/svg%3E");
+}
+.game-panel[data-mode=inventory] .hero-turn span {
+  font:bold 21px Georgia,serif;color:#f5ce87;
+  background:#15120ee6;border:1px solid #947349;border-radius:50%;text-align:center;width:28px;height:28px;
+}
+@media(min-height:481px) and (min-width:701px){
+  .game-panel[data-mode=inventory] .gear-rail {gap:10px}
+  .game-panel[data-mode=inventory] .gear-rail button {padding:6px 2px;min-height:61px}
+  .game-panel[data-mode=inventory] .gear-rail small {font-size:13px}
+  .game-panel[data-mode=inventory] .gear-rail .reward-icon {width:39px;height:39px}
+  .game-panel[data-mode=inventory] .worn-stats {font-size:15px;gap:7px 14px}
+}
+@media(max-height:345px) and (orientation:landscape){
+  .game-interface .game-panel[data-mode=inventory] {height:calc(100dvh - 6px);max-height:calc(100dvh - 6px);padding-block:5px}
+  .game-panel[data-mode=inventory] .hero-mirror {padding-block:2px}
+  .game-panel[data-mode=inventory] .gear-rail button {height:44px;min-height:44px;padding:1px}
+  .game-panel[data-mode=inventory] .gear-rail small {font-size:10px;line-height:1}
+  .game-panel[data-mode=inventory] .worn-stats {line-height:1.1;gap:1px 6px}
+  .game-panel[data-mode=inventory] .item-actions button {padding-inline:6px}
+}
+
+/* U11 · Shared Warisan and Uji Pusaka choices. Keep pause and results separate. */
+.game-interface .game-panel:has(>.inheritance) {
+  padding:clamp(14px,3vh,26px);width:min(940px,96vw);
+  background:radial-gradient(ellipse at top,#78502440,transparent 60%),linear-gradient(#161616dc,#080909eb),url('./assets/ui/kraton-bronze.webp') center/360px;
+}
+.game-interface .game-panel:has(>.inheritance) .trial-kicker {
+  display:flex;align-items:center;justify-content:center;gap:12px;border:0;padding:0;margin:0 0 5px;
+}
+.game-interface .game-panel:has(>.inheritance) .trial-kicker::before,
+.game-interface .game-panel:has(>.inheritance) .trial-kicker::after {
+  content:'';width:17%;height:1px;background:linear-gradient(90deg,transparent,#bc8e4d);
+}
+.game-interface .game-panel:has(>.inheritance) .trial-kicker::after {transform:scaleX(-1)}
+.game-interface .game-panel:has(>.inheritance) h2 {margin:0;font:bold clamp(20px,4.3vh,32px)/1.14 Georgia,serif;letter-spacing:.01em;color:#ffe2aa}
+.game-interface .game-panel:has(>.inheritance) p {font:15px/1.25 system-ui;color:#ddcfb9;margin:5px 0 0}
+.inheritance {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px;margin:18px auto 0}
+.game-interface .inheritance button.reward-card {
+  --rim:#cda05a;--aura:#a76c2f;
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:11px;min-width:0;
+  padding:22px 16px 15px;border:1px solid var(--rim);border-radius:2px;text-shadow:0 2px 3px black;
+  background:radial-gradient(ellipse at top,color-mix(in srgb,var(--aura) 46%,transparent),transparent 65%),
+    linear-gradient(#191614bc,#0c0e0fee 78%),url('./assets/painted/andesite.webp') center/280px;
+  box-shadow:inset 0 0 0 3px #100c09,inset 0 0 0 4px #c2985559,inset 0 0 22px #000b,0 5px 10px #0008;
+}
+.game-interface .inheritance [data-rarity=biru].reward-card {--rim:#8aaeb9;--aura:#315871}
+.game-interface .inheritance [data-rarity=merah].reward-card {--rim:#e79965;--aura:#9f311d}
+.reward-card::before,.reward-card::after {
+  content:'';pointer-events:none;position:absolute;top:9px;left:8px;width:clamp(18px,4vh,34px);aspect-ratio:1;
+  background:url('./assets/ui/kayon-crest.webp') center/300% 100% no-repeat;
+}
+.reward-card::after {left:auto;right:8px;transform:scaleX(-1)}
+.game-interface .inheritance button.reward-card:enabled:is(:hover,:focus-visible) {
+  outline:2px solid #ffce79;outline-offset:1px;border-color:#ffe4a6;
+  box-shadow:inset 0 0 0 3px #1d1008,inset 0 0 0 4px #daa061,inset 0 0 34px #e6993d55;
+}
+.reward-card i {width:clamp(50px,11vh,94px);display:block;aspect-ratio:1;margin:2px auto 4px}
+.reward-card strong {font:bold clamp(17px,1.7vw,22px)/1.12 Georgia,serif;color:#ffe1a5;text-wrap:balance}
+.reward-effect {font:15px/1.35 system-ui;color:#e7dfcf;text-wrap:pretty}
+.reward-foot {
+  box-sizing:border-box;width:100%;margin-top:auto;padding:12px 0 1px;color:#a8e5cb;font:bold 15px/1.18 Georgia,serif;
+  background:linear-gradient(90deg,transparent,#956d36,#ffe3a3,#956d36,transparent) center top/100% 1px no-repeat;
+}
+.legacy-change small {display:block;color:#e0bf88;font:14px Georgia,serif;margin-bottom:3px}
+.legacy-change span {color:#dad0bc}
+.trial-goal {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;column-gap:1.5em;margin-top:14px;color:#edddbe;font:15px/1.3 Georgia,serif}
+.trial-goal strong {color:#efc477}
+.trial-goal~.trial-tip {color:#c6beb1}
+@media(max-height:600px),(max-width:800px){
+ .game-interface .game-panel:has(>.inheritance){padding:12px 14px}
+ .game-interface .game-panel:has(>.inheritance) .trial-kicker{font-size:11px;margin:0 0 2px}
+ .game-interface .game-panel:has(>.inheritance) h2{font-size:21px}
+ .game-interface .game-panel:has(>.inheritance) p{font-size:12px;margin:2px 0 0;padding:0}
+ .inheritance{gap:8px;margin-top:9px}
+ .game-interface .inheritance button.reward-card{gap:6px;padding:10px 8px 9px}
+ .reward-card i{width:clamp(38px,12vh,60px);margin:1px auto 3px}
+ .reward-card strong{font-size:16px}
+ .reward-effect{font-size:13px;line-height:1.2}
+ .reward-foot{font-size:13px;padding-top:6px}
+ .legacy-change small{font-size:12px;margin:0}
+ .trial-goal{font-size:13px;margin-top:7px}
+}
+@media(max-height:370px),(max-width:680px){
+ .game-interface .game-panel:has(>.inheritance){padding:9px 10px;max-height:98dvh}
+ .game-interface .game-panel:has(>.inheritance) .trial-kicker{font-size:10px;letter-spacing:.1em}
+ .game-interface .game-panel:has(>.inheritance) h2{font-size:19px}
+ .inheritance{gap:6px;margin-top:6px}
+ .game-interface .inheritance button.reward-card{gap:4px;padding:7px 6px}
+ .reward-card i{width:33px}
+ .reward-card strong{font-size:14px}
+ .reward-effect,.reward-foot,.trial-goal{font-size:12px;line-height:1.16}
+ .trial-goal{column-gap:1em;margin-top:6px}
+ .game-interface .game-panel:has(>.inheritance) .trial-gifts{margin:3px 0 0;padding-top:2px}
+}
+
+/* U12 · Brass fittings on native settings and archive controls. */
+.game-panel:is([data-mode=settings],.primbon) {
+  --cast-metal:linear-gradient(#53392080,#120d0cc7),url('./assets/ui/kraton-bronze.webp') center/190px;
+  --inlay:inset 0 0 0 2px #130e0c,inset 0 0 0 3px #ba874d55,inset 0 1px #ffda8c;
+}
+.game-panel[data-mode=settings] .pack-header,.primbon-masthead {
+  background:linear-gradient(90deg,transparent,#87643b 18%,#ebc585,#87643b 82%,transparent) bottom/100% 1px no-repeat;
+  border-bottom:0;
+}
+.game-panel[data-mode=settings] .pack-header h2,.primbon-masthead h2 {
+  color:#ffe2a7;text-shadow:0 2px 4px #000;
+}
+.game-panel[data-mode=settings] .pack-header button,.primbon .primbon-close,
+.primbon .primbon-pages button,.primbon .turn-study {
+  color:#ffe2ad;border:1px solid #aa804a;background:var(--cast-metal);
+  box-shadow:var(--inlay);text-shadow:0 2px 3px #000;
+}
+.game-panel[data-mode=settings] .pack-header button,.primbon .primbon-close {
+  background:linear-gradient(#783a2180,#341008ae),var(--cast-metal);font-weight:bold;
+}
+.primbon .primbon-pages button {
+  min-width:44px;font-size:0;display:flex;justify-content:center;align-items:center;
+}
+.primbon-pages button::before {
+  content:'';width:18px;height:18px;
+  background:linear-gradient(#ffecb4,#ca944a);
+  clip-path:polygon(0 50%,75% 0,53% 40%,100% 40%,100% 60%,53% 60%,75% 100%);
+}
+.primbon-pages button:last-child::before {transform:rotate(180deg)}
+.game-panel.primbon select,.settings-body .language-select select {
+  appearance:none;min-height:44px;padding:5px 27px 5px 10px;
+  font:15px Georgia,serif;color:#ffe4af;border:1px solid #9a723c;border-radius:1px;
+  background:linear-gradient(45deg,transparent 50%,#edc982 51%) right 14px center/6px 6px no-repeat,
+    linear-gradient(-45deg,transparent 50%,#edc982 51%) right 8px center/6px 6px no-repeat,
+    linear-gradient(105deg,#100f0fee,#241b13d9),url('./assets/ui/kraton-bronze.webp') center/175px;
+  box-shadow:var(--inlay);cursor:pointer;color-scheme:dark;
+}
+.game-panel.primbon option,.settings-body option {background:#191410;color:#f7dfb4}
+.game-panel.primbon option:disabled {color:#ac9d84}
+.primbon .bestiary-animation {background:linear-gradient(#14110ecf,#070708d9),url('./assets/ui/kraton-bronze.webp') center/220px}
+.primbon .bestiary-animation [data-pose][aria-pressed=true],.primbon .bestiary-list [aria-pressed=true] {
+  background:linear-gradient(90deg,#81552180,#34221677),var(--cast-metal);
+  box-shadow:inset 0 -2px #ecbc72,inset 0 1px #bc8646;color:#ffe3a3;
+}
+.primbon .bestiary-list [aria-pressed=true] {box-shadow:inset 3px 0 #e9b969}
+.primbon-region {color:#e4c18a}
+.primbon .primbon-lore {border-block:1px solid #a9804955}
+.settings-body fieldset {
+  background:linear-gradient(#120e0bd1,#090909e8),url('./assets/painted/andesite.webp') center/300px;
+  border:1px solid #967040;box-shadow:inset 0 0 0 3px #100d0c,inset 0 0 0 4px #78563055;
+}
+.settings-body legend {font-weight:bold;color:#ffdc9a;padding-inline:8px}
+.settings-body legend::before {content:'';display:inline-block;width:8px;height:8px;margin:0 9px 2px 0;transform:rotate(45deg);background:linear-gradient(135deg,#ffeaad,#99622b);box-shadow:0 0 0 1px #352516}
+.settings-body :is(.sound-mix,.language-select) {font:15px/1.2 Georgia,serif;color:#f3e1c2}
+.settings-body .sound-mix output {font:bold 14px/1 Georgia,serif;color:#ffd68a}
+.settings-body .sound-mix input {
+  appearance:none;box-sizing:border-box;cursor:pointer;height:44px;background:transparent;
+  --rail:linear-gradient(to right,#a86b30,#f4c575 var(--volume),#100e0c var(--volume));
+  --knob:radial-gradient(circle at 40% 35%,#fff6c5,#f4bf64 22%,#935224 48%,#28160c 54%,#ffe5a8 61%,#835129 73%);
+}
+.sound-mix input::-webkit-slider-runnable-track {height:8px;border:1px solid #a77b44;background:var(--rail);box-shadow:0 0 0 2px #090706,inset 0 2px 2px #0007}
+.sound-mix input::-moz-range-track {height:6px;border:1px solid #a77b44;background:var(--rail);box-shadow:0 0 0 2px #090706,inset 0 2px 2px #0007}
+.sound-mix input::-webkit-slider-thumb {appearance:none;width:20px;height:20px;margin-top:-7px;transform:rotate(45deg);background:var(--knob);border:1px solid #e5b365;border-radius:4px;box-shadow:2px 2px 4px #000}
+.sound-mix input::-moz-range-thumb {width:18px;height:18px;transform:rotate(45deg);background:var(--knob);border:1px solid #e5b365;border-radius:4px;box-shadow:2px 2px 4px #000}
+.game-panel[data-mode=settings] .settings-toggle {
+  background:var(--cast-metal);box-shadow:var(--inlay);font:15px/1.16 Georgia,serif;color:#f4e1bd;
+}
+.settings-toggle b {font:normal 13px Georgia,serif;color:#d3bc9a}
+.settings-toggle b::before {content:'';display:inline-block;width:8px;height:8px;transform:rotate(45deg);margin:0 6px 1px 0;border:1px solid #b39364;background:#130f0c}
+.game-panel[data-mode=settings] .settings-toggle[aria-pressed=true] {background:linear-gradient(100deg,#143b32d9,#0d211aab),var(--cast-metal);border-color:#8eba9f}
+.settings-toggle[aria-pressed=true] b::before {background:#94e6bf;box-shadow:0 0 7px #59dfaa}
+.game-panel:is(.primbon,[data-mode=settings]) :is(button,select):enabled:hover {border-color:#efc37f;color:#fff0c1}
+.game-panel:is(.primbon,[data-mode=settings]) :is(button,input,select,summary,.primbon-story):focus-visible {
+  outline:2px solid #ffe1a0;outline-offset:-2px;
+}
+.pack-scroll:has(> :first-child[hidden]) {display:none}
+.pack-scroll>:is(.settings-body,.bestiary-list,.primbon-story,.boss-moves) {
+  height:100%;box-sizing:border-box;touch-action:pan-y;
+}
+/* Reserve the rail even when hidden so measuring overflow never resizes the observed list. */
+.game-panel:is(.primbon,[data-mode=settings]) .pack-scroll {padding-right:12px}
+@media(pointer:coarse){
+ .pack-scroll>:is(.settings-body,.bestiary-list,.primbon-story,.boss-moves){scrollbar-width:none}
+}
+@media(max-width:965px),(max-height:565px){
+ .bestiary-layout aside .pack-scroll {display:none}
+ .primbon-masthead {background:none}
+ .game-panel.primbon select,.settings-body .language-select select {font-size:14px;padding-inline:7px 21px}
+}
+@media(max-width:710px) and (orientation:landscape){
+ .game-panel.primbon select,.settings-body .language-select select {font-size:13px;padding-inline:5px 18px;background-position:right 10px center,right 4px center,center,center}
+ .settings-body :is(.sound-mix,.language-select),.game-panel[data-mode=settings] .settings-toggle {font-size:14px}
+ .settings-toggle b {font-size:12px}
+ .bestiary-layout aside {grid-template-columns:minmax(0,.97fr) minmax(0,1.03fr);gap:4px}
+ .primbon-book {column-gap:5px}
+}
+@media(forced-colors:active){
+ .game-panel.primbon select,.settings-body .language-select select,.settings-body .sound-mix input {appearance:auto}
+ .primbon .primbon-pages button {font-size:18px}
+ .primbon-pages button::before {display:none}
+}
+
+/* U15 · Uji Pusaka */
+.game-interface .game-panel[data-mode=trial]:has(>.trial-result){
+  padding:clamp(12px,2.7vh,24px);
+  background:linear-gradient(#18130ee8,#070b0cee),url('./assets/painted/andesite.webp') center/420px;
+}
+.trial-result{
+  --accent:#efce96;--aura:#86542555;--mark:url('./assets/ui/kayon-crest.webp');
+  display:grid;grid-template-columns:26% minmax(0,1fr);gap:2.5%;
+  font:normal 16px Georgia,serif;
+}
+.trial-result[data-outcome=win]{--accent:#ffdc88;--aura:#346d506b;--mark:url('data:image/svg+xml,%3Csvg xmlns=%22http%3A//www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22 fill=%22%23ffdb86%22%3E%0A %3Cpath d=%22M32 0l4 14-4 5-4-5zm-17 5 10 8-1 6-5-3zm34 0-10 8 1 6 5-3zM7 18l12 9 6-6 7 10 7-10 6 6 12-9-10 21H17zm11 24h28l-3 4H21z%22/%3E%0A %3Cpath d=%22M32 62l-5-7 5-7 5 7zM26 54C11 54 3 42 2 31l10 10-1-6 8 12-1-5zm12 0c15 0 23-12 24-23L52 41l1-6-8 12 1-5z%22/%3E%0A %3Cpath fill=%22%23663719%22 d=%22M32 32l3 4-3 4-3-4z%22/%3E%0A%3C/svg%3E')}
+.trial-result[data-outcome=death]{--accent:#ff9b80;--aura:#9b271967;--mark:url('data:image/svg+xml,%3Csvg xmlns=%22http%3A//www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22 fill=%22%23ff9878%22%3E%0A %3Cpath d=%22M34 3 60 0l-3 22-10 8-3-10-9 2 4-8zM13 35l16-17-2 10 12-2 2 8-13 12z%22/%3E%0A %3Cpath d=%22M3 24l9 2 26 26 2 9-9-4-10-11-9 9 1 5-10 2-1-10 5 1 9-9L5 33z%22/%3E%0A %3Cpath d=%22M18 14 9 6l12 2 4 7zm32 24 12-6-6 12-7 2z%22/%3E%0A%3C/svg%3E')}
+.trial-hero{
+  position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;
+  justify-content:flex-end;padding:0 4px 14px;border:1px solid #af844a;background:#100e0c;
+  color:#ffebbc;text-shadow:0 2px 4px black;overflow-wrap:anywhere;
+}
+.trial-hero img{position:absolute;top:24%;transform:translateY(-24%);width:200%;max-width:none;z-index:-2}
+.trial-result[data-outcome=death] img{filter:sepia(.45) saturate(.55)}
+.trial-hero::after{
+  position:absolute;content:'';inset:0;z-index:-1;box-shadow:inset 0 0 22px #000b;
+  background:linear-gradient(transparent 45%,var(--aura) 60%,#090808f5 90%);
+  border:1px solid #e9be754d;margin:4px;
+}
+.trial-hero strong{font:normal clamp(20px,3vw,32px) Georgia,serif}
+.trial-hero span{color:#e7bd7e}
+.trial-summary{
+  background:radial-gradient(ellipse at 50% 14%,var(--aura),transparent 68%);
+  display:flex;flex-direction:column;justify-content:center;gap:clamp(7px,1.7vh,16px);
+  padding:12px 0;text-shadow:0 2px 4px #000;
+}
+.game-panel[data-mode=trial] .trial-result .trial-kicker{margin:0;padding-bottom:8px}
+.game-panel[data-mode=trial] .trial-result h2{
+  margin:0;color:var(--accent);font:normal clamp(32px,6vh,52px)/1 Georgia,serif;
+  display:flex;align-items:center;justify-content:center;gap:.28em;
+}
+.trial-result h2::before{content:'';width:1.08em;height:1.08em;background:var(--mark) center/contain no-repeat}
+.trial-result[data-outcome=ended] h2::before{background-size:300% 100%}
+.trial-reason{font-size:1.25em;color:#fff1d6}
+.trial-stats{
+  display:flex;border-block:1px solid #a77e4399;background:#07070577;
+  padding:10px 0;color:#e1be88;font-size:.95em;
+}
+.trial-stats>div{flex:1}
+.trial-stats>div+div{border-left:1px solid #b9884659}
+.trial-stats strong{display:block;font-size:1.6em;color:#fff0ce}
+.trial-result .trial-loot{
+  margin:0;padding:0 4px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;list-style:none;text-align:left;
+}
+.trial-loot li{display:flex;align-items:center;gap:.65em;line-height:1.07}
+.trial-loot i{flex:none;width:2.4em;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 1px #21170c,0 0 0 2px #c19452}
+.trial-bonds{color:#efc781}
+.game-panel .trial-result+.trial-actions{display:grid;grid-template-columns:repeat(3,1fr)}
+.game-panel .trial-result+.trial-actions button{min-height:44px;padding:3px;font-size:18px}
+.game-panel .trial-result+.trial-actions button:first-child{
+  background:linear-gradient(#953e17bf,#381307de),url('./assets/ui/kraton-bronze.webp') center/cover;
+  border-color:#ebba6b;color:#fff3d5;
+}
+.game-panel .trial-result+.trial-actions button:is(:hover,:focus-visible){outline:2px solid #ffd789;outline-offset:2px;filter:brightness(1.2)}
+@media(max-height:540px),(max-width:720px){
+  .trial-result{grid-template-columns:min(24%,40vh) minmax(0,1fr);font-size:14px}
+  .trial-summary{gap:6px;padding:4px 0}
+  .game-panel[data-mode=trial] .trial-result .trial-kicker{font-size:11px;padding-bottom:4px}
+  .game-panel[data-mode=trial] .trial-result h2{font-size:30px}
+  .trial-stats{padding:5px 0}
+  .trial-stats strong{font-size:1.35em}
+  .trial-loot i{width:2em}
+  .trial-result .trial-loot{gap:7px}
+  .game-panel .trial-result+.trial-actions{margin-top:10px}
+  .game-panel .trial-result+.trial-actions button{font-size:16px}
+}
+@media(max-height:360px){
+  .trial-summary{gap:4px;padding:0}
+  .trial-result{font-size:13px}
+  .trial-hero{padding-bottom:9px}
+  .game-panel[data-mode=trial] .trial-result h2{font-size:26px}
+  .trial-stats{padding:3px 0}
+  .trial-loot i{width:1.8em}
 }

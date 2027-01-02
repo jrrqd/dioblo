@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dioblo · Pemburu · E06</title>
+<style>
+*{box-sizing:border-box}
+body{color:#e8dcc7;background:#0d1112;margin:auto;max-width:1260px;padding:18px;font:15px system-ui}
+header,nav,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #594730;padding:0 0 14px}
+h1{font:normal 28px Georgia;margin:0}small,#status{color:#efc989;font-weight:600;letter-spacing:1px}
+nav{margin:12px 0}button,select{font:inherit;color:inherit;background:#24211c;border:1px solid #776144;min-height:43px;padding:8px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#5a4125}button:focus-visible,select:focus-visible{outline:2px solid #ffd994}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+section{border:1px solid #715636;background:#181c1d;overflow:hidden}
+h2{font:20px Georgia;text-align:center;margin:0;background:linear-gradient(#2c261e,#1a1714);padding:8px}
+.pair{display:flex}.cell{width:50%;overflow:hidden;text-align:center;border-right:1px solid #93836333}
+.cell:last-child{border:0;color:#f5cf86}
+canvas{display:block;width:100%}
+p{font:14px/1.55 system-ui;color:#c1b9a8}
+label{display:block;padding:6px}
+@media(max-width:740px){main{grid-template-columns:1fr}body{padding:9px}h1{font-size:22px}}
+</style>
+<header><h1>Dioblo · Pemburu</h1><small>E05 &nbsp; / &nbsp; E06</small><span id="status"></span></header>
+<nav>
+<select id="dir" aria-label="Arah"></select><select id="move" aria-label="Gerakan"></select>
+<button id="play">Putar</button><button id="prev" aria-label="Sebelumnya">◀</button><button id="next" aria-label="Berikutnya">▶</button>
+<button id="zoom" aria-pressed="true">Perbesar</button><button id="grid" aria-pressed="false">8 arah</button>
+<select id="kit" aria-label="Perlengkapan"></select>
+</nav>
+<main></main>
+<p>Pratinjau gerak diperlambat. Gunakan ◀ dan ▶ untuk memeriksa satu frame. Garis tipis menandai permukaan tanah. Matikan Perbesar untuk melihat ujung senjata. Dalam mode 8 arah, pilih arah untuk kembali ke satu pasangan.</p>
+<footer>Contoh
+<button data-frame="2,4,1">Dash samping</button>
+<button data-frame="1,2,2">Bidik diagonal</button>
+<button data-frame="4,3,2">Mantra dari belakang</button>
+<button data-frame="0,6,0">Gugur</button></footer>
+<p>Kedua versi memakai perlengkapan dan waktu animasi yang sama. Pilih set di menu untuk membandingkan senjata, pakaian dan aksesori lain.</p>
+<script>
+const atlas=/*DATA*/null;
+const $=id=>document.getElementById(id),dir=$('dir'),move=$('move'),main=document.querySelector('main');
+const dirs=['↓ Depan','↘ Depan kanan','→ Kanan','↗ Belakang kanan','↑ Belakang','↖ Belakang kiri','← Kiri','↙ Depan kiri'];
+const moves=['Diam','Jalan','Serang','Mantra','Dash','Terkena hit','Gugur','Semua aksi'];
+const starts=[0,4,8,13,18,21,22,0],lengths=[4,4,5,5,3,1,2,24];
+dirs.forEach((n,i)=>dir.add(new Option(n,i)));moves.forEach((n,i)=>move.add(new Option(n,i)));
+let f=0,timer,version=0,cards=[],zoom=true,grid=false,kit=0;
+const kits=['Warisan Rimba','Rimba tanpa tameng','Sumpit · Jimat','Gada · Baju Kelam','Panah · Kalung Roh','Rimba · Jimat Roh'];
+kits.forEach((n,i)=>$('kit').add(new Option(n,i)));
+function pause(){clearInterval(timer);timer=null;$('play').textContent='Putar'}
+function draw(){
+ const i=starts[move.value]+f,j=starts.slice(0,7).findLastIndex(n=>i>=n);
+ $('status').textContent=kits[kit]+' · '+(grid?'8 arah':dirs[dir.value])+' · '+moves[j]+' · '+(i-starts[j]+1)+' / '+lengths[j];
+ for(const {imgs,views} of cards)views.forEach((c,k)=>{
+  const ctx=c.getContext('2d'),sz=zoom?200:320,ht=sz*.9,top=zoom?50:0;
+  ctx.fillStyle='#262a2c';ctx.fillRect(0,0,320,288);ctx.fillStyle='#4b4a47';ctx.fillRect(0,(204-top)*320/sz,320,1);
+
+  ctx.drawImage(imgs[k],i%6*320+(320-sz)/2,(Math.floor(i/6)+(kit%2?4:0))*288+top,sz,ht,0,0,320,288);
+  c.previousElementSibling.textContent=k?'E06 · Sesudah':'E05 · Sebelum';
+ });
+}
+async function show(d,m,n){
+ pause();dir.value=d;move.value=m;f=n;
+ const rev=++version;document.body.dataset.ready='no';cards=[];main.replaceChildren();
+ const pending=[];
+ for(const a of grid?[0,1,2,3,4,5,6,7]:[d])for(const h of [2,3]){
+  const el=document.createElement('section');
+  el.innerHTML='<h2>'+(h===2?'Pria':'Wanita')+' · '+dirs[a]+'</h2><div class="pair">'+('<div class="cell"><label></label><canvas width="320" height="288"></canvas></div>').repeat(2)+'</div>';
+  main.append(el);
+  const imgs=[0,1].map(v=>{const img=new Image();img.src=atlas?atlas[Math.floor(kit/2)*32+(h-2)*16+a*2+v]:'../../output/'+(v?'e06/after':'e06/before')+['','-alt','-bow'][Math.floor(kit/2)]+'/'+h+'-'+a+'.webp';return img});
+  pending.push(Promise.all(imgs.map(img=>img.decode())).then(()=>({imgs,views:[...el.querySelectorAll('canvas')]})));
+ }
+ const loaded=await Promise.all(pending);if(rev!==version)return;
+ cards=loaded;draw();document.body.dataset.ready='yes';
+}
+function step(n){const l=lengths[move.value];f=(f+n+l)%l;draw()}
+function toggle(id,v){$(id).setAttribute('aria-pressed',v);return v}
+$('play').onclick=()=>{if(timer)return pause();if(lengths[move.value]===1)return;timer=setInterval(()=>step(1),300);$('play').textContent='Jeda'};
+$('prev').onclick=()=>{pause();step(-1)};$('next').onclick=()=>{pause();step(1)};
+$('zoom').onclick=()=>{zoom=toggle('zoom',!zoom);draw()};
+$('kit').onchange=()=>{kit=+$('kit').value;show(+dir.value,+move.value,f)};
+$('grid').onclick=()=>{grid=toggle('grid',!grid);show(+dir.value,+move.value,f)};
+dir.onchange=()=>{grid=toggle('grid',false);show(+dir.value,+move.value,f)};
+move.onchange=()=>{pause();f=0;draw()};
+for(const b of document.querySelectorAll('[data-frame]'))b.onclick=()=>{grid=toggle('grid',false);show(...b.dataset.frame.split(',').map(Number));window.scrollTo(0,0)};
+document.addEventListener('keydown',e=>{if(e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();pause();step(e.key==='ArrowLeft'?-1:1)}});
+show(3,0,0);
+</script></html>

@@ -24,3 +24,19 @@ export function setSkillTile(element,id,index) {
   style.setProperty('--icon-x',tile.col*100/(tile.cols-1)+'%');
   style.setProperty('--icon-y',tile.row*100/(tile.rows-1)+'%');
 }
+
+// The skill book and the mastery paths use the same mount. State belongs
+// to the skill, while selection and input focus belong to the button.
+export function skillMedal(className,state,inscription=''){
+  const medal=document.createElement('span');
+  medal.className='jurus-medal '+className;
+  medal.setAttribute('aria-hidden','true');
+  medal.textContent=inscription;
+  if(state){
+    medal.dataset.state=state;
+    const mark=document.createElement('i');
+    mark.className='jurus-mark';
+    medal.append(mark);
+  }
+  return medal;
+}

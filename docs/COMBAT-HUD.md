@@ -4,7 +4,7 @@ The dungeon HUD uses aged bronze fittings around the life and spirit glass, an i
 
 Skill cooldowns uncover the illustrated icons clockwise. Pesilat’s four rhythm sockets have distinct empty and filled states. The final beat keeps a double rim and a text cue. Desktop players see their selected character appearance above the dash meter. Touch players retain the existing twin-gauge and action-control layout.
 
-A dim blue skill with a negative number shows the missing Spirit. A padlock indicates an unavailable skill. On mobile, online locks display the required level. When aiming with a controller or a second touch, follow the bronze chevrons beside the hero. See [Kraton trails](KRATON-TRAILS.md) for map routes and after-action reports.
+A jade diamond marks a ready skill. A gold arc and seconds show cooldown. A blue label shows how much more Spirit you need. A padlock shows the unlock condition. Solo uses the skill’s level requirement or Kitab. Online uses the server level. In Uji Pusaka, Trial 2 and Trial 3 refer to stages, while 5 KO and 10 KO count total enemies defeated during the run. When aiming with a controller or a second touch, follow the bronze chevrons beside the hero. See [Kraton trails](KRATON-TRAILS.md) for map routes and after-action reports.
 
 [Watch the four-class combat HUD in gameplay](https://github.com/jrrqd/dioblo/releases/download/dioblo-1.5-media/cinematic-heroes-hud.mp4).
 

@@ -1,0 +1,77 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E01 · Dioblo — Galeri perlengkapan</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0d1012;color:#f1e4c9;font:15px system-ui;margin:auto;max-width:1400px;padding:20px}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}h1{font:32px Georgia;margin:0}small,#status{color:#eab970;letter-spacing:1px}
+nav{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:16px auto}
+button,select{color:inherit;background:#201e1b;border:1px solid #816342;font:inherit;padding:9px;min-height:42px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#47311d;color:#ffdb96}
+:focus-visible{outline:2px solid #ffd185;outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+article{min-width:0;border:1px solid #665239;text-align:center;background:linear-gradient(100deg,#1a1e21,#292a29,#191d20)}
+article button{width:100%;background:#1d1a16;border:none;padding:5px;min-height:32px;font:18px Georgia}
+.pair{display:flex}.pair div{flex:1;min-width:0}
+canvas{display:block;width:100%;aspect-ratio:320/288}
+.pair div+div{border-left:1px solid #ffffff12}
+label{display:block;color:#dbc6a7;font-size:13px;padding:6px 0}
+p{color:#c3bbaa;line-height:1.5}#cases{margin-top:12px}
+main.single{grid-template-columns:1fr;max-width:1060px;margin:auto}
+@media(max-width:760px){main{grid-template-columns:1fr}body{padding:10px}h1{font-size:23px}}
+</style>
+<header><small>DIOBLO &nbsp; ◆ &nbsp; E01</small><h1>Audit perlengkapan</h1><span id="status"></span></header>
+<nav><select id="hero" aria-label="Karakter"><option value="-1">Semua hero</option></select>
+<select id="direction" aria-label="Arah"></select><select id="action" aria-label="Animasi"></select>
+<button id="play">Putar</button><button id="prev" aria-label="Frame sebelumnya">◀</button><button id="next" aria-label="Frame berikutnya">▶</button>
+<button id="flip" aria-pressed="false">Latar terang</button><button id="reset">Semua hero</button></nav>
+<main></main>
+<p>Kiri menampilkan sprite asli, termasuk senjata bawaan ilustrasi. Kanan menambahkan perlengkapan. Pilih nama untuk memperbesar. Gunakan ← dan → untuk memeriksa frame. Kecepatan diperlambat untuk inspeksi. Arah mengikuti layar.</p>
+<div id="cases">Sorotan &nbsp; </div>
+<p>Satria membawa Keris Gelap, Pemburu memakai Panah Rimba dan Dukun membawa Tongkat Roh. Ketiganya memakai tameng. Pesilat bertangan kosong. Semua memakai topi, baju, celana, kalung dan cincin. Angka frame mengikuti sampel audit.</p>
+<script>
+const $=id=>document.getElementById(id),hero=$('hero'),direction=$('direction'),action=$('action'),main=document.querySelector('main');
+const names=['Satria','Pemburu','Dukun','Pesilat'].flatMap(n=>[n+' · Pria',n+' · Wanita']);
+const dirs=['↓ Depan','↘ Depan kanan','→ Kanan','↗ Belakang kanan','↑ Belakang','↖ Belakang kiri','← Kiri','↙ Depan kiri'];
+const moves=['Diam','Jalan','Serang','Mantra','Dash','Terkena hit','Gugur','Semua aksi'];
+const start=[0,4,8,13,18,21,22,0],lengths=[4,4,5,5,3,1,2,24];
+for(const [el,arr] of [[hero,names],[direction,dirs],[action,moves]])arr.forEach((n,i)=>el.add(new Option(n,i)));
+const prefix='../../output/e01/';
+let f=0,timer,version=0,visible=[],light=false;
+function draw(){
+ const i=start[action.value]+f,j= start.slice(0,7).findLastIndex(n=>i>=n);
+ $('status').textContent=dirs[direction.value]+'  ·  '+moves[j]+'  ·  '+(i-start[j]+1)+' / '+lengths[j];
+ for(const {img,views} of visible)views.forEach((c,k)=>{
+   c.fillStyle=light?'#ada695':'#23272a';c.fillRect(0,0,320,288);
+   c.fillStyle=light?'#8a8275':'#414346';c.fillRect(0,204,320,1);
+   c.drawImage(img,i%6*320,(Math.floor(i/6)+4*k)*288,320,288,0,0,320,288);
+ });
+}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='Putar'}
+async function load(){
+ pause();const rev=++version;document.body.dataset.ready='no';visible=[];main.replaceChildren();
+ main.classList.toggle('single',hero.value!=='-1');
+ const pending=[];
+ names.forEach((name,h)=>{
+  if(+hero.value!==-1 && +hero.value!==h)return;
+  const card=document.createElement('article');
+  card.innerHTML='<button>'+name+'</button><div class="pair">'+['Sprite asli','Dengan perlengkapan'].map(label=>'<div><label>'+label+'</label><canvas width="320" height="288"></canvas></div>').join('')+'</div>';
+  card.firstChild.onclick=()=>{hero.value=hero.value==='-1'?h:-1;load()};
+  main.append(card);const img=new Image();img.src=prefix+h+'-'+direction.value+'.webp';
+  pending.push(img.decode().then(()=>({img,views:[...card.querySelectorAll('canvas')].map(e=>e.getContext('2d'))})));
+ });
+ const done=await Promise.all(pending);if(rev!==version)return;
+ visible=done;draw();document.body.dataset.ready='yes';
+}
+function step(n){const len=lengths[action.value];f=(f+n+len)%len;draw()}
+$('play').onclick=()=>{if(timer)return pause();if(lengths[action.value]===1)return;timer=setInterval(()=>step(1),300);$('play').textContent='Jeda'};
+$('prev').onclick=()=>{pause();step(-1)};$('next').onclick=()=>{pause();step(1)};
+$('flip').onclick=()=>{light=!light;$('flip').setAttribute('aria-pressed',light);draw()};
+$('reset').onclick=()=>{hero.value=-1;load()};
+document.addEventListener('keydown',e=>{if(e.target.tagName!=='SELECT'&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();pause();step(e.key==='ArrowLeft'?-1:1)}});
+direction.onchange=hero.onchange=load;action.onchange=()=>{pause();f=0;draw()};
+function show(h,d,a,k){hero.value=h;direction.value=d;action.value=a;f=k-1;return load()}
+for(const [label,...args] of [['Satria · serang',0,0,2,4],['Pemburu · dash',3,2,4,2],['Dukun · dash',4,2,4,2],['Pesilat · serang',7,2,2,3]]){
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>{show(...args);window.scrollTo(0,0)};$('cases').append(b);
+}
+show(-1,0,7,1);
+</script></html>

@@ -3,26 +3,83 @@
   font:600 clamp(12px,1.2vw,17px) Georgia,serif;text-shadow:0 1px 3px #000;
 }
 .online-expedition [hidden]{display:none!important}
+/* Keep the roster independent of the navigation strip. Opening it must
+   never move the map or leave buttons under the pointer. */
 .online-party-head {
-  position:absolute;display:flex;align-items:flex-start;gap:4px;
-  top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:1;
+  --key:clamp(51px,4.4vw,62px);
+  --nav:calc(var(--key) + 6px);
+  --edge:max(8px,env(safe-area-inset-top));
+  --left:max(8px,env(safe-area-inset-left));
+  --panel:min(26vw,308px);
+  --stone:linear-gradient(130deg,#121511d9,#0a1012ed),url('../../assets/ui/kraton-bronze.webp') center/245px;
+  position:absolute;display:flex;top:var(--edge);left:var(--left);z-index:1;
+  background:var(--stone);box-shadow:inset 0 0 0 1px #ba9058,0 2px 5px #000a;padding:3px;
 }
-.online-party,.online-map,.online-exit,.online-strike,.online-interact,.online-notice {
-  border:1px solid #907142;border-top-color:#d7ac68;
-  box-shadow:inset 0 0 0 2px #1d1812,inset 0 0 0 3px #76592a82,0 3px 10px #080605b8;
-  background:linear-gradient(#493728dd,#0a1011f5),url('../../assets/painted/andesite.webp') center/265px;
-  color:#f5dfb9;
+.online-party-head,.online-party-head * {box-sizing:border-box}
+.online-party summary,.online-map,.online-exit,.online-action,.party-sheet {
+  pointer-events:auto;touch-action:manipulation;font:inherit;cursor:pointer;
 }
-.online-party,.online-map,.online-exit,.online-action{pointer-events:auto;touch-action:manipulation;font:inherit;cursor:pointer}
-.online-party summary,.online-map,.online-exit{padding:.6em .8em;cursor:pointer}
-.online-party:not([open]) summary{max-width:16vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.online-party[open]{max-width:80vw;max-height:65vh;overflow:auto;touch-action:pan-y;background-color:#121519}
-.online-party>div{padding:.25em .8em .6em}
-.online-party-gear{border-top:1px solid #6f5139;max-width:28em}
-.online-party-status {position:absolute;left:0;top:calc(100% + 2em);background:#170e0ad9;padding:.4em .8em;white-space:nowrap}
-.online-party-status:empty,.online-notice:empty{display:none}
-.online-party-vitals {position:absolute;top:calc(10px + 2.55em);left:10px;color:#ebd2ad}
-.online-party-vitals span {font:500 .84em system-ui;background:#100d0cd9;padding:.26em .5em;border-bottom:1px solid #a28450}
+.online-party summary,.online-map,.online-exit {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-width:44px;height:var(--key);border:0;border-right:1px solid #a894693b;
+  padding:1px 9px;background:linear-gradient(120deg,#35392f77,#121515bf);
+  font:bold clamp(11px,1vw,14px) Georgia,serif;color:#ffebc9;text-shadow:0 1px 2px black;
+  list-style:none;
+}
+.online-party summary::-webkit-details-marker {display:none}
+.online-party summary::before,.online-map::before,.online-exit::before {
+  content:'';width:calc(var(--key) * .62);aspect-ratio:1;
+  background:url('../../assets/ui/kraton-controls.webp') 0 0/400% 200% no-repeat;
+  filter:brightness(1.3) drop-shadow(0 1px 2px #000);
+}
+.online-map::before {background-position:33.333% 0}
+/* A group seal replaces the offline bag on both navigation strips. */
+.online-party summary::before,.online-tools [data-label=Tas] .control-emblem {
+  background:url("data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><defs><linearGradient id=%22bronze%22 x2=%22.35%22 y2=%221%22><stop stop-color=%22%23f7d292%22/><stop offset=%22.35%22 stop-color=%22%2379411c%22/><stop offset=%22.6%22 stop-color=%22%23c9823b%22/><stop offset=%221%22 stop-color=%22%23422719%22/></linearGradient><radialGradient id=%22dark%22><stop stop-color=%22%23684628%22/><stop offset=%221%22 stop-color=%22%23150d07%22/></radialGradient><g id=%22guard%22 fill=%22url%28%23bronze%29%22 stroke=%22%231e0f07%22 stroke-width=%221.6%22><path d=%22M-15 14Q-14 5 0 5Q14 5 15 14L0 19Z%22/><path d=%22M-8-7Q0-21 8-7L7 3L0 9L-7 3Z%22/><path d=%22M-9-9L-6-6L0-16L6-6L9-9L7-2H-7Z%22/><path d=%22M-5 0L-1 1M5 0L1 1%22 stroke=%22%23ffdda0%22/><path d=%22M-10 11L0 16L10 11%22 stroke=%22%23d9a353%22 fill=%22none%22/></g></defs><circle cx=%2232%22 cy=%2232%22 r=%2230%22 fill=%22url%28%23dark%29%22 stroke=%22url%28%23bronze%29%22 stroke-width=%224%22/><circle cx=%2232%22 cy=%2232%22 r=%2226%22 fill=%22none%22 stroke=%22%23d5a65b%22 stroke-width=%221.4%22 stroke-dasharray=%222 2%22/><use href=%22%23guard%22 transform=%22translate%2817 31%29 scale%28.68%29%22/><use href=%22%23guard%22 transform=%22translate%2847 31%29 scale%28.68%29%22/><use href=%22%23guard%22 transform=%22translate%2832 33%29 scale%281.2%29%22/><path d=%22M32 5L36 10L32 15L28 10Z%22 fill=%22%23dd9e4a%22 stroke=%22%234a2a0d%22/></svg>") center/contain no-repeat;
+}
+.online-exit::before {background-position:66.667% 0}
+.online-party[open] summary,.online-map[aria-pressed=true],.online-party-head :is(summary,button):enabled:hover {
+  color:#ffe1a3;box-shadow:inset 0 -2px #edb763;background-color:#61411e;
+}
+.online-state {
+  position:absolute;top:var(--nav);left:0;width:max-content;max-width:var(--panel);
+  display:flex;align-items:center;gap:6px;padding:3px 7px;background:#0d0c0bec;
+  border-bottom:1px solid #98713f;font:bold clamp(11px,1vw,13px)/14px Georgia,serif;
+  color:#eda989;white-space:nowrap;
+}
+.online-party-status {color:#a5e4c3}
+.online-party-status::before {content:'';display:inline-block;width:6px;height:6px;transform:rotate(45deg);margin:0 6px 1px 0;background:currentColor}
+.online-rule {border-left:1px solid #89673c;padding-left:6px}
+.online-expedition:not([data-connection=connected]) .online-party-status {color:#ffc77e}
+.online-expedition:not([data-connection=connected]) .online-rule {display:none}
+.party-sheet {
+  position:absolute;left:0;top:calc(var(--nav) + 23px);width:var(--panel);
+  max-height:calc(72dvh - var(--edge) - var(--nav) - 23px);
+  display:flex;flex-direction:column;cursor:auto;touch-action:pan-y;
+  background:var(--stone);color:#f2d9aa;padding:9px;border:1px solid #c09758;
+  box-shadow:inset 0 0 0 3px #100e0b,inset 0 0 0 4px #765632,0 4px 12px #000b;
+}
+.online-party:not([open]) .party-sheet {display:none}
+.party-body {min-height:0;display:flex;flex-direction:column}
+.online-party-gear:empty {display:none}
+.online-member.own-member {background-size:0 0,auto,160px}
+.online-room {padding:1px 3px 7px;font-weight:bold;color:#ffdc97;text-transform:capitalize;overflow-wrap:anywhere}
+.online-roster {display:grid;gap:4px;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bc9055 #100c09}
+.online-member {
+  cursor:pointer;color:#ffe5b5;text-align:left;font:inherit;min-height:48px;padding:5px 8px 7px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:4px;
+  border:1px solid #7f603b;touch-action:pan-y;
+  background:linear-gradient(to right,#91cd9e var(--health),#7e3826 var(--health)) bottom / 100% 3px no-repeat,
+    linear-gradient(120deg,#30261ac9,#101315ee),url('../../assets/painted/andesite.webp') center/160px;
+}
+.online-member strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.online-member small {white-space:nowrap;font:12px/1.2 Georgia,serif;color:#e3ccb0}
+.online-member span {grid-area:1/2/3/3;font:bold 12px Georgia,serif;max-width:6em;text-align:right;color:#abe2cb}
+.online-member:disabled {cursor:default}
+.online-member:disabled span {color:#c7b59b}
+.online-member:is(:enabled:hover,:focus-visible,[aria-pressed=true]) {border-color:#93dfc4;box-shadow:inset 2px 0 #93dfc4}
+.online-party-gear {margin:7px 2px 2px;padding-top:6px;border-top:1px solid #805932;color:#d7bf99;font:13px/1.3 Georgia,serif;overflow-wrap:anywhere}
+.online-party-vitals {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .online-actions {
   position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
   width:min(100vw,177.777778vh);height:min(100vh,56.25vw);
@@ -32,35 +89,58 @@
 .online-action.hud-target:disabled{cursor:default}
 .online-action:focus-visible,.online-action:not(:disabled):hover,.online-party summary:focus-visible,
 .online-map:is(:focus-visible,:hover),.online-exit:is(:focus-visible,:hover){outline:1px solid #ffdb90;outline-offset:1px}
-.online-strike,.online-interact{bottom:18%;min-height:30px;padding:.5em .9em;font-size:clamp(11px,1.8vh,16px)}
-.online-strike{right:2%;background:linear-gradient(#864024,#35170d)}
-.online-interact{right:2%;bottom:calc(18% + 2.6em + 4px)}
-.online-notice{position:absolute;animation:ward-hint 5s steps(1,end) forwards;top:13%;left:50%;translate:-50% 0;text-align:center;padding:.6em .95em}
-.show-chart :is(.online-party-vitals,.online-notice,.online-exit,.online-party) {display:none}
-.show-chart .online-map {margin-left:0}
-.shared-touch-hud :is(.online-actions,.online-party-vitals,.online-map,.online-exit),
-.shared-touch-hud .online-party:not([open]){display:none}
-.shared-touch-hud .online-party-head{top:28%;left:50%;right:auto;transform:translateX(-50%);z-index:1}
-.shared-touch-hud .online-party[open]{max-height:52vh;overflow:auto}
-.shared-touch-hud .online-notice{top:13%;font-size:.92em}
-
-.online-room{color:#eab875}
-.online-roster{display:grid;gap:4px}
-.online-member{
-  cursor:pointer;color:#f7e0b5;text-align:left;font:inherit;min-height:36px;padding:.5em .8em;
-  border:1px solid #62492d;background:linear-gradient(to right,#8bc49a var(--health),#69352e var(--health)) bottom / 100% 2px no-repeat,#0f1215c9;
+.online-strike,.online-interact,.online-notice {
+  border:1px solid #b88d54;color:#ffe0a3;
+  background:linear-gradient(#322317c7,#110e0deb),url('../../assets/ui/kraton-bronze.webp') center/180px;
+  box-shadow:inset 0 0 0 2px #17100a,inset 0 0 0 3px #9e7b4b66,0 2px 6px #0009;
 }
-.online-member:disabled{color:#c3b49b;cursor:default}
-.online-member:is(:enabled:hover,:focus-visible,[aria-pressed=true]){border-color:#8de4cd;color:#8de4cd}
-.online-party-head:has(.online-party[open]) ~ .online-party-vitals{display:none}
-.shared-touch-hud .online-party-head:has(.online-party[open]){width:max-content;max-width:85vw}
-@media(max-width:760px){
-  .online-party summary,.online-map,.online-exit{padding:.55em}
-  .online-party-head{flex-wrap:wrap;max-width:30vw}
-  .online-party-head:has(.online-party[open]){max-width:85vw}
-  .online-party-vitals{display:none}
+.online-strike,.online-interact {right:2%;min-height:36px;padding:.45em .8em;font-size:clamp(12px,1.8vh,16px)}
+.online-strike {bottom:24%;background-color:#6c2b16}
+.online-interact {bottom:calc(24% + 46px)}
+.online-notice {position:absolute;animation:ward-hint 5s steps(1,end) forwards;top:13%;left:50%;translate:-50% 0;text-align:center;padding:.55em .8em;max-width:43vw}
+.show-chart :is(.online-notice,.online-exit,.online-party,.online-state) {display:none}
+.shared-touch-hud :is(.online-actions,.online-party-vitals,.online-map,.online-exit,.online-party summary),
+.shared-touch-hud.show-chart .online-party-head {display:none}
+.shared-touch-hud .online-party-head {--nav:calc(var(--key) + 8px);padding:0;box-shadow:none;background:none}
+/* Keep the open details box aligned with its content for touch and accessibility. */
+.shared-touch-hud .online-party[open] {position:absolute;left:0;top:calc(var(--nav) + 23px);width:var(--panel)}
+.shared-touch-hud .party-sheet {position:static;width:100%}
+.shared-touch-hud .online-notice {font-size:.92em}
+.game-interface .tree-trigger[data-place=party] {top:calc(var(--hud-top) + clamp(51px,4.4vw,62px) + 31px)}
+.game-interface .online-tools ~ .tree-trigger[data-place=combat] {margin-top:23px}
+.online-tools [data-label=Tas][data-count]::after {
+  content:attr(data-count);position:absolute;right:1px;top:1px;padding:1px 3px;
+  border:1px solid #877046;background:#111711;color:#c8f3d8;font:bold 10px Georgia,serif;
 }
-
+.game-interface .online-tools [aria-expanded=true] {box-shadow:inset 0 -2px #edb763;background-color:#61411e}
+@media(max-height:490px),(max-width:760px) {
+  .online-party-head {--edge:max(4px,env(safe-area-inset-top));--left:max(5px,env(safe-area-inset-left));--key:44px;--panel:clamp(162px,26vw,225px)}
+  .shared-touch-hud .online-party-head {--nav:48px}
+  .online-party summary,.online-map,.online-exit {font-size:10px;padding-inline:4px}
+  .party-sheet {padding:6px}
+  .online-room {font-size:12px;padding:0 2px 4px}
+  .online-member {min-height:44px;padding:3px 5px 5px;font-size:14px}
+  .online-member small,.online-member span {font-size:11px}
+  .online-member span {max-width:4em}
+  .online-party-gear {font-size:11px;margin:3px 2px 0;padding-top:3px}
+  .online-state {font-size:11px;gap:4px;padding-inline:5px}
+  .online-notice {top:14%;padding:4px 6px}
+}
+@media(max-height:410px) {
+  .party-body {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bc9055 #100c09}
+  .online-roster {overflow:visible;flex:none}
+  .online-party-gear {flex:none}
+}
+@media(max-width:650px) {
+  .shared-touch-hud .online-party-head {--nav:92px}
+  .online-member.own-member {min-height:26px;padding-block:4px}
+  .online-member.own-member small {display:none}
+  .online-room {order:1;padding-top:5px}
+  .shared-touch-hud .party-sheet {max-height:calc(65dvh - var(--edge) - var(--nav) - 23px)}
+  .shared-touch-hud .online-state {font-size:10px}
+  .online-roster {gap:2px}
+  .online-notice {font-size:11px}
+}
 .online-expedition[hidden],.online-expedition:not(.spectating) .online-spectator,.spectating>:not(.online-spectator){display:none!important}
 .spectating .online-spectator{
   display:flex;align-items:center;gap:6px;position:absolute;bottom:max(12px,env(safe-area-inset-bottom));
@@ -70,3 +150,4 @@
 .online-spectator button{pointer-events:auto;cursor:pointer;font:inherit;min-width:44px;min-height:44px;background:#302218;border:1px solid #86633e;color:inherit}
 .online-spectator button:disabled{opacity:.4;cursor:default}
 @keyframes ward-hint{to{visibility:hidden}}
+.online-expedition.dialog-open {display:none}

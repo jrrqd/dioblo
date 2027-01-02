@@ -6,6 +6,7 @@ export function drawPartyPlates(g,ctx){
   const placed=g.partyPlates ||= [], point=g._platePoint ||= {};
   const scale=g.cam.canvasScale||1;
   placed.length=0;
+  let widest=0;
   ctx.save();ctx.font='600 7px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='bottom';
   for(let i=-1;i<g.allies.length;i++){
     const a=i<0?g.player:g.allies[i],name=i<0?g.own.name:a.name;
@@ -20,14 +21,16 @@ export function drawPartyPlates(g,ctx){
       plate.name=name;
       plate.w=Math.min(76,Math.max(16,ctx.measureText(name).width+(warded?13:6)));
     }
-    const half=plate.w/2;
+    // A shorter label must clear both half-widths, including the ward
+    // shield on the local hero, when both anchors align vertically.
+    const half=plate.w/2,step=half+Math.max(widest,plate.w)/2+2;
     // Try above, left and right before stepping up another row.
     let found=false;
     for(let row=0;row<=placed.length && !found;row++){
       const y=Math.max(9,Math.min(H-3,top))-row*11;
       if(y<9)break;
       for(let col=0;col<=placed.length*2;col++){
-        const x=Math.max(half+1,Math.min(W-half-1,anchor+Math.ceil(col/2)*(plate.w+2)*(col%2?1:-1)));
+        const x=Math.max(half+1,Math.min(W-half-1,anchor+Math.ceil(col/2)*step*(col%2?1:-1)));
         let free=true;
         for(const b of placed){
           if(Math.abs(b.y-y)<10.5 && Math.abs(b.x-x)<half+b.w/2+1){free=false;break;}
@@ -43,6 +46,7 @@ export function drawPartyPlates(g,ctx){
       ctx.beginPath();ctx.moveTo(x,y+1);ctx.lineTo(anchor,top+2);ctx.stroke();
     }
     plate.actor=a;placed.push(plate);
+    widest=Math.max(widest,w);
   }
   for(const {actor,x,y,w,name,warded} of placed){
     const tracked=g.watching===actor || g.routeStop?.target===actor;

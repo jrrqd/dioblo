@@ -4,6 +4,16 @@ An isometric dark-fantasy action RPG set beneath a Javanese Kraton. Choose a Sat
 
 [Play on RADR](https://radr.nxtdev.xyz/gameradr/dioblo/) · [Choose a character](https://radr.nxtdev.xyz/gameradr/dioblo/?scene=classSelect) · [About the game](docs/ABOUT.md) · [Roadmap dan pembagian kerja](docs/ROADMAP.md)
 
+## U16 · Desktop and mobile web update
+
+The [RADR web game](https://radr.nxtdev.xyz/gameradr/dioblo/) now uses the same potion artwork on desktop and mobile. The Kraton stations, inventory, skill tree, map, multiplayer party panel and Relic Trial results share a bronze and dark stone design. Equipped gear follows the hero across eight directions for all four classes.
+
+- [Before and after on desktop](docs/u16/desktop.png) · [Mobile](docs/u16/mobile.png) · [Small phones](docs/u16/small.png)
+- [UI audit, performance measurements and remaining device checks](docs/UI-HUD-AUDIT.md)
+- For the full interactive comparison, open `docs/u16/index.html` in a local checkout. The gallery is excluded from the web game.
+
+This release updates the web client only. The multiplayer service and the Android download below retain their existing versions.
+
 ## Relic Trial · Single-player prototype
 
 Choose **Uji Pusaka / Relic Trial** on the title screen. Draft three blessings, break the seals by hunting marked enemies or clearing groups, choose shelter or wrath and face Buto Ijo. Your campaign hero stays separate. [Playtest guide and results](docs/UJI-PUSAKA.md).

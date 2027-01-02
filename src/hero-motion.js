@@ -1,3 +1,8 @@
+import {warmPesilat} from './pesilat-gear.js';
+import {warmDukun} from './dukun-gear.js';
+import {warmSatria} from './satria-gear.js';
+import {warmRimba} from './rimba.js';
+import {replacesBow} from './hunter-weapon-base.js';
 import { attackSheet } from './attack-poses.js';
 import { heroPoses } from './hero-frames.js';
 import { MOVE } from './config.js';
@@ -76,7 +81,10 @@ function heroPage(key,retry=false,remote=false){
       try {
         if(img.decode)await img.decode();
         page.attack=attackSheet(img,key,heroPoses[key],reference[key],remote);
-        if(page.attack)page.img=page.attack.canvas;
+        if(page.attack){
+          if(key.startsWith('battle-pemburu'))page.rawHunter=img;
+          page.img=page.attack.canvas;
+        }
         else if(remote && typeof document!=='undefined'){
           const tile=document.createElement('canvas');
           tile.width=Math.round(img.width*.375);
@@ -115,7 +123,11 @@ export function warmHeroTravel(cls,gender){
 }
 export function warmHero(cls,gender){
   const id=heroKey(cls,gender);
-  return Promise.all(['travel','battle','evade','cast'].map(action=>heroPage(action+'-'+id,true)?.loaded ?? false));
+  const pages=Promise.all(['travel','battle','evade','cast'].map(action=>heroPage(action+'-'+id,true)?.loaded ?? false));
+  if(cls==='pesilat')return Promise.all([pages,warmPesilat()]).then(([poses])=>poses);
+  if(cls==='dukun')return Promise.all([pages,warmDukun()]).then(([poses])=>poses);
+  if(cls==='satria')return Promise.all([pages,warmSatria()]).then(([poses])=>poses);
+  return cls==='pemburu'?Promise.all([pages,warmRimba()]).then(([poses])=>poses):pages;
 }
 
 // Simulation time drives acting, including during low frame rates. The
@@ -251,6 +263,12 @@ export function heroFrame(id,state,frame,face,a) {
     }else if(set==='cast'){
       lean=side*(col===2?1.05:col===3?.52:0);
     }else if(set==='evade' && col===3)lean=-side*1.2;
+  }
+  // The bow pass includes an extra arm and a flying arrow. Use the
+  // corresponding directional body directly for the other weapons.
+  if(page.rawHunter && replacesBow(a?.char||a?.game?.char)){
+    return {sheet:page.rawHunter,sourceX,sourceY,sw,sh,dw:sw*scale,dh:height,
+      pivotX:hip/sw,pivot:1,bob,lean,mirror,motion:true,key:key+':'+index,index};
   }
   if(page.attack){
     const {canvas,frames,pivot,extent}=page.attack;

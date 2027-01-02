@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dioblo · U11</title>
+<style>
+*{box-sizing:border-box}
+body{background:#100f0e;color:#feeacc;margin:0 auto;padding:18px;font:16px system-ui;max-width:1550px}
+h1{font:28px Georgia;margin:0 0 14px}nav{display:flex;gap:10px;flex-wrap:wrap}
+select{background:#1e1b18;color:#f3debb;border:1px solid #8d7047;padding:10px;font:inherit}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;min-width:0}figcaption{padding:14px 0;font:bold 18px Georgia;color:#e0b778}
+img{display:block;max-width:100%;height:auto}p{font-size:14px;color:#c8bda8}
+@media(max-width:970px){main{grid-template-columns:1fr}}
+</style>
+<h1>Dioblo · Warisan dan Uji Pusaka · U11</h1>
+<nav>
+<select aria-label="Layar" id="mode"><option value="desktop-satria">Satria · 1280 × 720</option><option value="wide-satria">Satria · 900 × 450</option><option value="mobile-satria">Satria · 844 × 390</option><option value="compact-satria">Satria · 667 × 320</option><option value="small-satria">Satria · 568 × 320</option><option value="mobile-pemburu">Pemburu · 844 × 390</option><option value="mobile-dukun">Dukun · 844 × 390</option><option value="mobile-pesilat">Pesilat · 844 × 390</option></select>
+<select aria-label="Skenario" id="scene"><option value="trial">Uji Pusaka · Berkah kedua</option><option value="legacy">Warisan</option><option value="trial-first">Uji Pusaka · Berkah pertama</option><option value="legacy-en">Warisan · EN</option><option value="trial-en">Uji Pusaka · EN</option></select>
+</nav>
+<main>
+<figure><figcaption>Sebelum</figcaption><a><img alt="Sebelum U11"></a></figure>
+<figure><figcaption>Sesudah</figcaption><a><img alt="Sesudah U11"></a></figure>
+</main>
+<p>Klik gambar untuk ukuran asli. Pamor Pemutus muncul di tengah Warisan dan di kiri Uji Pusaka. Pilih kelas lain untuk membandingkan pasangan ikon masing-masing pada layar 844 × 390. Pilihan pertama dan kedua mengacu pada urutan Warisan.</p>
+<script>
+function show(){
+ const base=document.querySelector('#mode').value+'-'+document.querySelector('#scene').value;
+ document.querySelectorAll('img').forEach((img,i)=>img.parentElement.href=img.src=base+(i?'-after.png':'-before.png'));
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=show);show();
+</script></html>

@@ -45,7 +45,7 @@ function obsidian(ctx,outline,width,height) {
   ctx.fillStyle='rgba(255,236,192,.14)';ctx.fillRect(0,0,width,2.2);
   if(relief?.naturalWidth){
     ctx.save();ctx.globalAlpha=.29;
-    for(let x=0;x<width;x+=54)ctx.drawImage(relief,x,0,54,54);
+    for(let y=0;y<height;y+=54)for(let x=0;x<width;x+=54)ctx.drawImage(relief,x,y,54,54);
     ctx.restore();
   }
   // Painted pores break up the large flat surface. A fixed sequence keeps
@@ -94,13 +94,30 @@ function mount(ctx) {
   }
 }
 
+// Keep the command labels and potion quantities inside the brass lip.
 function consolePlate(ctx) {
-  obsidian(ctx,[[1,17],[10,15],[15,7],[30,7],[36,3],[69,3],[76,1],[128,1],[135,3],[168,3],[174,7],[189,7],[194,15],[203,17],[201,32],[188,34],[183,39],[132,39],[125,42],[79,42],[72,39],[21,39],[16,34],[3,32]],204,44);
+  obsidian(ctx,[[2,16],[10,13],[16,5],[40,5],[46,2],[78,2],[83,0],[121,0],[126,2],[158,2],[164,5],[188,5],[194,13],[202,16],[202,31],[194,34],[187,41],[17,41],[10,34],[2,31]],204,44);
   for(const dir of [1,-1]){
     ctx.save();if(dir<0){ctx.translate(204,0);ctx.scale(-1,1);}
-    etch(ctx,[[3,19],[13,17],[18,10],[31,10],[35,6],[73,6],[79,3],[101,3]],'#d9b783');
-    etch(ctx,[[4,29],[17,31],[22,36],[74,36],[80,39],[101,39]],'#8f7852');
-    kawung(ctx,8,25,3.7);medallion(ctx,39,4,1);medallion(ctx,64,38,1);
+    etch(ctx,[[5,17],[12,15],[18,7],[40,7],[46,4],[79,4],[84,2],[102,2]],'#d9b783');
+    etch(ctx,[[5,29],[12,32],[18,39],[102,39]],'#8f7852');
+    kawung(ctx,8,23,3.7);medallion(ctx,42,33,1.2);
+    ctx.restore();
+  }
+  for(const x of [26,58,80,102,124,146,178]){
+    path(ctx,[[x-8,30],[x-6,28],[x+6,28],[x+8,30],[x+8,35],[x+6,37],[x-6,37],[x-8,35]]);
+    ctx.fillStyle='#100f10';ctx.fill();
+    ctx.strokeStyle='#987044';ctx.lineWidth=.55;ctx.stroke();
+  }
+}
+
+function progressPlate(ctx) {
+  obsidian(ctx,[[2,0],[214,0],[208,11],[201,14],[199,25],[191,30],[137,30],[133,31],[83,31],[79,30],[25,30],[17,25],[15,14],[8,11]],216,33);
+  for(const dir of [1,-1]){
+    ctx.save();if(dir<0){ctx.translate(216,0);ctx.scale(-1,1);}
+    etch(ctx,[[6,1],[11,9],[18,12],[20,22]],'#d3ad76',.8);
+    etch(ctx,[[13,1],[17,6],[23,10],[26,13]],'#66766a');
+    kawung(ctx,25,6,4);medallion(ctx,31,4,1.2);
     ctx.restore();
   }
 }
@@ -127,7 +144,7 @@ function instrument(ctx) {
 }
 
 const assemblies={
-  mount:[60,57,mount],skills:[204,44,consolePlate],header:[216,29,header],compass:[58,58,instrument]
+  progress:[216,33,progressPlate],mount:[60,57,mount],skills:[204,44,consolePlate],header:[216,29,header],compass:[58,58,instrument]
 };
 export function metalwork(ctx,name,x,y) {
   loadRelief();
@@ -138,6 +155,53 @@ export function metalwork(ctx,name,x,y) {
     canvas.width=w*3;canvas.height=h*3;
     const plate=canvas.getContext('2d');plate.scale(3,3);
     paint(plate);cache.set(name,canvas);
+  }
+  ctx.drawImage(canvas,x,y,w,h);
+}
+
+// Kraton has a small set of fixed plate sizes, including three name widths.
+// Bake the relief separately from changing text, vitals and proximity.
+export function hubPlate(ctx,x,y,w,h,style='inset'){
+  loadRelief();
+  const key='hub-'+style+'-'+w+'-'+h;
+  let canvas=cache.get(key);
+  if(!canvas){
+    canvas=document.createElement('canvas');
+    canvas.width=w*3;canvas.height=h*3;
+    const p=canvas.getContext('2d');p.scale(3,3);
+    const crown=style==='crown',cut=crown?10:Math.min(5,h/4);
+    const outline=crown?
+      [[2,0],[w-2,0],[w-8,10],[w-16,13],[w-20,h-5],[w/2+13,h-5],[w/2+9,h-2],
+       [w/2-9,h-2],[w/2-13,h-5],[20,h-5],[16,13],[8,10]]:
+      [[cut+1,1.5],[w-cut-1,1.5],[w-1.5,cut+1],[w-1.5,h-cut-1],[w-cut-1,h-1.5],
+       [cut+1,h-1.5],[1.5,h-cut-1],[1.5,cut+1]];
+    obsidian(p,outline,w,h);
+    for(const dir of [1,-1]){
+      p.save();if(dir<0){p.translate(w,0);p.scale(-1,1)}
+      if(crown){
+        etch(p,[[6,0],[11,8],[19,11],[23,h-8],[35,h-8]],'#ba945f');
+        kawung(p,19,6,5);medallion(p,27,5,1.1);
+      }else{
+        etch(p,[[cut+4,3.5],[w/2,3.5]],'#89693f',.4);
+        etch(p,[[cut+4,h-3.5],[w/2,h-3.5]],'#624b32',.5);
+        if(style==='inset')medallion(p,6,h/2,1.35);
+      }
+      p.restore();
+    }
+    if(style==='station'){
+      for(const dx of [0,1]){
+        p.save();if(dx){p.translate(w,0);p.scale(-1,1)}
+        for(const dy of [0,1]){
+          p.save();if(dy){p.translate(0,h);p.scale(1,-1)}
+          etch(p,[[4,34],[4,13],[13,4],[36,4]],'#c49a5d',.9);
+          kawung(p,11,11,6);medallion(p,6,22,1.35);
+          p.restore();
+        }
+        p.restore();
+      }
+    }
+    if(crown)medallion(p,w/2,h-5,2);
+    cache.set(key,canvas);
   }
   ctx.drawImage(canvas,x,y,w,h);
 }

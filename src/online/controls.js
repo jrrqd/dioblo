@@ -31,18 +31,38 @@ export class OnlineControls {
       if(n)members[(i<0?0:(i+n+(event.key==='ArrowDown'?1:-1))%n)].focus();
     });
     this.root.setAttribute('aria-label',en?'Online expedition':'Ekspedisi daring');
-    const style=element('link','');style.rel='stylesheet';style.href=new URL('./controls.css?v=spectate4',import.meta.url).href;
+    const style=element('link','');style.rel='stylesheet';style.href=new URL('./controls.css?v=party13',import.meta.url).href;
     this.root.append(style);
     const head=element('div','online-party-head'), bar=element('div','online-party-vitals');
     this.status=element('span','online-party-status');this.vitals=element('span','');
+    // Canvas draws the only visible vitals. Keep a text equivalent for assistive technology.
     bar.append(this.vitals);
+    this.status.setAttribute('role','status');
+    const rule=element('span','online-rule',en?'Permadeath':'Mati permanen');
+    const state=element('div','online-state');
+    state.append(this.status,rule);
     const exit=element('button','online-exit',en?'Leave room':'Keluar ruang');exit.onclick=()=>game.leave();
     this.party=element('details','online-party');this.roster=element('div','online-roster');this.gear=element('div','online-party-gear');
     this.summary=element('summary','');this.room=element('div','online-room');
-    this.party.append(this.summary,this.room,this.roster,this.gear);
+    const sheet=element('div','party-sheet');
+    const body=element('div','party-body');
+    body.append(this.room,this.roster,this.gear);
+    sheet.append(body);
+    this.party.append(this.summary,sheet);
+    this.party.addEventListener('toggle',()=>{
+      if(!this.party.open)return;
+      // Short screens scroll the whole sheet, taller ones only the roster.
+      body.scrollTop=0;
+      this.roster.scrollTop=0;
+      const focus=document.activeElement;
+      if(this.roster.contains(focus))focus.scrollIntoView({block:'nearest'});
+    });
+    this.summary.title=en?'Party (I)':'Grup (I)';
+
     this.map=element('button','online-map',en?'Map':'Peta');this.map.type='button';
     this.map.onclick=()=>game.toggleMap();this.map.setAttribute('aria-pressed','false');
-    head.append(this.party,this.status,this.map,exit);this.root.append(head,bar);
+    head.append(this.party,this.map,exit,state);this.root.append(head,bar);
+    this.connection('connected');
     // The same HUD paints the controls in both modes. Keep native buttons
     // on top of the painted slots for activation, keyboard access and focus.
     this.actions=element('div','online-actions');this.root.append(this.actions);
@@ -107,6 +127,10 @@ export class OnlineControls {
   makeRow(){
     const row=element('button','online-member');
     row.type='button';
+    row.heroName=element('strong','');
+    row.identity=element('small','');
+    row.action=element('span','');
+    row.append(row.heroName,row.identity,row.action);
     row.onclick=()=>{
       const game=this.game,peer=game.peers.get(row.peerId);
       if(!peer || peer.dead)return;
@@ -120,28 +144,45 @@ export class OnlineControls {
     return row;
   }
   refresh(s,hero) {
-    const en=this.en,players=s.players;
+    const en=this.game.app.data.settings.language==='en',players=s.players;
+    if(this.en!==en){
+      this.en=en;
+      this.root.setAttribute('aria-label',en?'Online expedition':'Ekspedisi daring');
+      this.summary.title=en?'Party (I)':'Grup (I)';
+      this.map.textContent=en?'Map':'Peta';
+      this.root.querySelector('.online-exit').textContent=en?'Leave room':'Keluar ruang';
+      this.root.querySelector('.online-rule').textContent=en?'Permadeath':'Mati permanen';
+      this.connection(this.root.dataset.connection,true);
+      this.skillLabels=CLASSES[this.game.char.cls].skills.map(id=>t(SKILLS[id].name));
+    }
     let online=0;
     for(let i=0;i<players.length;i++){
       const p=players[i];
       if(p.online)online++;
       const row=this.rosterRows[i]||this.makeRow();
-      row.peerId=p.id;
+      if(row.peerId!==p.id){
+        row.peerId=p.id;
+        row.classList.toggle('own-member',p.id===hero.id);
+      }
       const peer=this.game.peers.get(p.id),tracked=!!peer && this.game.routeStop?.target===peer;
       const available=!!peer && p.online && !p.away && !p.dead;
       disabledIfChanged(row,!available);
       if(row.ariaPressed!==String(tracked))row.ariaPressed=String(tracked);
       const status=p.dead?(en?'fallen':'gugur'):p.away||!p.online?(en?'away':'jauh'):
         tracked?(en?'Clear route':'Hapus rute'):available?(en?'Track':'Lacak'):(en?'You':'Kamu');
-      textIfChanged(row,p.name+' · '+p.cls+' · Lv '+p.level+'  —  '+status);
+      textIfChanged(row.heroName,p.name);
+      textIfChanged(row.identity,(CLASSES[p.cls]?.name||p.cls)+' · Lv '+p.level);
+      textIfChanged(row.action,status);
+      if(row.title!==p.name)row.title=p.name;
       const health=p.dead?0:Math.round(p.hp*100/(p.maxHp||1));
       if(row.health!==health){row.health=health;row.style.setProperty('--health',health+'%');}
     }
     while(this.rosterRows.length>players.length)this.rosterRows.pop().remove();
+    this.onlineCount=online;
     textIfChanged(this.summary,(en?'Party':'Grup')+' · '+online);
     textIfChanged(this.room,s.room+' · '+online+' '+(en?'online':'daring'));
     const equipment=Object.values(hero.equipped||{}).filter(Boolean).join(' · ');
-    textIfChanged(this.gear,'XP '+hero.xp+'/'+hero.xpNext+' · '+hero.kills+' '+(en?'kills':'musuh tumbang')+(equipment?' · '+equipment:''));
+    textIfChanged(this.gear,equipment);
     textIfChanged(this.vitals,'XP '+hero.xp+'/'+hero.xpNext+'  ·  '+hero.hp+'/'+hero.maxHp+' HP  ·  '+hero.mana+'/'+hero.maxMana+(en?' Spirit':' Roh'));
     for(const [i,b] of this.skillButtons.entries()) {
       const skill=hero.skills?.[i];if(!skill)continue;
@@ -160,11 +201,13 @@ export class OnlineControls {
     const hide=Boolean(hero.dead||this.game.showMap||this.expired);
     if(this.actions.hidden!==hide)this.actions.hidden=hide;
     let notice='';
-    if(hero.warded && !hero.dead)notice=en?'The entrance protects you until you move or act.':'Gerbang melindungimu sampai kamu bergerak atau bertindak.';
+    if(hero.warded && !hero.dead && !this.game.hud?.activeElite?.isBoss)notice=en?'The entrance protects you until you move or act.':'Gerbang melindungimu sampai kamu bergerak atau bertindak.';
     if(this.notice.textContent!==notice)this.notice.textContent=notice;
   }
-  connection(status){
-    textIfChanged(this.status,status==='retry'?(this.en?'Reconnecting…':'Menyambung kembali…'):status==='expired'?(this.en?'Session ended':'Sesi berakhir'):'');
+  connection(status,force=false){
+    if(!force && this.root.dataset.connection===status)return;
+    this.root.dataset.connection=status;
+    textIfChanged(this.status,status==='retry'?(this.en?'Reconnecting…':'Menyambung kembali…'):status==='expired'?(this.en?'Session ended':'Sesi berakhir'):(this.en?'Online':'Daring'));
     this.expired=status==='expired';
     if(this.expired)this.actions.hidden=true;
   }

@@ -1,3 +1,4 @@
+import { trialSkillKills, trialSkillStages, trialStage } from './trial-skills.js';
 // Uji Pusaka is a short, isolated run. Persist the entrance snapshot, never
 // a live hero beside a freshly regenerated floor (which would duplicate loot).
 import {makeCharacter, CLASSES} from './classes.js';
@@ -108,8 +109,9 @@ export function trialKill(g){
     g.say(g.chain+'×  ·  '+(en?'Dash ready · Cooldowns -3s':'Elakan siap · Jeda jurus -3 dtk'),'#8affed');
     g.audio.play('perfect');
   }
-  if(ch.kills===5 || ch.kills===10){
-    const id=CLASSES[ch.cls].skills[ch.kills===5?3:4];
+  const slot=trialSkillKills.indexOf(ch.kills);
+  if(ch.kills>0 && slot>=0){
+    const id=CLASSES[ch.cls].skills[slot];
     ch.skills[id]=1;
     g.say((en?'Unlocked · ':'Jurus baru · ')+t(SKILLS[id].name),'#ffde86');
     g.combatVfx.emit('rise',p.x,p.y,{radius:2,color:'#ffca59',life:.85});
@@ -169,7 +171,7 @@ function advance(g,depth){
   const r=g.trial;
   r.phase='draft';
   g.char.floor=g.char.deepest=g.depth=depth;
-  g.char.skills[CLASSES[g.char.cls].skills[depth===5?2:1]]=1;
+  g.char.skills[CLASSES[g.char.cls].skills[trialSkillStages.indexOf(trialStage(depth))]]=1;
   r.seed=(Math.imul(r.seed,1664525)+1013904223)>>>0;
   g.seed=r.seed;
   g.player.mana=g.player.stats.maxMana;

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dioblo · U16</title>
+<style>
+*{box-sizing:border-box}
+body{background:#100f0e;color:#feeacc;margin:0 auto;padding:18px;font:16px system-ui;max-width:1550px}
+h1{font:28px Georgia;margin:0 0 14px}nav{display:flex;gap:10px;flex-wrap:wrap}
+select{background:#1e1b18;color:#f3debb;border:1px solid #8d7047;padding:10px;font:inherit}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;min-width:0}figcaption{padding:14px 0;font:bold 18px Georgia;color:#e0b778}
+img{display:block;max-width:100%;height:auto}p{font-size:14px;color:#c8bda8}
+@media(max-width:970px){main{grid-template-columns:1fr}}
+</style>
+<h1>Dioblo · Audit UI dan HUD · U16</h1>
+<nav>
+<select aria-label="Layar" id="mode"><option value="desktop">1280 × 720</option><option value="wide">900 × 450</option><option value="mobile">844 × 390</option><option value="compact">667 × 320</option><option value="small">568 × 320</option></select>
+<select aria-label="Panel" id="scene">
+<option value="pintujelajah-id">Pintu Jelajah</option><option value="meditasi-id">Meditasi</option>
+<option value="hud">HUD pertempuran</option><option value="skills">Jurus</option>
+<option value="kitab-id">Kitab</option><option value="kiai-id">Kiai</option>
+<option value="lumbung-id">Lumbung kosong</option><option value="bag">Tas kosong</option>
+<option value="gema-id">Gema</option><option value="pintujelajah-en">Descent Gate · EN</option>
+<option value="meditasi-en">Meditation · EN</option></select>
+<label style="align-self:center"><input type="checkbox" id="mono"> Hitam-putih</label>
+</nav>
+<main>
+<figure><figcaption>Sebelum · 8e78651</figcaption><a><img alt="Sebelum U16"></a></figure>
+<figure><figcaption>Sesudah</figcaption><a><img alt="Sesudah U16"></a></figure>
+</main>
+<p>Klik gambar untuk ukuran asli. Seed 303 · Pemburu Lv. 10 · Animasi dikurangi.</p>
+<h2>Ramuan · U01–U02</h2>
+<main><figure><figcaption>Desktop · Sebelum</figcaption><img src="before-bar.png" alt="Ramuan lama"></figure>
+<figure><figcaption>Desktop · Sesudah</figcaption><img src="solo-bar.png" alt="Ramuan baru"></figure></main>
+<figure><figcaption>Mobile · Acuan</figcaption><img src="touch-bar.png" alt="Ramuan mobile"></figure>
+<h2>Galeri setiap tahap</h2>
+<nav id="stages"></nav>
+<script>
+for(const [i,label] of ['Acuan','HUD','Status jurus','Kraton','NPC','Tas','Pohon Jurus','Artwork','Warisan','Primbon','Beta','Peta','Hasil Uji'].entries()){
+ const id='U'+String(i+3).padStart(2,'0');
+ const a=document.createElement('a');a.textContent=id+' · '+label;
+ a.href='../'+id.toLowerCase()+'/index.html';a.style.color='#f2cc86';
+ document.getElementById('stages').append(a);
+}
+
+document.querySelector('#mono').onchange=e=>document.querySelector('main').style.filter=e.target.checked?'grayscale(1)':'none';
+function show(){
+ const base=document.querySelector('#mode').value+'-'+document.querySelector('#scene').value;
+ document.querySelectorAll('main:first-of-type img').forEach((img,i)=>img.parentElement.href=img.src=base+(i?'-after.png':'-before.png'));
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=show);show();
+</script></html>

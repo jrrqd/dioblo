@@ -1,3 +1,6 @@
+import { skillStatus, skillBadge, skillDetail } from './skill-status.js';
+import { trialStage } from './trial-skills.js';
+import { CONTROL_TILE } from './control-art.js';
 import { routeFor, routeColor } from './floor-chart.js';
 import { drawHeroPortrait } from './hero-portraits.js';
 import { metalwork } from './hud-metal.js';
@@ -37,6 +40,12 @@ function label(ctx, value, x, y, width, color=IVORY, size=8, align='center', ser
   ctx.fillText(value,x,y,width);
 }
 
+// The maximum is a typographic cap, independent of the user scale.
+// Large labels get more room before Canvas needs to condense the digits.
+function fitted(ctx,value,x,y,width,color,size,cap,align='center',serif=false){
+  label(ctx,value,x,y,width,color,Math.min(size,cap/Math.min(getFontScale(),1.4)),align,serif);
+}
+
 function diamond(ctx,x,y,r,color) {
   ctx.fillStyle=color;
   ctx.beginPath();
@@ -74,12 +83,8 @@ function backdrop() {
   return canvas;
 }
 
-function drawBottle(ctx,x,key,count,red) {
-  const y=237;
+function drawBottleFallback(ctx,red) {
   const color=red?'#e86c57':'#62cff2';
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.globalAlpha=count?1:.45;
   // Mouth, neck, beveled glass and a liquid meniscus.
   ctx.fillStyle='#b48d56';ctx.fillRect(-2,-8,4,3);
   ctx.beginPath();ctx.moveTo(-2,-5);ctx.lineTo(-2,-3);
@@ -89,57 +94,76 @@ function drawBottle(ctx,x,key,count,red) {
   ctx.strokeStyle='#d2b681';ctx.lineWidth=.7;ctx.stroke();
   ctx.fillStyle=color;ctx.fillRect(-3,-.5,6,1);
   ctx.fillStyle=IVORY;ctx.fillRect(-2.5,.7,.8,2.2);
-  label(ctx,count,11,1,12,IVORY,8);
-  label(ctx,key,4,15,22,GOLD,7);
+}
+
+function drawBottle(ctx,image,tile,x,key,count) {
+  const red=tile===CONTROL_TILE.potion;
+  ctx.save();
+  ctx.translate(x,237);
+  ctx.globalAlpha=count?1:.45;
+  if(image?.complete && image.naturalWidth && image.naturalHeight) {
+    const w=image.naturalWidth/4,h=image.naturalHeight/2;
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(image,(tile%4)*w,Math.floor(tile/4)*h,w,h,-10,-10,20,20);
+  } else {
+    drawBottleFallback(ctx,red);
+  }
+  ctx.globalAlpha=1;
+  fitted(ctx,count,red?18:-18,0,13,IVORY,7.5,8);
+  fitted(ctx,key,red?5:-5,14.5,13,GOLD,6.6,7);
   ctx.restore();
 }
 
-function drawSkills(ctx,g,readyGleam) {
-  const {char,player}=g;
+// Caption sits on the lower half of a dimmed medallion, separate from
+// the physical key. The same text appears on touch controls.
+function drawStatus(ctx,status,cx,cy,en){
+  const {state,remaining,rank}=status;
+  const tone=!rank?'#edc787':state==='spirit'?'#99deff':'#ffedce';
+  if(!rank){
+    ctx.strokeStyle=tone;ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(cx,cy-3.8,2,Math.PI,TAU);ctx.stroke();
+    brass(ctx,cx-3.1,cy-4,6.2,4.2,.7,'#cfa76a',tone);
+    diamond(ctx,cx,cy-2,1.15,'#2b1910');
+  }else if(state==='cooldown'){
+    ctx.beginPath();ctx.arc(cx,cy,8.9,-Math.PI/2,TAU*(1-remaining)-Math.PI/2);
+    ctx.strokeStyle='#ffda88';ctx.lineWidth=1;ctx.stroke();
+  }
+  brass(ctx,cx-10,cy+1,20,7.5,1.5,state==='spirit'?'#091c2b':'#110f10',
+    state==='spirit'?'#528ab1':'#987044');
+  fitted(ctx,skillBadge(status,en),cx,cy+4.8,18.2,tone,5.5,5.9);
+}
+
+function drawSkills(ctx,g,readyGleam,scratch) {
+  const {char}=g;
+  const en=getLanguage()==='en';
   const reduced=g.app.data.settings.reducedMotion;
   metalwork(ctx,'skills',138,219);
   const pad=g.app.input.gamepadActive;
-  drawBottle(ctx,160,pad?'↑':'Q',char.potions.obat||0,true);
-  drawBottle(ctx,311,pad?'↓':'2',char.potions.bai||0,false);
+  const image=g.app.interface?.emblemImage;
+  drawBottle(ctx,image,CONTROL_TILE.potion,159,pad?'↑':'Q',char.potions.obat||0);
+  drawBottle(ctx,image,CONTROL_TILE.belt2,321,pad?'↓':'2',char.potions.bai||0);
   const ids=CLASSES[char.cls].skills;
   for(let i=0;i<ids.length;i++) {
-    const id=ids[i], rank=char.skills[id]||0;
+    const status=skillStatus(g,i,scratch);
+    const {id,rank,cost,state,remaining}=status;
     const {x,y,w,h}=g.skillSlotRect(i,g._slotRect);
     const hot=g.hoverSlot===i;
     const cx=x+w/2,cy=y+h/2;
-    const cd=player.skillCds[id]||0;
-    const cost=g.own?.skills[i]?.mana ?? player.skillCost(SKILLS[id]);
-    const missing=rank && !cd?Math.max(0,Math.ceil(cost-player.mana)):0;
-    const gleam=missing?0:readyGleam[id]||0;
-    const border=gleam>0&&!reduced?'#fff3be':hot?'#ffe8a1':rank?GOLD:'#514637';
-    brass(ctx,x,y,w,h,2,'#15151b',border);
-    ctx.globalAlpha=rank?1:.36;
+    const gleam=state==='ready'?readyGleam[id]||0:0;
+    const border=gleam>0&&!reduced?'#fff3be':hot?'#ffe8a1':!rank?'#987044':state==='spirit'?'#619fc2':GOLD;
+    circle(ctx,cx,cy,w/2);
+    ctx.fillStyle='#121619';ctx.fill();
+    ctx.strokeStyle=border;ctx.lineWidth=.75;ctx.stroke();
+    ctx.save();circle(ctx,cx,cy,w/2-.6);ctx.clip();
+    ctx.globalAlpha=!rank ? .26 : state==='spirit' ? .54 : 1;
     drawSkillIcon(ctx,char.cls,i,x+1,y+1,w-2);
     ctx.globalAlpha=1;
-    if(!rank) {
-      // A keyhole distinguishes a locked skill from one cooling down.
-      ctx.strokeStyle='#d6be93';ctx.lineWidth=.85;
-      ctx.beginPath();ctx.arc(cx,cy-.6,2.1,Math.PI,TAU);ctx.stroke();
-      ctx.fillStyle='#d6be93';ctx.fillRect(cx-3,cy-.6,6,4.6);
-      ctx.fillStyle='#272021';ctx.fillRect(cx-.5,cy+.45,1,2);
-    } else if(cd>0) {
-      // A moving radial shutter with a glowing sweep hand reveals the icon as it readies.
-      const remaining=clamp(cd/(player.skillDurations[id]||cd),0,1);
-      const sweepAngle=-Math.PI/2+TAU*remaining;
-      ctx.save();ctx.beginPath();ctx.rect(x+1,y+1,w-2,h-2);ctx.clip();
-      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,w,-Math.PI/2,sweepAngle);
-      ctx.closePath();ctx.fillStyle='rgba(4,8,13,.82)';ctx.fill();
-      ctx.beginPath();ctx.moveTo(cx,cy);
-      ctx.lineTo(cx+Math.cos(sweepAngle)*w*.7,cy+Math.sin(sweepAngle)*w*.7);
-      ctx.strokeStyle='rgba(155,238,248,.85)';ctx.lineWidth=.85;ctx.stroke();
-      ctx.restore();
-      ctx.beginPath();ctx.arc(cx,cy,8,-Math.PI/2,TAU*(1-remaining)-Math.PI/2);
-      ctx.strokeStyle='#9beaf5';ctx.lineWidth=1.05;ctx.stroke();
-      label(ctx,Math.ceil(cd),cx,cy,13);
-    } else if(missing){
-      ctx.fillStyle='#02162ac9';ctx.fillRect(x+1,y+1,w-2,h-2);
-      label(ctx,'\u2212'+missing,cx,cy,w-2,'#a5dcff',8);
-    } else {
+    if(state==='cooldown'){
+      const angle=-Math.PI/2+TAU*(1-remaining);
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,w,angle,1.5*Math.PI);
+      ctx.closePath();ctx.fillStyle='rgba(4,8,13,.72)';ctx.fill();
+    }else if(state==='ready'){
       // Diagonal specular gleam sweeps across the slot when a skill finishes cooling down
       if(gleam>0 && !reduced) {
         const prog=1-gleam/.45;
@@ -151,20 +175,25 @@ function drawSkills(ctx,g,readyGleam) {
         ctx.fillStyle='rgba(255,248,205,'+(gleam/.45*.68)+')';
         ctx.fill();
         ctx.restore();
-        brass(ctx,x-.5,y-.5,w+1,h+1,2,'rgba(255,242,190,'+(gleam/.45*.14)+')','rgba(255,245,198,'+(gleam/.45*.85)+')');
+        circle(ctx,cx,cy,w/2-1);
+        ctx.fillStyle='rgba(255,242,190,'+(gleam/.45*.14)+')';ctx.fill();
+        ctx.strokeStyle='rgba(255,245,198,'+(gleam/.45*.85)+')';ctx.lineWidth=.65;ctx.stroke();
       } else if(hot) {
         ctx.strokeStyle='rgba(255,238,175,.55)';ctx.lineWidth=.8;
-        ctx.strokeRect(x+1.5,y+1.5,w-3,h-3);
+        circle(ctx,cx,cy,w/2-1.5);ctx.stroke();
       }
-      for(let pip=0;pip<rank;pip++)diamond(ctx,cx+3*(pip-(rank-1)/2),y+h-1,1.1,'#ffe2a3');
     }
-    label(ctx,pad?PAD_KEYS[i]:KEYS[i],cx,y+h+6,17,hot||gleam>0?IVORY:rank?GOLD:'#a79780',7);
+    ctx.restore();
+    if(state==='ready'){
+      for(let pip=0;pip<rank;pip++)diamond(ctx,cx+3*(pip-(rank-1)/2),y+h-1,1.25,'#8bddb6');
+    }else drawStatus(ctx,status,cx,cy,en);
+    fitted(ctx,pad?PAD_KEYS[i]:KEYS[i],cx,y+h+5.5,13,hot||gleam>0?IVORY:rank?GOLD:'#a79780',6.6,7);
     if(hot) {
-      const unlock=g.own?.skills[i]?.unlockAt;
-      const spirit=getLanguage()==='en'?' Spirit':' Roh';
-      const info=t(SKILLS[id].name)+'  ·  '+(rank?'Lv '+rank+'  ·  '+Math.ceil(cost)+spirit:unlock?'Lv '+unlock:t('Kitab'));
-      brass(ctx,MID-64,204,128,15,3,'#0d1014',BRONZE);
-      label(ctx,info,MID,211.5,118);
+      const detail=skillDetail(status,en);
+      const info=t(SKILLS[id].name)+'  ·  '+detail+(rank?'  ·  '+(en?'Rank ':'Tingkat ')+rank+
+        '  ·  '+Math.ceil(cost)+(en?' Spirit':' Roh'):'');
+      brass(ctx,MID-94,204,188,15,3,'#0d1014',BRONZE);
+      fitted(ctx,info,MID,211.5,180,IVORY,7.6,8.5);
     }
   }
 }
@@ -248,7 +277,7 @@ export class CombatHud {
 
   header(ctx,g) {
     const ch=g.char, f=g.floor, boss=this.activeElite;
-    if(!g.practiceResult && !(g.bossCue?.kind==='victory' && g.floorT-g.bossCue.at<2.6))metalwork(ctx,'header',MID-108,0);
+    if(!g.practiceResult && !(g.bossCue?.kind==='victory' && g.floorT-g.bossCue.at<2.6))metalwork(ctx,boss?'header':'progress',MID-108,0);
     if(drawBoss(ctx,g,boss,this.trail)) {
       if(g.messageT>0 && !g.practiceResult && !g.relicNotice) {
         ctx.save();
@@ -265,32 +294,34 @@ export class CombatHud {
       const scale=ctx.canvas.width/W, lang=getLanguage(), font=getFontScale();
       const plate=this.floorLabel ||= document.createElement('canvas');
       if(plate.floor!==f || plate.lang!==lang || plate.fontScale!==font ||
-         plate.scaleKey!==scale || plate.level!==ch.level || plate.xp!==ch.xp) {
+         plate.scaleKey!==scale || plate.level!==ch.level || plate.xp!==ch.xp || plate.need!==g.own?.xpNext ||
+         plate.depth!==g.depth || plate.trial!==!!g.trial || plate.biome!==f.biome.id) {
         plate.width=240*scale; plate.height=32*scale;
         const pen=plate.getContext('2d');
         pen.setTransform(scale,0,0,scale,-120*scale,0);
         this.drawProgress(pen,g,null);
-        Object.assign(plate,{floor:f,lang,fontScale:font,scaleKey:scale,level:ch.level,xp:ch.xp});
+        Object.assign(plate,{floor:f,lang,fontScale:font,scaleKey:scale,level:ch.level,xp:ch.xp,
+          need:g.own?.xpNext,depth:g.depth,trial:!!g.trial,biome:f.biome.id});
       }
       ctx.drawImage(plate,120,0,240,32);
     } else this.drawProgress(ctx,g,boss);
     if(g.messageT>0) {
       ctx.globalAlpha=Math.min(1,g.messageT/30);
-      label(ctx,t(g.message),MID,38,172,g.messageColor||IVORY,8);
+      label(ctx,t(g.message),MID,40,172,g.messageColor||IVORY,8);
       ctx.globalAlpha=1;
     } else if(g.trial && g.chainUntil>g.floorT && g.chain>0) {
       const time=(g.chainUntil-g.floorT)/6;
-      label(ctx,g.chain+'×  ·  '+(getLanguage()==='en'?'Chain':'Beruntun'),MID,37,108,'#ffdb8f',8);
-      ctx.fillStyle='#38261d';ctx.fillRect(MID-24,43,48,1);
-      ctx.fillStyle='#ffca65';ctx.fillRect(MID-24,43,48*time,1);
+      label(ctx,g.chain+'×  ·  '+(getLanguage()==='en'?'Chain':'Beruntun'),MID,40,108,'#ffdb8f',8);
+      ctx.fillStyle='#38261d';ctx.fillRect(MID-24,47,48,1);
+      ctx.fillStyle='#ffca65';ctx.fillRect(MID-24,47,48*time,1);
     } else if(g.trial && g.depth!==5) {
       const en=getLanguage()==='en';
       const locked=g.hunt && !g.hunt.target.dead && g.sealKills<10;
       label(ctx,locked?(en?'Hunt ':'Buru ')+t(g.hunt.target.def.name)+(en?' or ':' atau ')+g.sealKills+'/10':
-        (en?'Seal broken · Find the stairs':'Segel pecah · Cari tangga'),MID,37,162,locked?'#ffcc88':'#9df8ce',8);
+        (en?'Seal broken · Find the stairs':'Segel pecah · Cari tangga'),MID,40,162,locked?'#ffcc88':'#9df8ce',8);
     } else if(g.discovery?.until>g.floorT) {
       ctx.globalAlpha=Math.min(1,(g.discovery.until-g.floorT)*2.5);
-      label(ctx,t('Catatan baru')+'  ·  '+g.discovery.name,MID,36,164,'#ffda96',8);
+      label(ctx,t('Catatan baru')+'  ·  '+g.discovery.name,MID,40,164,'#ffda96',8);
       ctx.globalAlpha=1;
     }
   }
@@ -298,12 +329,12 @@ export class CombatHud {
   drawProgress(ctx,g,boss) {
     const ch=g.char, f=g.floor;
     const need=g.own?.xpNext || xpForLevel(ch.level);
-    const place=g.trial?(getLanguage()==='en'?'Trial ':'Ujian ')+(g.depth===1?1:g.depth===5?3:2)+'/3  ·  '+
+    const place=g.trial?(getLanguage()==='en'?'Trial ':'Ujian ')+trialStage(g.depth)+'/3  ·  '+
       (g.depth===5?'Buto Ijo':t(ZONE_LORE[f.biome.id]?.name || f.biome.name)):t('Lantai')+' '+g.depth+'  ·  '+t(ZONE_LORE[f.biome.id]?.name || f.biome.name);
     const heading=boss?(boss.title?boss.title+' · ':'')+boss.def.name:place;
-    label(ctx,heading,MID,11,176,boss?'#ffe2b1':IVORY,10,'center',true);
-    const width=132, x=MID-width/2, y=20;
-    const ratio=boss?boss.hp/boss.maxHp:clamp(ch.xp/need,0,1);
+    fitted(ctx,heading,MID,boss?10:8.5,146,boss?'#ffe2b1':IVORY,9.5,10.5,'center',true);
+    const width=boss?96:156,x=MID-width/2,y=boss?18:25;
+    const ratio=clamp(boss?boss.hp/boss.maxHp:ch.xp/need,0,1);
     const h=boss?4:2;
     ctx.fillStyle='#13151d';ctx.fillRect(x-1,y-1,width+2,h+2);
     ctx.fillStyle='#463934';ctx.fillRect(x,y,width,h);
@@ -316,12 +347,17 @@ export class CombatHud {
       ctx.fillStyle='#251c1b';ctx.fillRect(x+i*width/4,y,.7,h);
     }
     diamond(ctx,x-3,y+h/2,2.2,GOLD);diamond(ctx,x+width+3,y+h/2,2.2,GOLD);
-    if(boss) label(ctx,Math.ceil(ratio*100)+'%',x+width+10,y+2,27,IVORY,8,'left');
+    if(boss)fitted(ctx,Math.ceil(ratio*100)+'%',x+width+8,y+2,21,IVORY,7,7.5,'left');
     else {
-      label(ctx,'Lv '+ch.level,x-9,y+1,28,GOLD,8,'right');
-      label(ctx,Math.floor(ch.xp)+'/'+need,x+width+9,y+1,40,IVORY,7,'left');
+      fitted(ctx,'Lv '+ch.level,MID-83,19,29,GOLD,8,9,'left');
+      const xp=Math.floor(ch.xp)+' / '+need;
+      fitted(ctx,xp,MID+83,19,109,IVORY,7.8,8.5,'right');
+      const span=Math.min(109,ctx.measureText(xp).width);
+      const mark=MID+83-span-9;
+      fitted(ctx,'XP',mark,19,12,GOLD,7,7.8);
+      ctx.fillStyle=BRONZE;ctx.fillRect(MID-51,18.7,mark-10-(MID-51),.55);
+      diamond(ctx,MID-51,19,1.4,GOLD);
     }
-
   }
 
   minimap(ctx,g) {
@@ -406,7 +442,7 @@ export class CombatHud {
         circle(ctx,393,220,10);
         ctx.strokeStyle='#c6a16f';ctx.lineWidth=1.2;ctx.stroke();
       }
-      drawSkills(ctx,g,this.skillGleam);
+      drawSkills(ctx,g,this.skillGleam,this.slotStatus ||= {});
       dashGauge(ctx,g,W-124,H-24,58);
     }
     if(g.perfectDodgeT>0) {

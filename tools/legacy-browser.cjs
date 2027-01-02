@@ -45,13 +45,14 @@ const base=process.env.BASE_URL||'http://127.0.0.1:8931/';
         const el=document.querySelector('.touch-controls [data-action=skill1]');
         player.mana=cost-2.1;
         qa.interface.update();
-        const deficit=el.missing,blocked=el.disabled;
+        const deficit=el.dataset.state==='spirit'?el.querySelector('.control-caption').textContent:null;
+        const blocked=el.disabled;
         player.mana=cost;
         qa.interface.update();
         return {matches:Math.abs(cost-expected)<1e-6,deficit,blocked,ready:!el.disabled};
       });
       assert.ok(states.matches);
-      if(touch)assert.deepEqual(states,{matches:true,deficit:3,blocked:true,ready:true});
+      if(touch)assert.deepEqual(states,{matches:true,deficit:lang==='en'?'−3 Spirit':'−3 Roh',blocked:true,ready:true});
       assert.deepEqual(errors,[]);
       await p.close();
     }

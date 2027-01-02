@@ -228,7 +228,7 @@ assert(hub && hub.panel === null, 'no panel is open at boot');
   step(3);
   app.character.blessings = [];
   const h = openPanel('kiai');
-  const offers = h.buttons.filter((b) => b.x === 244);
+  const offers = h.buttons.filter(b => h._lay.offers.some(o => o.action === b));
   if (assert(offers.length === 3, 'three blessings are offered (got ' + offers.length + ')')) {
     const pick = offers[0];
     pressButton(h, pick);
@@ -267,7 +267,7 @@ assert(hub && hub.panel === null, 'no panel is open at boot');
   const item = { uid: 'test-1', name: 'Keris', rarity: 'putih', slot: 'weapon', stats: {} };
   app.data.stash = [item];
   const h = openPanel('lumbung');
-  const slotButtons = h.buttons.filter((b) => b.label === '');
+  const slotButtons = h.buttons.filter(b => h._lay.cols[0].items.some(row => row.action === b));
   if (assert(slotButtons.length === 1, 'the stash slot is registered (got ' + slotButtons.length + ')')) {
     pressButton(h, slotButtons[0]);
     assert(app.character.inv.length === 1, 'the item moved into the pack');

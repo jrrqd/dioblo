@@ -110,6 +110,11 @@ export class Bestiary {
     initial.focus({preventScroll:true});
     if(ui.openRun){ui.openRun=false;openRunView(this);}
   }
+  disconnectScroll() {
+    this.stopIndex?.();
+    this.stopStory?.();
+    this.stopMoves?.();
+  }
   keydown(e) {
     if(e.key==='Escape')return;
     if(e.key==='Tab') {
@@ -186,6 +191,7 @@ export class Bestiary {
       this.list.append(b);
       this.quick.append(option(id,MONSTERS[id].name));
     }
+    if(!this.stopIndex)this.stopIndex=this.ui.trackScroll(this.list);
     this.select(this.rows.has(this.id)?this.id:this.ids[0]);
   }
   turn(step) {
@@ -233,7 +239,12 @@ export class Bestiary {
       lore.append(ledger);
     }
     addGuide(copy,lore,id,this);
+    this.stopStory?.();
+    this.stopMoves?.();
     this.detail.replaceChildren(portrait,copy);
+    this.stopStory=this.ui.trackScroll(lore);
+    const moves=copy.querySelector('.boss-moves');
+    this.stopMoves=moves && this.ui.trackScroll(moves);
     this.updateTrial();
     if(this.showMoves)this.moveButtons.get(this.move.kind).scrollIntoView({block:'nearest',inline:'nearest'});
     this.draw(0);

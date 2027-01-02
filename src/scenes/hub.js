@@ -1,5 +1,6 @@
 import { advanceHeroPose, warmHero } from '../hero-motion.js';
-import { getLanguage } from '../i18n.js';
+import { hubPlate } from '../hud-metal.js';
+import { getLanguage, t } from '../i18n.js';
 import { templeRenderer } from '../temple-renderer.js';
 import { brazierFire } from '../environment.js';
 import { drawBiomeDetails } from '../biome-details.js';
@@ -15,7 +16,7 @@ import { kratonAir, drawKratonYard, drawKratonGate } from '../kraton-light.js';
 // leave here is an item you will not lose, and every item you carry down is
 // a gamble.
 
-import { W, H, RARITY_COLOR, clamp, randInt } from '../config.js';
+import { W, H, clamp, randInt } from '../config.js';
 import { Camera } from '../iso.js';
 import { Fx } from '../fx.js';
 import { Lighting, torchColor } from '../lighting.js';
@@ -23,14 +24,14 @@ import { drawPropAt } from '../gfx.js';
 import { moveWithSlide } from '../collision.js';
 import { drawCell, drawFootShadow, FACES, ANIM_TICKS, FRAMES } from '../art.js';
 import { CLASSES } from '../classes.js';
-import { drawSkillIcon, loadSkillArt, loadLobbyIdles } from '../painted.js';
-import { SKILLS } from '../skills.js';
-import { SKILL_TEXT } from '../data/skills_text.js';
-import { BLESSINGS, rollBlessings } from '../data/blessings.js';
-import { CODEX, NPC_LORE, AMBIENT } from '../data/lore.js';
+import { loadSkillArt, loadLobbyIdles } from '../painted.js';
+import { warmRewards } from '../reward-art.js';
+import { layoutStation, paintStation } from '../kraton-panels.js';
+import { rollBlessings } from '../data/blessings.js';
+import { CODEX, AMBIENT } from '../data/lore.js';
 import { BLESSING_FLAVOR } from '../data/flavor.js';
 import { archiveRoster as MONSTERS } from '../field-guide.js';
-import { CONSUMABLES, itemName, sellValue, canEquip, BASE_ITEMS, charStats } from '../items.js';
+import { CONSUMABLES, sellValue, canEquip, BASE_ITEMS, charStats } from '../items.js';
 import { text, textLines, textWidth, panel, button, bar, vignette, wrapText, effectiveSize, drawTouchStick } from '../ui.js';
 
 const FLOOR = 1;
@@ -39,7 +40,26 @@ const WALL = 2;
 // Station nameplates. Nine pixels is the smallest size where the words
 // still separate; at eight the letters of "Pintu Jelajah" touch.
 const LABEL_SIZE = 9;
-const LABEL_H = 12;
+const LABEL_H = 18;
+const stationPanels=new Set(['kitab','kiai','lumbung','pintujelajah','meditasi']);
+const TOUCH_MENU={x:5,y:H-42,w:60,h:38};
+const KEY_MENU={x:5,y:H-30,w:83,h:24};
+const ACTION_WIDTH=136;
+const menuRect=touch=>touch?TOUCH_MENU:KEY_MENU;
+
+function hudText(ctx,value,x,y,width,size,color,align='center',serif=false){
+  ctx.font=(serif?'bold ':'600 ')+Math.min(effectiveSize(size),size+1.5)+'px '+(serif?'Georgia,serif':'system-ui,sans-serif');
+  ctx.textBaseline='middle';ctx.textAlign=align;
+  ctx.fillStyle='#050506';ctx.fillText(value,x+.4,y+.7,width);
+  ctx.fillStyle=color;ctx.fillText(value,x,y,width);
+}
+
+function nameplate(p,s,cam){
+  const width=textWidth(s.label,LABEL_SIZE);
+  const w=width<=32?52:width<=56?76:112;
+  const y=p.y-stationHeight(s,cam)*(s.id==='meditasi'?.64:.96)-LABEL_H-3;
+  return {x:p.x-w/2,y,w};
+}
 
 // Eye-to-ground distances in the standing paintings share a 202 px reference.
 const BODY_SCALE = [202/211,202/189,202/201,202/199,202/196,1];
@@ -173,19 +193,26 @@ export class Hub {
       this.fx.update();return;
     }
     if (this.panel) {
-      this.layoutPanel();
+      // These fixed panels are rebuilt on entry and after actions. Keep
+      // scrolling panels dynamic, and reflow on locale/scale changes.
+      if(!stationPanels.has(this.panel) || this._lay?.lang!==getLanguage() ||
+         this._lay?.scale!==effectiveSize(10))this.layoutPanel();
       this.handlePanelInput(input);
       this.fx.update();
       return;
     }
 
-    if (input.pressed('menu') || (input.clicked && input.mouse.x < 90 && input.mouse.y > H-22)) {
+    const m=menuRect(this.app.interface?.touchLayout && !input.gamepadActive);
+    if (input.pressed('menu') || (input.clicked && input.mouse.x>=m.x && input.mouse.x<=m.x+m.w &&
+        input.mouse.y>=m.y && input.mouse.y<=m.y+m.h)) {
       this.app.persist();
       this.app.go('title');
       return;
     }
     if (input.clicked) {
-      const station=this.stationAt(input.mouse);
+      const overPrompt=(!this.app.interface?.touchLayout || input.gamepadActive) &&
+        Math.abs(input.mouse.x-W/2)<=ACTION_WIDTH/2 && Math.abs(input.mouse.y-(H-18))<=12;
+      const station=(overPrompt && this.nearestStation()) || this.stationAt(input.mouse);
       if(station) {
         this.openPanel(station.id);
         return;
@@ -235,10 +262,11 @@ export class Hub {
     const near=this.nearestStation();
     for(const s of this.hub.stations) {
       const p=this.cam.project(s.x,s.y);
-      const top=p.y-stationHeight(s,this.cam)*(s.id==='meditasi'?.64:.96)-LABEL_H-2;
-      const dx=Math.abs(mouse.x-p.x);
-      if(s===near && dx<=textWidth(s.label,LABEL_SIZE)/2+5 && mouse.y>=top-2 && mouse.y<=top+LABEL_H+2)return s;
-      const distance=Math.hypot(dx,mouse.y-p.y+stationHeight(s,this.cam)*(s.id==='meditasi'?.27:.43));
+      if(s===near){
+        const {x,y,w}=nameplate(p,s,this.cam);
+        if(mouse.x>=x && mouse.x<=x+w && mouse.y>=y && mouse.y<=y+LABEL_H)return s;
+      }
+      const distance=Math.hypot(mouse.x-p.x,mouse.y-p.y+stationHeight(s,this.cam)*(s.id==='meditasi'?.27:.43));
       if(distance<14 && distance<score){nearest=s;score=distance;}
     }
     if(nearest)return nearest;
@@ -279,8 +307,13 @@ export class Hub {
     const input=this.app.input;
     if(input?.stickId!=null)input.releasePointer(input.stickId);
     if(id==='kitab')loadSkillArt();
+    if(id==='kiai' && typeof Image!=='undefined')this.app.interface?.prepareEmblems?.();
+    if(id==='lumbung')void warmRewards();
+    if(stationPanels.has(id))this.messageT=0;
     this.audio.play('click');
     this.panel = id;
+    this.hover=-1;
+    if(id==='lumbung'){this.showWorn=false;this.storagePages=[0,0]}
     this.codexScroll = 0; this.blessingScroll = 0;
     if (id === 'meditasi') {
       const stats = charStats(this.char);
@@ -294,6 +327,7 @@ export class Hub {
       // same three offers every time.
       this.blessingOptions = rollBlessings(rng || Math.random, 3);
     }
+    if(stationPanels.has(id))this.layoutPanel();
   }
 
   closePanel() {
@@ -313,7 +347,6 @@ export class Hub {
     this.hover = -1;
     for (let i = 0; i < this.buttons.length; i++) {
       const b = this.buttons[i];
-      if (b.blessing && (my < 96 || my >= 186)) continue;
       if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) { this.hover = i; break; }
     }
     if (input.clicked && this.hover >= 0) {
@@ -321,6 +354,7 @@ export class Hub {
       if (!b.disabled && b.action) {
         this.audio.play('click');
         b.action();
+        if(stationPanels.has(this.panel))this.layoutPanel();
       }
     }
     if (this.panel === 'kiai' && input.wheel) {
@@ -363,8 +397,8 @@ export class Hub {
     }
     const near=this.nearestStation();
     kratonAir(ctx,this,near);
-    if(near && near!==this.hub.arch && !this.panel)this.drawStationLabel(ctx,this.cam.project(near.x,near.y),near);
-    this.drawHud(ctx);
+    if(near && near!==this.hub.arch && !this.panel && !this.app.interface?.blocking)this.drawStationLabel(ctx,this.cam.project(near.x,near.y),near);
+    if(!stationPanels.has(this.panel))this.drawHud(ctx);
     if (this.panel) this.drawPanel(ctx);
     else drawTouchStick(ctx,this.app.input);
   }
@@ -449,14 +483,11 @@ export class Hub {
   }
 
   drawStationLabel(ctx,p,s) {
-    const label = s.label;
-    const w = textWidth(label, LABEL_SIZE) + 6;
-    const top=p.y-stationHeight(s,this.cam)*(s.id==='meditasi'?.64:.96)-LABEL_H-2;
-    ctx.fillStyle='#5b3a1df5';
-    ctx.fillRect(p.x-w/2-2,top,w+4,LABEL_H);
-    ctx.fillStyle='#f3cb7a';
-    ctx.fillRect(p.x-w/2-2,top+LABEL_H-.5,w+4,.5);
-    text(ctx, label, p.x, top + 1.5, '#ffe0a1', { size: LABEL_SIZE, align: 'center' });
+    const {x,y,w}=nameplate(p,s,this.cam);
+    ctx.save();
+    hubPlate(ctx,x,y,w,LABEL_H);
+    hudText(ctx,t(s.label),p.x,y+LABEL_H/2,w-19,LABEL_SIZE,'#ffe6b7','center',true);
+    ctx.restore();
   }
 
   drawPlayer(ctx) {
@@ -470,37 +501,41 @@ export class Hub {
   }
 
   drawHud(ctx) {
-    const ch = this.char;
-    const en=getLanguage()==='en', pad=this.app.input.gamepadActive;
-    const gradient=ctx.createLinearGradient(0,0,0,42);
-    gradient.addColorStop(0,'#03090ef0');
-    gradient.addColorStop(1,'#03090e00');
-    ctx.fillStyle=gradient;
-    ctx.fillRect(0,0,W,42);
-    text(ctx,'KRATON',W/2,6,'#ffdfa1',{size:13,weight:'bold',align:'center'});
-    text(ctx,fitText(ch.name,9,65)+'  ·  '+CLASSES[ch.cls].name+'  ·  Lv '+ch.level,10,5,'#eee2c9',{size:9});
-    text(ctx,(ch.gold||0)+' Koin',W-10,6,'#f0c477',{size:9,align:'right'});
-    const stats=charStats(ch);
-    bar(ctx,11,20,55,3,ch.hp/stats.maxHp,'#b83935');
-    bar(ctx,72,20,55,3,ch.mana/stats.maxMana,'#397fb2');
-    const station=this.nearestStation();
+    const ch=this.char,stats=charStats(ch);
+    const en=getLanguage()==='en',pad=this.app.input.gamepadActive;
     const touch=this.app.interface?.touchLayout && !pad;
-    const hint=touch ? (en?'Drag on the left to walk':'Geser sisi kiri untuk berjalan') : station ? (pad?'[X] ':'[F] ')+station.label :
-      pad ? (en?'Approach a station and press X':'Dekati tempat tujuan lalu tekan X') :
-      (en?'Select a destination or walk up and press F':'Pilih tujuan atau dekati lalu tekan F');
-    const w=textWidth(hint,9)+24;
-    ctx.fillStyle='#071013e6';ctx.fillRect(W/2-w/2,H-26,w,18);
-    ctx.fillStyle='#bc9256';ctx.fillRect(W/2-w/2,H-26,w,.65);
-    text(ctx,hint,W/2,H-22,'#f1dbac',{size:9,align:'center'});
-
-    // Message.
-    if (this.messageT > 0) {
-      ctx.globalAlpha = Math.min(1, this.messageT / 30);
-      text(ctx, this.message, W / 2, H - 42, this.messageColor || '#cfc4a0', { size: 9, align: 'center' });
-      ctx.globalAlpha = 1;
+    ctx.save();
+    hubPlate(ctx,3,1,158,31,'vitals');
+    hudText(ctx,fitText(ch.name,9,60),13,12,60,10,'#ffedce','left',true);
+    hudText(ctx,CLASSES[ch.cls].name+'  ·  Lv '+ch.level,151,12,73,8.5,'#ebca90','right');
+    bar(ctx,14,21,61,4,ch.hp/stats.maxHp,'#b83935');
+    bar(ctx,89,21,61,4,ch.mana/stats.maxMana,'#397fb2');
+    hubPlate(ctx,W/2-69,0,138,29,'crown');
+    hudText(ctx,'KRATON',W/2,12,82,13,'#ffe2a5','center',true);
+    hubPlate(ctx,W-105,1,102,23);
+    hudText(ctx,(ch.gold||0)+' '+t('Koin'),W-54,12.5,80,9,'#f7cb80');
+    if(!this.panel && !this.app.interface?.blocking){
+      const station=this.nearestStation();
+      const m=menuRect(touch);
+      hubPlate(ctx,m.x,m.y,m.w,m.h);
+      hudText(ctx,touch?'Menu':pad?'B  ·  Menu':'ESC  ·  Menu',m.x+m.w/2,m.y+m.h/2,m.w-20,touch?11:9,'#ffe1aa','center',true);
+      // Touch uses the actual DOM button when in range. Never put a
+      // second movement prompt behind it or under an active thumb.
+      if(!(touch && (station || this.app.input.touch?.active))){
+        const hint=touch ? (en?'Drag on the left to walk':'Geser sisi kiri untuk berjalan') :
+          station ? (pad?'[X]  ':'[F]  ')+t(station.label) :
+          pad ? (en?'Approach a station and press X':'Dekati tempat tujuan lalu tekan X') :
+          (en?'Select a destination or walk up and press F':'Pilih tujuan atau dekati lalu tekan F');
+        const w=station?ACTION_WIDTH:touch?190:254;
+        hubPlate(ctx,(W-w)/2,H-30,w,24);
+        hudText(ctx,hint,W/2,H-18,w-24,9,station?'#ffe4aa':'#eedfc6');
+      }
     }
-
-    text(ctx, touch?'Menu':pad?'B  ·  Menu':'ESC  ·  Menu', 10, H - 17, '#d6c6ab', { size: 8 });
+    if(this.messageT>0){
+      ctx.globalAlpha=Math.min(1,this.messageT/30);
+      hudText(ctx,t(this.message),W/2,H-51,W-40,9,this.messageColor||'#cfc4a0');
+    }
+    ctx.restore();
   }
 
   // ── panels ───────────────────────────────────────────────────────────────
@@ -524,171 +559,36 @@ export class Hub {
   layoutPanel() {
     this.buttons = [];
     const ch = this.char;
-    const lay = { panel: this.panel };
+    const lay = { panel:this.panel,lang:getLanguage(),scale:effectiveSize(10) };
     this._lay = lay;
 
     switch (this.panel) {
-      case 'kiai': {
-        this.addButton(366, 31, 50, 11, 'Tutup', () => this.closePanel());
-        // The shop used to sit at x=120, on top of the potion list on the left
-        // and across the greeting on the right. It lives under the list now.
-        const shop = [['obat', 'Obat Darah', 120], ['bai', 'Obat Roh', 150], ['penawar', 'Penawar', 80]];
-        lay.shop = shop.map(([id, label, price], i) => {
-          const x = 72, y = 140 + i * 18, w = 138, h = 16;
-          this.addButton(x, y, w, h, label + ' (' + price + ' K)', () => this.buy(id, price), ch.gold < price);
-          return { id, label, price, x, y, w, h };
-        });
-        this.addButton(240, 190, 160, 16, 'Jual Semua Putih', () => this.sellJunk());
-
-        // Blessings: the one already taken, or three offers to choose from.
-        lay.blessing = null;
-        lay.offers = [];
-        if (ch.blessings.length) {
-          const b = BLESSINGS[ch.blessings[0]];
-          if (b) {
-            lay.blessing = {
-              name: b.name,
-              flavor: (this.blessingFlavor || '')[ch.blessings[0]] || '',
-            };
-            this.blessingMaxScroll = Math.max(0, 20 + wrapText(lay.blessing.flavor, 8, 150).length * (effectiveSize(8) + 2) - 90);
-            if (this.blessingMaxScroll) {
-              this.addButton(240, 208, 76, 11, 'Naik', () => { this.blessingScroll = Math.max(0, this.blessingScroll - 45); });
-              this.addButton(324, 208, 76, 11, 'Turun', () => { this.blessingScroll = Math.min(this.blessingMaxScroll, this.blessingScroll + 45); });
-            }
-          }
-        } else if (this.blessingOptions) {
-          let offset = 0;
-          this.blessingOptions.forEach((bid, i) => {
-            const b = BLESSINGS[bid];
-            if (!b) return;
-            const flavor = (this.blessingFlavor || '')[bid] || '';
-            const lines = wrapText(flavor, 8, 160);
-            const row = 98 + offset - this.blessingScroll;
-            offset += 20 + lines.length * (effectiveSize(8) + 2) + 8;
-            const x = 244, y = row - 2, w = 160, h = 16;
-            this.addButton(x, y, w, h, b.name, () => {
-              ch.blessings.push(bid);
-              this.blessingOptions = null;
-              this.blessingScroll = 0;
-              this.app.persist();
-              this.say('Berkat: ' + b.name, '#f0d070');
-            });
-            this.buttons.at(-1).blessing = true;
-            lay.offers.push({
-              bid,
-              name: b.name,
-              x, y, w, h,
-              // The flavour line sits BELOW the button. It used to be drawn at
-              // row+13, inside the button's own box, so the button fill painted
-              // over it and the description was never readable.
-              flavor, lines,
-              flavorY: row + 15,
-            });
-          });
-          this.blessingMaxScroll = Math.max(0, offset - 90);
-          this.addButton(240, 208, 76, 11, 'Naik', () => { this.blessingScroll = Math.max(0, this.blessingScroll - 45); });
-          this.addButton(324, 208, 76, 11, 'Turun', () => { this.blessingScroll = Math.min(this.blessingMaxScroll, this.blessingScroll + 45); });
-        }
+      case 'kitab':
+      case 'kiai':
+      case 'lumbung':
+        layoutStation(this,lay);
         break;
-      }
-
-      case 'lumbung': {
-        this.addButton(386, 27, 50, 11, 'Tutup', () => this.closePanel());
-        const slots = Object.keys(ch.equipped);
-        lay.equipped = slots.map((slot, i) => {
-          const it = ch.equipped[slot];
-          const x = 52 + (i % 4) * 96;
-          const y = 68 + Math.floor(i / 4) * 16;
-          const w = 92, h = 14;
-          if (it) {
-            this.addButton(x, y, w, h, '', () => {
-              ch.inv.push(it);
-              ch.equipped[slot] = null;
-              this.app.persist();
-            });
-          }
-          return { slot, item: it, x, y, w, h };
-        });
-        const column = (title, list, x, source) => {
-          const items = list.slice(0, 8).map((it, i) => {
-            const y = 132 + i * 16;
-            this.addButton(x, y, 180, 14, '', () => {
-              if (source === 'stash') {
-                if (ch.inv.length >= 20) { this.say('Bawaan penuh.'); return; }
-                ch.inv.push(it);
-                this.app.data.stash = this.app.data.stash.filter((s) => s.uid !== it.uid);
-              } else {
-                ch.inv = ch.inv.filter((s) => s.uid !== it.uid);
-                this.app.data.stash.push(it);
-              }
-              this.app.persist();
-            });
-            return { item: it, x, y, w: 180, h: 14 };
-          });
-          return { title, x, items, empty: !items.length };
-        };
-        lay.cols = [
-          column('Lumbung', this.app.data.stash, 52, 'stash'),
-          column('Bawaan', ch.inv, 248, 'bag'),
-        ];
-        break;
-      }
-
-      case 'kitab': {
-        this.addButton(356, 27, 50, 11, 'Tutup', () => this.closePanel());
-        this.addButton(120, 218, 160, 16, 'Akhiri Latihan (Reset)', () => this.respec());
-        const cls = CLASSES[ch.cls];
-        const rows = [];
-        let y = 60;
-        for (const [slot,sid] of cls.skills.entries()) {
-          const def = SKILLS[sid];
-          const t = SKILL_TEXT[sid];
-          const rank = ch.skills[sid] || 0;
-          if (!def || !t) continue;
-          const canLearn = (ch.skillPoints || 0) > 0 && rank < 5 &&
-            (rank > 0 || ch.level >= (def.unlockAt || 1));
-          this.addButton(280, y - 3, 60, 14, rank > 0 ? 'Tambah' : 'Pelajari', () => {
-            if (rank > 0) ch.skills[sid] = rank + 1;
-            else ch.skills[sid] = 1;
-            ch.skillPoints = Math.max(0, (ch.skillPoints || 0) - 1);
-            this.app.persist();
-          }, !canLearn);
-          rows.push({
-            sid,slot,
-            // The name shares the row with the rank and the button, so it is
-            // fitted to the gap instead of running underneath them.
-            name: fitText(t.name || def.name, 10, 132),
-            descLines: wrapText(t.desc || '', 8, 164).slice(0, 2),
-            rank,
-            y,
-            canLearn,
-          });
-          y += 30;
-        }
-        lay.rows = rows;
-        break;
-      }
 
       case 'pintujelajah': {
-        this.addButton(336, 41, 50, 11, 'Tutup', () => this.closePanel());
+        this.addButton(382, 13, 72, 39, t('Tutup'), () => this.closePanel());
         const maxDepth = Math.max(1, (ch.deepest || 0) + 1);
         const sel = this.panelData.depth || 1;
         lay.maxDepth = maxDepth;
         lay.sel = sel;
         lay.floors = [];
         for (let d = 1; d <= Math.min(maxDepth, 6); d++) {
-          const x = 102 + (d - 1) * 44;
+          const x = 33 + (d - 1) * 70;
           const risk = d > (ch.deepest || 0) ? 'BARU' : 'aman';
-          this.addButton(x, 118, 40, 18, 'L' + d, () => {
+          const target=this.addButton(x, 110, 64, 40, 'L' + d, () => {
             this.panelData.depth = d;
-            this.say('Dipilih: lantai ' + d);
+            this.say((getLanguage()==='en'?'Selected floor ':'Dipilih: lantai ') + d);
           }, false, { selected: d === sel });
-          lay.floors.push({ d, x, y: 118, w: 40, h: 18, risk, selected: d === sel });
+          lay.floors.push({target,risk});
         }
         lay.diff = 1 + Math.max(0, sel - (ch.deepest || 0) - 1) * 0.35;
         // The depth is read at click time, not captured at paint time, so the
         // floor the player picked is the floor they get.
-        this.addButton(102, 188, 160, 18, 'TURUN', () => {
+        this.addButton(292, 192, 154, 44, getLanguage()==='en'?'DESCEND':'TURUN', () => {
           const depth = this.panelData.depth || 1;
           this.closePanel();
           this.app.go('game', { depth });
@@ -697,7 +597,7 @@ export class Hub {
       }
 
       case 'meditasi': {
-        this.addButton(180, 174, 120, 20, 'Selesai', () => this.closePanel());
+        this.addButton(163, 170, 154, 40, t('Selesai'), () => this.closePanel());
         break;
       }
       case 'gema': {
@@ -715,14 +615,10 @@ export class Hub {
   drawPanel(ctx) {
     switch (this.panel) {
       case 'meditasi':
-        panel(ctx, 110, 65, 260, 140, { title: 'Meditasi selesai' });
-        textLines(ctx, wrapText('Darah dan Roh pulih sepenuhnya.', 10, 220), 130, 100, '#b9dfbd', { size: 10, lineHeight: effectiveSize(10) + 2 });
-        text(ctx, 'Darah: ' + this.char.hp + '   Roh: ' + this.char.mana, 130, 148, '#ebce93', { size: 10 });
-        this.paintButtons(ctx); return;
+      case 'pintujelajah': return paintStation(ctx,this);
       case 'kiai': return this.drawKiai(ctx);
       case 'lumbung': return this.drawLumbung(ctx);
       case 'kitab': return this.drawKitab(ctx);
-      case 'pintujelajah': return this.drawGatePanel(ctx);
       case 'gema': if(!this.app.interface?.available)return this.drawGema(ctx); return;
       default: return;
     }
@@ -733,127 +629,13 @@ export class Hub {
   paintButtons(ctx) {
     for (let i = 0; i < this.buttons.length; i++) {
       const b = this.buttons[i];
-      if (b.blessing) { ctx.save(); ctx.beginPath(); ctx.rect(240, 96, 168, 90); ctx.clip(); }
       button(ctx, b, { hot: this.hover === i, disabled: b.disabled, selected: b.selected });
-      if (b.blessing) ctx.restore();
     }
   }
 
-  drawKiai(ctx) {
-    const ch = this.char;
-    const lay = this._lay || {};
-    panel(ctx, 60, 30, 360, 190, { title: 'Kiai' });
-    const lore = NPC_LORE.kiai;
-    text(ctx, lore.greet, 72, 48, '#cfc4a0', { size: 9 });
-    text(ctx, lore.hint, 72, 62, '#8a8070', { size: 8 });
-
-    text(ctx, 'Obat yang dibawa:', 72, 84, '#c8a03c', { size: 9 });
-    let y = 98;
-    for (const id of ['obat', 'bai', 'penawar']) {
-      text(ctx, CONSUMABLES[id] ? CONSUMABLES[id].name : id, 80, y, '#cfc4a0', { size: 9 });
-      text(ctx, 'x' + (ch.potions[id] || 0), 200, y, '#cfc4a0', { size: 9, align: 'right' });
-      y += 13;
-    }
-
-    // Blessings.
-    text(ctx, 'Berkat', 240, 84, '#c8a03c', { size: 9 });
-    ctx.save(); ctx.beginPath(); ctx.rect(240, 96, 168, 90); ctx.clip();
-    if (lay.blessing) {
-      text(ctx, lay.blessing.name, 248, 98 - this.blessingScroll, '#f0d070', { size: 9 });
-      textLines(ctx, wrapText(lay.blessing.flavor, 8, 150), 248, 116 - this.blessingScroll, '#8a8070', { size: 8, lineHeight: effectiveSize(8) + 2 });
-    }
-    for (const o of lay.offers || []) {
-      textLines(ctx, o.lines, o.x, o.flavorY, '#8a8070', { size: 8, lineHeight: effectiveSize(8) + 2 });
-    }
-    ctx.restore();
-
-    this.paintButtons(ctx);
-  }
-
-  drawLumbung(ctx) {
-    const lay = this._lay || {};
-    panel(ctx, 40, 26, 400, 216, { title: 'Lumbung' });
-    text(ctx, 'Barang yang disimpan di sini selamat-death. Barang yang dibawa mati bersamamu.',
-      52, 42, '#8a8070', { size: 8 });
-
-    // Equipped.
-    text(ctx, 'Dipakai', 52, 56, '#c8a03c', { size: 9 });
-    for (const e of lay.equipped || []) {
-      ctx.fillStyle = 'rgba(0,0,0,0.4)';
-      ctx.fillRect(e.x, e.y, e.w, e.h);
-      if (!e.item) {
-        text(ctx, e.slot, e.x + 4, e.y + 3, '#948d7c', { size: 8 });
-      } else {
-        const col = RARITY_COLOR[e.item.rarity] || '#d8d4c8';
-        ctx.fillStyle = col;
-        ctx.fillRect(e.x, e.y, 2, e.h);
-        text(ctx, itemName(e.item), e.x + 6, e.y + 3, col, { size: 8 });
-      }
-    }
-
-    // Stash and bag.
-    for (const c of lay.cols || []) {
-      text(ctx, c.title, c.x, 118, '#c8a03c', { size: 9 });
-      for (const it of c.items) {
-        const col = RARITY_COLOR[it.item.rarity] || '#d8d4c8';
-        ctx.fillStyle = 'rgba(0,0,0,0.35)';
-        ctx.fillRect(it.x, it.y, it.w, it.h);
-        ctx.fillStyle = col;
-        ctx.fillRect(it.x, it.y, 2, it.h);
-        text(ctx, itemName(it.item), it.x + 6, it.y + 3, col, { size: 8 });
-      }
-      if (c.empty) text(ctx, '-', c.x + 4, 132, '#948d7c', { size: 8 });
-    }
-
-    this.paintButtons(ctx);
-  }
-
-  drawKitab(ctx) {
-    const ch = this.char;
-    const lay = this._lay || {};
-    panel(ctx, 70, 26, 340, 216, { title: 'Kitab' });
-    text(ctx, 'Poin keterampilan: ' + (ch.skillPoints || 0), 82, 42, '#f0d070', { size: 9 });
-
-    for (const r of lay.rows || []) {
-      drawSkillIcon(ctx,ch.cls,r.slot,82,r.y,23);
-      text(ctx, r.name, 111, r.y, r.rank > 0 ? '#eee1be' : '#c2b59e', { size: 10 });
-      text(ctx, 'P' + r.rank, 250, r.y, '#c8a03c', { size: 9 });
-      textLines(ctx, r.descLines, 111, r.y + 11, '#b2a593', { size: 8, lineHeight: 9 });
-    }
-
-    this.paintButtons(ctx);
-  }
-
-  drawGatePanel(ctx) {
-    const ch = this.char;
-    const lay = this._lay || {};
-    panel(ctx, 90, 40, 300, 180, { title: 'Pintu Jelajah' });
-    const lore = NPC_LORE.pintujelajah;
-    // The greeting used to be drawn on one line. It is eighty-odd characters
-    // wide, so it ran straight out through the right-hand wall of the panel.
-    textLines(ctx, wrapText(lore.greet, 9, 276), 102, 58, '#cfc4a0', { size: 9, lineHeight: 10 });
-    textLines(ctx, wrapText(lore.hint || '', 8, 276), 102, 80, '#8a8070', { size: 8, lineHeight: 9 });
-
-    text(ctx, 'Turun ke lantai:', 102, 104, '#c8a03c', { size: 9 });
-    for (const f of lay.floors || []) {
-      text(ctx, f.risk, f.x + 20, 138, f.risk === 'BARU' ? '#e0b93c' : '#a39c8b', { size: 8, align: 'center' });
-    }
-
-    const sel = lay.sel || 1;
-    const diff = lay.diff || 1;
-    text(ctx, 'Lantai ' + sel + '  ·  bahaya hantu x' + diff.toFixed(2), 102, 158, '#cfc4a0', { size: 9 });
-    const deepest = ch.deepest || 0;
-    text(ctx, deepest > 0
-      ? 'Lantai terdalam yang pernah kau capai: L' + deepest + '.'
-      : 'Belum pernah kau turun ke bawah.', 102, 174, '#8a8070', { size: 8 });
-
-    this.paintButtons(ctx);
-  }
-
-  codexMaxScroll() {
-    return Math.max(0, Object.keys(MONSTERS).reduce((height, id) =>
-      height + 15 + (CODEX[id]?.lore ? wrapText(CODEX[id].lore, 8, 214).length * (effectiveSize(8) + 2) : 0), 0) - 152);
-  }
+  drawKiai(ctx) { paintStation(ctx,this); }
+  drawLumbung(ctx) { paintStation(ctx,this); }
+  drawKitab(ctx) { paintStation(ctx,this); }
 
   drawGema(ctx) {
     panel(ctx, 60, 26, 360, 216, { title: 'Gema' });

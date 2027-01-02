@@ -1,3 +1,4 @@
+import {skillTile} from './skill-art.js';
 import { W,H } from './config.js';
 import { getLanguage,t } from './i18n.js';
 // Ground drops, trophy announcements and equipment cards share one icon
@@ -16,6 +17,50 @@ const giantTrophy=icon('kumbookarno',0,1);
 const tokens=Array.from({length:16},(_,i)=>icon('relics',i,4));
 const equipment=new Map(gear.map((base,i)=>[base,icon('gear',i,5)]));
 equipment.set('cincin_ro',icon('cincin-ro',0,1));
+// U10 · Legacy and Trial share art, never their gameplay definitions.
+// Class first: Satria and Pesilat both use "wide" and "finisher".
+const blade=i=>skillTile('satria',i);
+const hunt=i=>skillTile('pemburu',i);
+const spirit=i=>skillTile('dukun',i);
+const silat=i=>skillTile('pesilat',i);
+const gearArt=id=>equipment.get(id);
+const classArt={
+  satria:{
+    finisher:blade(4),wide:blade(0),flaming_blade:gearArt('keris_gelap'),
+    retaliation:blade(1),shield_reflect:blade(2),whirlwind:blade(3),
+    execution:gearArt('belati'),berserker_stance:gearArt('baju_gelap')
+  },
+  pemburu:{
+    pierce:hunt(3),venom:hunt(0),splitting_arrows:gearArt('panah'),
+    explosive_arrows:gearArt('panah_rimba'),poison_spread:hunt(2),
+    monkey_pack:hunt(4),spectral_tiger:tokens[0],ricochet_shot:hunt(1)
+  },
+  dukun:{
+    bounce:spirit(2),thrift:spirit(5),chain_lightning:spirit(3),
+    spirit_mult:gearArt('tongkat_ro'),life_drain:spirit(4),summon_spirits:gearArt('tongkat'),
+    elemental_storm:silat(3),curse_explosion:tokens[2]
+  },
+  pesilat:{
+    wide:silat(3),finisher:silat(4),thunder_fists:silat(0),
+    afterimage_strike:silat(1),counter_strike:silat(2),extended_combo:gearArt('cakra'),
+    shockwave_punch:blade(0),dodge_retaliation:blade(1)
+  }
+};
+const sharedArt={
+  vigor:tokens[6],hunt:hunt(5),ember:spirit(0),keen_edge:gearArt('keris'),
+  ward:blade(5),blood:tokens[3],aegis_pulse:gearArt('tameng'),
+  storm:tokens[4],wind_stride:gearArt('sandal_rimba'),cinder_brand:tokens[13],
+  storm_spark:gearArt('jimat'),wisp_pact:tokens[5],spring:spirit(1),ritual_flow:silat(5),
+  blood_frenzy:gearArt('kalung_gelap'),glass_pamor:tokens[12],
+  pusaka_echo:tokens[14],celestial_ward:tokens[15],
+  safe:tokens[6],wild:spirit(0),gauntlet:blade(4),
+  altar:tokens[2],merchant:tokens[10],cache:tokens[11],relic_forge:gearArt('keris_gelap'),rest:spirit(1)
+};
+export function blessingArt(cls,id){
+  const map=Object.hasOwn(classArt,cls)?classArt[cls]:null;
+  if(map && Object.hasOwn(map,id))return map[id];
+  return Object.hasOwn(sharedArt,id)?sharedArt[id]:null;
+}
 export function rewardIcon(item){
   if(item?.relicOf==='kumbookarno')return giantTrophy;
   const patron=patrons.indexOf(item?.relicOf);
@@ -58,7 +103,10 @@ function box(im,a){
   return a.box;
 }
 export function paintRelic(ctx,id,x,y,size){
-  const a=rewardIcon({relicOf:id}),im=sheet(a);
+  return paintReward(ctx,{relicOf:id},x,y,size);
+}
+export function paintReward(ctx,item,x,y,size){
+  const a=rewardIcon(item),im=sheet(a);
   if(!im)return false;
   ctx.drawImage(im,...box(im,a),x-size*.5,y-size*.5,size,size);
   return true;

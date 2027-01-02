@@ -49,6 +49,7 @@ export function installDom() {
       width: 480, height: 270,
       style: {}, classList: { add: () => {}, remove: () => {}, contains: () => false },
       children: [],
+      get childElementCount() { return this.children.length; },
       addEventListener: () => {}, removeEventListener: () => {},
       setPointerCapture: () => {},
       appendChild: (c) => el.children.push(c),

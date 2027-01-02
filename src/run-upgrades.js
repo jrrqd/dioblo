@@ -62,3 +62,9 @@ export function upgradePreview(ch,offer,en){
   };
   return {label:names[offer.id][en?1:0],before:format(current),after:format(current+offer.value)};
 }
+
+// The Kitab preview and live casting use the same Spirit modifiers.
+export function spiritCost(char,stats,def){
+  const thrift=char.cls==='dukun'?Math.min(.6,upgradeValue(char,'thrift')):0;
+  return (def.mana||0)*(1-stats.manaCost/100)*(1-thrift);
+}

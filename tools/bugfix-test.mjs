@@ -22,7 +22,12 @@ for (const scale of [1, 1.3, 1.6]) {
  for (const offer of hub._lay.offers) assert.equal(offer.lines.join(' '), BLESSING_FLAVOR[offer.bid]);
  hub.handlePanelInput({pressed:()=>false,mouse:{x:0,y:0},wheel:10000});
  assert.equal(hub.blessingScroll,hub.blessingMaxScroll);
- hub.layoutPanel(); assert.ok(hub._lay.offers.at(-1).y < 186);
+ hub.layoutPanel();
+ assert.equal(hub._lay.offers.length,3);
+ for(const {action,lines} of hub._lay.offers){
+   assert.ok(action.y>=74 && action.y+action.h<=254);
+   assert.ok(lines.length<=3 && action.h>=38);
+ }
  hub.openPanel('gema');
  hub.handlePanelInput({pressed:()=>false,mouse:{x:0,y:0},wheel:10000});
  assert.equal(hub.codexScroll,hub.codexMaxScroll());

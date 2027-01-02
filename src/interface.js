@@ -1,13 +1,16 @@
+import { skillStatus, skillBadge, skillDetail } from './skill-status.js';
+import { CONTROL_TILE } from './control-art.js';
 import {SPECIALIZATIONS, SKILL_MUTATIONS, chooseSpecialization, chooseMutation} from './progression.js';
-import {showTrial} from './trial-view.js';
+import {showTrial,rewardCard} from './trial-view.js';
 import {SkillTreeView} from './skill-tree-view.js';
 import { showCakra } from './cakra-report.js';
 import { rhythmValue, rhythmText } from './pesilat-hud.js';
 import { cardIcon } from './reward-art.js';
 import { t, getLanguage, setLanguage } from './i18n.js';
 import { Bestiary } from './bestiary.js';
-import { drawSkillIcon, skillSheet, silatSheet } from './painted.js';
-import { setSkillTile } from './skill-art.js';
+import { skillSheet, silatSheet } from './painted.js';
+import { portraitSource } from './hero-portraits.js';
+import { setSkillTile, skillMedal } from './skill-art.js';
 import { SKILLS, MAX_RANK } from './skills.js';
 import { SKILL_TEXT } from './data/skills_text.js';
 import { MOVE } from './config.js';
@@ -84,7 +87,7 @@ export class Interface {
     for (const [label, action] of [['Serang', 'attack'], ['Dash', 'dash'], ['Obat', 'potion'], ['Roh', 'belt2'], ['I', 'skill1'], ['II', 'skill2'], ['III', 'skill3'], ['IV', 'skill4'], ['V', 'skill5']]) {
       const el = node('button'); el.type = 'button'; el.dataset.action = action; el.style.gridArea = action;
       el.setAttribute('aria-label',t(label));
-      const tile={attack:4,dash:5,potion:6,belt2:7}[action];
+      const tile=CONTROL_TILE[action];
       if(tile!==undefined){
         el.appendChild(this.emblem(tile));
         el.dataset.label=label;
@@ -202,7 +205,7 @@ export class Interface {
     if(combat)this.prepareEmblems();
     const previousMode=this.panel.dataset.mode;
     if (mode && !previousMode) this.dialogOpener=document.activeElement;
-    if (mode==='inventory' && previousMode!==mode) {this.gearView='bag';this.gearSlot=null;this.heroFacing=0;}
+    if (mode==='inventory' && previousMode!==mode) {this.gearView='bag';this.gearSlot=null;this.heroFacing=0;this.packOffsets={};}
     this.tools.hidden = !combat || !!mode || practice || !!g.watching;
     const mapOpen=!!(combat && g.showMap);
     if(this.mapOpen!==mapOpen || (mapOpen && (this.language!==getLanguage() || this.mapStop!==g.routeStop))){
@@ -226,7 +229,8 @@ export class Interface {
     }
     const canInteract=combat && !mode && !practice && !mapOpen && !descend;
     const nearbyDrop=game && canInteract && g.nearbyDroppedItem();
-    const station=touch && a.sceneName==='hub' && !g.panel && !mode && g.nearestStation();
+    const station=touch && !a.input.gamepadActive && a.sceneName==='hub' && !g.panel && !mode && g.nearestStation();
+    this.recoverButton.classList.toggle('hub-action',!!station);
     this.recoverButton.hidden=!(station || nearbyDrop || (canInteract && g.canDrinkTirta?.()));
     if(!this.recoverButton.hidden){
       const en=getLanguage()==='en';
@@ -234,6 +238,16 @@ export class Interface {
       const action=station ? t(station.label) : nearbyDrop ? (en?'Pick up item':'Ambil barang') : (en?'Drink from spring':'Teguk tirta');
       const label=action+(key?'  ('+key+')':'');
       if(this.recoverButton.textContent!==label)this.recoverButton.textContent=label;
+    }
+    if(a.sceneName==='online'){
+      const controls=g.controls;
+      if(mode && controls.party.open)controls.party.open=false;
+      controls.root.classList.toggle('dialog-open',!!mode);
+      if(onlineTouch){
+        const group=this.tools.firstElementChild,expanded=String(controls.party.open);
+        if(group.getAttribute('aria-expanded')!==expanded)group.setAttribute('aria-expanded',expanded);
+        if(group.dataset.count!==String(controls.onlineCount))group.dataset.count=controls.onlineCount;
+      }
     }
     this.panel.hidden = !mode;
     if(previousMode!==mode)this.root.classList.toggle('has-dialog',!!mode);
@@ -277,6 +291,11 @@ export class Interface {
     if(this.onlineTools!==onlineTouch || this.toolsLang!==this.language || this.trialTools!==trialTools){
       this.trialTools=trialTools;
       this.onlineTools=onlineTouch;this.toolsLang=this.language;
+      this.tools.classList.toggle('online-tools',onlineTouch);
+      if(!onlineTouch){
+        this.tools.firstElementChild.removeAttribute('aria-expanded');
+        delete this.tools.firstElementChild.dataset.count;
+      }
       const en=this.language==='en';
       for(const [base,label] of [['Tas',en?'Party':'Grup'],['Kraton',en?'Leave':'Keluar']]){
         const el=this.tools.querySelector('[data-label="'+base+'"]');
@@ -290,7 +309,16 @@ export class Interface {
       const currentFocus=document.activeElement;
       const focusKey=mode===previousMode && currentFocus?.dataset.focusKey;
       const scrollSelector=mode==='settings'?'.settings-body':'.inventory-list';
-      const scroll=mode===previousMode ? this.panel.querySelector(scrollSelector)?.scrollTop : 0;
+      let scroll=mode===previousMode ? this.panel.querySelector(scrollSelector)?.scrollTop : 0;
+      this.panelScroll?.();
+      this.panelScroll=null;
+      this.archive?.disconnectScroll();
+      if(previousMode==='inventory'){
+        if(mode==='inventory'){
+          this.packOffsets[this.panel.dataset.view]=scroll||0;
+          scroll=this.packOffsets[this.gearView]||0;
+        }
+      }
       this.panel.dataset.mode=mode;
       this.archive = null; this.panel.removeAttribute('aria-label');
       this.signature = sig; if(mode) a.input.reset(); this.panel.replaceChildren();
@@ -306,9 +334,10 @@ export class Interface {
         const focus=focusKey && fields.find(el=>el.dataset.focusKey===focusKey);
         const initial=mode==='tree'?'tree-'+this.tree.selected:mode==='settings'?'language':this.gearView;
         const next=focus || fields.find(el=>el.dataset.focusKey===initial) || fields[0];
-        (next || this.panel).focus({preventScroll:true});
         const list=this.panel.querySelector(scrollSelector);
+        if(list && (mode==='inventory'||mode==='settings'))this.panelScroll=this.trackScroll(list);
         if(list && scroll)list.scrollTop=scroll;
+        (next || this.panel).focus({preventScroll:true});
       } else if (!mode && previousMode) {
         const opener=this.dialogOpener;
         if (opener?.isConnected && opener.getClientRects().length && opener!==document.body) {
@@ -372,30 +401,26 @@ export class Interface {
       }
       if(action.startsWith('skill')) {
         const idx=Number(action.slice(5))-1;
-        const id=CLASSES[g.char.cls].skills[idx],cd=g.player.skillCds[id]||0;
-        const locked=!(g.char.skills[id]>0),seconds=Math.ceil(cd);
-        const onlineSkill=onlineTouch?g.own.skills[idx]:null;
-        const unlock=locked && onlineSkill?.unlockAt;
-        const cost=onlineSkill?onlineSkill.mana:g.player.skillCost(SKILLS[id]);
-        const missing=locked || cd>0?0:Math.max(0,Math.ceil(cost-g.player.mana));
-        const step=cd>0?Math.round(36*(1-cd/(g.player.skillDurations[id]||cd))):36;
-        const silat=g.char.cls==='pesilat',ready=!!(silat?silatSheet:skillSheet);
-        if(el.skillId!==id || el.language!==this.language || el.locked!==locked || el.seconds!==seconds || el.art!==ready || el.missing!==missing || el.unlock!==unlock){
-          el.skillId=id;el.language=this.language;el.locked=locked;el.seconds=seconds;el.art=ready;
+        const status=skillStatus(g,idx,el.status ||= {});
+        const {id,state,amount,rank,remaining}=status;
+        const step=Math.round(36*(1-remaining));
+        const ready=!!(g.char.cls==='pesilat'?silatSheet:skillSheet);
+        if(el.skillId!==id || el.language!==this.language || el.art!==ready || el.dataset.state!==state || el.amount!==amount){
+          el.skillId=id;el.language=this.language;el.art=ready;el.amount=amount;
+          el.dataset.state=state;
           const en=this.language==='en';
-          el.missing=missing;el.unlock=unlock;
-          const shortage=en?' · Need '+missing+' more Spirit':' · Kurang '+missing+' Roh';
-          const label=t(SKILLS[id].name)+(unlock?' · Lv '+unlock:locked?(en?' · Locked':' · Terkunci'):
-            cd?' · '+seconds+' s':missing?shortage:'');
-          el.classList.toggle('low-spirit',missing>0);
+          const label='Slot '+(idx+1)+' · '+t(SKILLS[id].name)+' · '+
+            (!rank?(en?'Locked · ':'Terkunci · '):'')+skillDetail(status,en);
+          el.classList.toggle('low-spirit',state==='spirit');
           el.setAttribute('aria-label',label);el.title=label;
           el.classList.toggle('painted-skill',ready);
-          el.classList.toggle('locked',locked);
-          el.classList.toggle('recovering',cd>0);
+          el.classList.toggle('locked',!rank);
+          el.classList.toggle('recovering',state==='cooldown');
           setSkillTile(el,g.char.cls,idx);
-          el.caption.textContent=unlock?'Lv '+unlock:cd?String(seconds):missing?'\u2212'+missing:String(idx+1);
+          el.caption.classList.toggle('compact',en && state==='spirit');
+          el.caption.textContent=skillBadge(status,en)||String(idx+1);
         }
-        const disabled=locked || cd>0 || missing>0;
+        const disabled=state!=='ready';
         if(el.disabled!==disabled)el.disabled=disabled;
         if(el.skillStep!==step){
           el.skillStep=step;
@@ -408,6 +433,44 @@ export class Interface {
     this.panel.ariaLabel=t(title);
     this.panel.appendChild(node('h2',title));
     if(detail)this.panel.appendChild(node('p',detail,'muted'));
+  }
+  trackScroll(list) {
+    // Native scrollbars can disappear on phones. Keep a non-interactive
+    // position marker beside the list, outside the touch targets.
+    const frame=node('div',undefined,'pack-scroll');
+    const track=node('div',undefined,'pack-track');
+    track.ariaHidden='true';
+    const thumb=node('i');
+    track.append(thumb);
+    list.replaceWith(frame);frame.append(list,track);
+    const sync=()=>{
+      const height=list.clientHeight,range=list.scrollHeight-height;
+      frame.classList.toggle('has-gutter',list.offsetWidth>list.clientWidth);
+      track.hidden=range<=1;
+      if(range<=1)return;
+      const size=Math.min(height,Math.max(18,height*height/list.scrollHeight));
+      const offset=Math.min(1,Math.max(0,list.scrollTop/range));
+      thumb.style.height=size+'px';
+      thumb.style.transform='translateY('+offset*(height-size)+'px)';
+      track.classList.toggle('more',offset<.995);
+      track.classList.toggle('above',offset>.005);
+    };
+    list.addEventListener('scroll',sync,{passive:true});
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(sync);
+    observer?.observe(list);
+    // Filtering can replace the entire index without changing its box.
+    const changes=list.matches('.bestiary-list') && typeof MutationObserver!=='undefined'
+      ?new MutationObserver(sync):null;
+    changes?.observe(list,{childList:true});
+    // An open Cakra ledger changes the content height without resizing the viewport.
+    list.addEventListener('toggle',sync,true);
+    sync();
+    return ()=>{
+      observer?.disconnect();
+      changes?.disconnect();
+      list.removeEventListener('scroll',sync);
+      list.removeEventListener('toggle',sync,true);
+    };
   }
   characterSheet(ch,stats,slots,list,en) {
     const split=node('div',undefined,'armory');
@@ -475,6 +538,7 @@ export class Interface {
     const slots={weapon:'Senjata',offhand:'Tangan kiri',chest:'Baju',legs:'Celana',helm:'Kepala',amulet:'Kalung',ring:'Cincin'};
     const rarity=en?{putih:'Common',biru:'Magic',kuning:'Rare',merah:'Legendary'}:
       {putih:'Umum',biru:'Magis',kuning:'Langka',merah:'Legendaris'};
+    this.panel.dataset.view=this.gearView;
     this.panel.ariaLabel=t('Lumbung Bawaan');
     const header=node('header',undefined,'pack-header');
     header.appendChild(node('h2','Lumbung Bawaan'));
@@ -492,7 +556,7 @@ export class Interface {
       tab.ariaPressed=String((this.gearView||'bag')===key);tab.dataset.focusKey=key;
       views.appendChild(tab);
     }
-    this.panel.appendChild(views);
+    header.appendChild(views);
     const list=node('div',undefined,'inventory-list');
     this.panel.appendChild(list);
     if(this.gearView==='skills') {
@@ -534,11 +598,12 @@ export class Interface {
       row.appendChild(node('h3',name));
       const power=legendaryPowerText(item,en);
       if(power)row.appendChild(node('p',power));
+      const actions=node('div',undefined,'item-actions');
       const action=(label,fn,key)=>{
         const el=button(label,fn);
         el.dataset.focusKey=key+'-'+item.uid;
         el.ariaLabel=t(label)+' · '+t(name);
-        row.appendChild(el);
+        actions.appendChild(el);
         return el;
       };
       const wearable=Object.hasOwn(ch.equipped,item.slot) && canEquip(ch,item);
@@ -580,6 +645,7 @@ export class Interface {
         }
       } else row.appendChild(node('p',(en?'Unavailable to ':'Tidak dapat dipakai ')+CLASSES[ch.cls].name,'gear-restriction'));
       if(!equippedView)action('Buang ke lantai',()=>{g.dropInventory(item);this.signature='';},'drop');
+      if(actions.childElementCount)row.appendChild(actions);
       list.appendChild(row);
     }
     if(!items.length)list.appendChild(node('p',selected?(en?'No items for this slot.':'Tidak ada barang untuk slot ini.'):equippedView?
@@ -592,21 +658,39 @@ export class Interface {
     const labels={pad:['LB','RB','LT','RT','Y'],keys:['Z','X','C','V','B'],touch:['I','II','III','IV','V']};
     const ids=CLASSES[ch.cls].skills;
     list.classList.add('has-spells');
+    const hero=node('header',undefined,'spell-hero');
+    const portrait=portraitSource(ch.cls,ch.gender);
+    const art=node('span',undefined,'spell-portrait');
+    art.ariaHidden='true';
+    art.style.backgroundImage='url("'+new URL('../assets/painted/'+portrait.file+'.webp',import.meta.url).href+'")';
+    art.style.backgroundPosition=portrait.col*100+'% 20%';
+    const name=node('strong');
+    name.textContent=ch.name+' · '+CLASSES[ch.cls].name+' · Lv '+ch.level;
+    const learned=ids.filter(id=>ch.skills[id]>0).length;
+    hero.append(art,name,node('span',(en?'Learned ':'Dikuasai ')+learned+'/'+ids.length));
+    list.append(hero);
     const slots=node('div',undefined,'spell-slots');
     slots.role='group';slots.ariaLabel=en?'Inspect a skill':'Periksa jurus';
     const detail=node('article',undefined,'pack-spell');
     detail.ariaLive='polite';detail.ariaAtomic='true';
     const inspect=index=>{
       const id=ids[index],def=SKILLS[id],lore=SKILL_TEXT[id],rank=ch.skills[id]||0;
-      const status=rank ? (en?'Rank ':'Tingkat ')+rank+'/'+MAX_RANK :
-        ch.level<(def.unlockAt||1) ? (en?'Requires Lv. ':'Perlu Lv. ')+def.unlockAt : (en?'Learn at Kitab':'Pelajari di Kitab');
+      const status=rank ? (en?'Rank ':'Tingkat ')+rank+'/'+MAX_RANK : skillDetail(skillStatus(g,index),en);
       const {cost,cd}=g.player.skillTerms(def,rank||1);
-      const icon=node('span',undefined,'pack-spell-icon');
-      icon.ariaHidden='true';setSkillTile(icon,ch.cls,index);
+      const icon=skillMedal('pack-spell-icon',rank?'known':'locked');
+      setSkillTile(icon,ch.cls,index);
       const values=node('p',undefined,'spell-terms');
       values.append(node('span',format.format(cost)+' '+t('Roh')),
-        node('span',(en?'Cooldown ':'Jeda ')+format.format(cd)+' s'));
-      detail.replaceChildren(icon,node('span',status,'spell-rank'),node('h3',lore.name),node('p',lore.desc,'spell-desc'),values);
+        node('span',(en?'Cooldown ':'Jeda ')+format.format(cd)+(en?' s':' dtk')));
+      const rankLine=node('div',undefined,'spell-rank');
+      rankLine.append(node('span',status));
+      if(rank){
+        const pips=node('span',undefined,'spell-pips');
+        pips.ariaHidden='true';
+        for(let i=0;i<MAX_RANK;i++)pips.append(node('i',undefined,i<rank?'filled':''));
+        rankLine.append(pips);
+      }
+      detail.replaceChildren(icon,rankLine,node('h3',lore.name),node('p',lore.desc,'spell-desc'),values);
       for(const [i,slot] of [...slots.children].entries())slot.ariaPressed=String(i===index);
       this.inspectedSkill=id;
     };
@@ -614,9 +698,14 @@ export class Interface {
       const slot=button('',()=>inspect(i));
       delete slot.dataset.i18n;
       const name=t(SKILL_TEXT[id].name);
-      slot.ariaLabel=name;slot.title=name;slot.dataset.focusKey=id;
-      const icon=node('span',undefined,'pack-spell-icon');
-      icon.ariaHidden='true';setSkillTile(icon,ch.cls,i);
+      const rank=ch.skills[id]||0;
+      const state=rank?'known':'locked';
+      const status=rank?(en?'Rank ':'Tingkat ')+rank+'/'+MAX_RANK:skillDetail(skillStatus(g,i),en);
+      slot.ariaLabel=name;slot.title=name+' · '+status;slot.dataset.focusKey=id;
+      slot.dataset.state=state;
+      slot.setAttribute('aria-description',status);
+      const icon=skillMedal('pack-spell-icon',state);
+      setSkillTile(icon,ch.cls,i);
       slot.append(icon,node('span',labels[scheme][i],'spell-binding'),node('span',name,'spell-slot-name'));
       slots.appendChild(slot);
     }
@@ -670,26 +759,23 @@ export class Interface {
 
   }
   upgrade(g) {
-    this.heading('Pilih Warisan Run', 'Satu pilihan. Berlaku sampai karakter gugur. Penguat yang sama dapat ditumpuk.');
     const en=getLanguage()==='en';
-    const title=this.panel.querySelector('h2');
-    title.append(node('small',((g.char.runUpgrades||[]).length+1)+' / 3'));
+    const count=((g.char.runUpgrades||[]).length+1)+' / 3';
+    this.panel.append(node('div',(en?'Run Legacy':'Warisan')+' · '+count,'trial-kicker'));
+    this.heading(en?'Choose a legacy':'Pilih satu warisan',
+      en?'Lasts until death. Repeated upgrades stack.':'Berlaku sampai gugur. Warisan yang sama dapat ditumpuk.');
     const choices=node('div',undefined,'inheritance');
-    offers(g.char).forEach((offer,i)=>{
-      const option=button('',()=>{
-        if(grantUpgrade(g,offer.id))this.app.audio.play('treasure');
-        this.signature='';
-        this.app.input.reset();
-      });
-      delete option.dataset.i18n;
-      const art=node('canvas');
-      art.width=art.height=160;
-      drawSkillIcon(art.getContext('2d'),g.char.cls,[0,3,5][i],0,0,160);
+    offers(g.char).forEach(offer=>{
       const preview=upgradePreview(g.char,offer,en);
       const values=node('div',undefined,'legacy-change');
       values.append(node('small',preview.label),node('span',preview.before+' → '),node('b',preview.after));
+      const option=rewardCard(g.char.cls,offer.id,t(offer.name),t(offer.desc),values);
+      option.onclick=()=>{
+        if(grantUpgrade(g,offer.id))this.app.audio.play('treasure');
+        this.signature='';
+        this.app.input.reset();
+      };
       option.dataset.legacy=offer.id;
-      option.append(art,node('strong',offer.name),node('span',offer.desc),values);
       choices.appendChild(option);
     });
     this.panel.appendChild(choices);
@@ -721,7 +807,11 @@ export class Interface {
       slider.dataset.focusKey=channel;
       slider.value=String(Math.round((this.app.audio.mix?.[channel] ?? 1)*100));
       slider.ariaLabel=t(caption);
-      const show=()=>{value.textContent=slider.value+'%';slider.ariaValueText=value.textContent;};
+      const show=()=>{
+        value.textContent=slider.value+'%';
+        slider.ariaValueText=value.textContent;
+        slider.style.setProperty('--volume',value.textContent);
+      };
       slider.addEventListener('input',()=>{show();this.app.audio.setMix(channel,Number(slider.value)/100);});
       show();label.append(node('span',caption),slider,value);sound.appendChild(label);
     }
